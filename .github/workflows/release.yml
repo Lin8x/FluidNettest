@@ -193,6 +193,40 @@ jobs:
           name: android
           path: release/FluidNettest.apk
 
+  android-launch:
+    needs: android
+    name: Android APK opens (Android 8 and 14)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [26, 34]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: android
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash tests/release/android-launch.sh FluidNettest.apk
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: android-logcat-api${{ matrix.api }}
+          path: |
+            logcat.txt
+            screen.png
+
   ios:
     needs: prepare
     name: iOS
@@ -286,7 +320,7 @@ jobs:
         run: cosign sign --yes "ghcr.io/${OWNER,,}/fluidnettest@${{ steps.push.outputs.digest }}"
 
   publish:
-    needs: [prepare, desktop, web, android, ios, docker]
+    needs: [prepare, desktop, web, android, android-launch, ios, docker]
     name: Sign and publish the release
     runs-on: ubuntu-latest
     env:
