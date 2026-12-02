@@ -1,0 +1,51 @@
+name: Android launch test
+
+# Installs an APK on an emulator, opens it, and fails if the app crashes or shows no window.
+# Runs on pushes to fix/** and on demand (with a release tag to test that release's APK).
+on:
+  push:
+    branches: ["fix/**"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag whose APK to test (empty: the latest release)"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  launch:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [26, 34]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Get the APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.tag }}
+        run: |
+          if [[ -n "$TAG" ]]; then gh release download "$TAG" -p FluidNettest.apk -R "$GITHUB_REPOSITORY"
+          else gh release download -p FluidNettest.apk -R "$GITHUB_REPOSITORY"; fi
+          ls -la FluidNettest.apk
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash tests/release/android-launch.sh FluidNettest.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logcat-api${{ matrix.api }}
+          path: |
+            logcat.txt
+            screen.png
