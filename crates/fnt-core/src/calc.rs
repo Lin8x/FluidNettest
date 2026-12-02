@@ -40,7 +40,11 @@ pub fn subnet(input: &str) -> Res<Subnet> {
     };
     let prefix = net.prefix_len();
     let host_bits = bits - prefix as u32;
-    let total: u128 = if host_bits >= 128 { u128::MAX } else { 1u128 << host_bits };
+    let total: u128 = if host_bits >= 128 {
+        u128::MAX
+    } else {
+        1u128 << host_bits
+    };
     let (first, last, hosts, broadcast) = match net {
         IpNet::V4(n) => {
             let (first, last, hosts) = match prefix {
@@ -52,7 +56,12 @@ pub fn subnet(input: &str) -> Res<Subnet> {
                     total - 2,
                 ),
             };
-            (first.to_string(), last.to_string(), hosts, Some(n.broadcast().to_string()))
+            (
+                first.to_string(),
+                last.to_string(),
+                hosts,
+                Some(n.broadcast().to_string()),
+            )
         }
         IpNet::V6(n) => (n.network().to_string(), n.broadcast().to_string(), total, None),
     };
@@ -76,25 +85,43 @@ pub fn kind(a: IpAddr) -> String {
     match a {
         IpAddr::V4(v) => {
             let o = v.octets();
-            if v.is_loopback() { "Loopback" }
-            else if v.is_private() { "Private (RFC 1918)" }
-            else if v.is_link_local() { "Link-local" }
-            else if o[0] == 100 && (64..128).contains(&o[1]) { "Carrier-grade NAT (RFC 6598)" }
-            else if v.is_multicast() { "Multicast" }
-            else if v.is_documentation() { "Documentation" }
-            else if v.is_broadcast() { "Broadcast" }
-            else if v.is_unspecified() { "Unspecified" }
-            else { "Public" }
+            if v.is_loopback() {
+                "Loopback"
+            } else if v.is_private() {
+                "Private (RFC 1918)"
+            } else if v.is_link_local() {
+                "Link-local"
+            } else if o[0] == 100 && (64..128).contains(&o[1]) {
+                "Carrier-grade NAT (RFC 6598)"
+            } else if v.is_multicast() {
+                "Multicast"
+            } else if v.is_documentation() {
+                "Documentation"
+            } else if v.is_broadcast() {
+                "Broadcast"
+            } else if v.is_unspecified() {
+                "Unspecified"
+            } else {
+                "Public"
+            }
         }
         IpAddr::V6(v) => {
             let s = v.segments();
-            if v.is_loopback() { "Loopback" }
-            else if v.is_unspecified() { "Unspecified" }
-            else if v.is_multicast() { "Multicast" }
-            else if s[0] & 0xfe00 == 0xfc00 { "Unique local (private)" }
-            else if s[0] & 0xffc0 == 0xfe80 { "Link-local" }
-            else if s[0] == 0x2001 && s[1] == 0x0db8 { "Documentation" }
-            else { "Global unicast" }
+            if v.is_loopback() {
+                "Loopback"
+            } else if v.is_unspecified() {
+                "Unspecified"
+            } else if v.is_multicast() {
+                "Multicast"
+            } else if s[0] & 0xfe00 == 0xfc00 {
+                "Unique local (private)"
+            } else if s[0] & 0xffc0 == 0xfe80 {
+                "Link-local"
+            } else if s[0] == 0x2001 && s[1] == 0x0db8 {
+                "Documentation"
+            } else {
+                "Global unicast"
+            }
         }
     }
     .into()
@@ -103,7 +130,10 @@ pub fn kind(a: IpAddr) -> String {
 /// Expands a target list (`10.0.0.0/30, 10.0.0.9, host.lan`) into addresses or names, capped.
 pub fn expand_targets(input: &str, cap: usize) -> Res<Vec<String>> {
     let mut out = Vec::new();
-    for t in input.split(|c: char| c == ',' || c.is_whitespace()).filter(|t| !t.is_empty()) {
+    for t in input
+        .split(|c: char| c == ',' || c.is_whitespace())
+        .filter(|t| !t.is_empty())
+    {
         if let Some((a, b)) = t.split_once('-').filter(|_| !t.contains('/') && !t.contains(':')) {
             // 10.0.0.1-20 or 10.0.0.1-10.0.0.20
             let start: std::net::Ipv4Addr = a.parse().map_err(|_| format!("{t} isn't a valid range"))?;
@@ -115,10 +145,14 @@ pub fn expand_targets(input: &str, cap: usize) -> Res<Vec<String>> {
                 o.into()
             };
             let (s, e) = (u32::from(start), u32::from(end));
-            if e < s { return Err(format!("{t}: the range ends before it starts")); }
+            if e < s {
+                return Err(format!("{t}: the range ends before it starts"));
+            }
             for i in s..=e {
                 out.push(std::net::Ipv4Addr::from(i).to_string());
-                if out.len() > cap { return Err(format!("More than {cap} targets. Use a smaller range.")); }
+                if out.len() > cap {
+                    return Err(format!("More than {cap} targets. Use a smaller range."));
+                }
             }
         } else if t.contains('/') {
             let net: IpNet = t.parse().map_err(|_| format!("{t} isn't a valid CIDR range"))?;
@@ -128,13 +162,17 @@ pub fn expand_targets(input: &str, cap: usize) -> Res<Vec<String>> {
             };
             for h in hosts {
                 out.push(h.to_string());
-                if out.len() > cap { return Err(format!("More than {cap} targets. Use a smaller range.")); }
+                if out.len() > cap {
+                    return Err(format!("More than {cap} targets. Use a smaller range."));
+                }
             }
         } else {
             out.push(t.to_string());
         }
     }
-    if out.len() > cap { return Err(format!("More than {cap} targets. Use a smaller range.")); }
+    if out.len() > cap {
+        return Err(format!("More than {cap} targets. Use a smaller range."));
+    }
     Ok(out)
 }
 
@@ -173,8 +211,14 @@ mod tests {
 
     #[test]
     fn targets() {
-        assert_eq!(expand_targets("10.0.0.0/30", 100).unwrap(), vec!["10.0.0.1", "10.0.0.2"]);
-        assert_eq!(expand_targets("10.0.0.5-7, a.lan", 100).unwrap(), vec!["10.0.0.5", "10.0.0.6", "10.0.0.7", "a.lan"]);
+        assert_eq!(
+            expand_targets("10.0.0.0/30", 100).unwrap(),
+            vec!["10.0.0.1", "10.0.0.2"]
+        );
+        assert_eq!(
+            expand_targets("10.0.0.5-7, a.lan", 100).unwrap(),
+            vec!["10.0.0.5", "10.0.0.6", "10.0.0.7", "a.lan"]
+        );
         assert!(expand_targets("10.0.0.0/16", 1024).is_err());
     }
 }

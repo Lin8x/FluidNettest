@@ -23,10 +23,15 @@ pub struct Summary {
 }
 
 pub fn kind_of(q: &str) -> &'static str {
-    let t = q.trim().trim_start_matches(|c| c == 'A' || c == 'a').trim_start_matches(|c| c == 'S' || c == 's');
+    let t = q
+        .trim()
+        .trim_start_matches(['A', 'a'])
+        .trim_start_matches(['S', 's']);
     if q.parse::<std::net::IpAddr>().is_ok() || q.parse::<ipnet::IpNet>().is_ok() {
         "ip"
-    } else if (q.to_ascii_lowercase().starts_with("as") && t.chars().all(|c| c.is_ascii_digit()) && !t.is_empty()) || q.chars().all(|c| c.is_ascii_digit()) {
+    } else if (q.to_ascii_lowercase().starts_with("as") && t.chars().all(|c| c.is_ascii_digit()) && !t.is_empty())
+        || q.chars().all(|c| c.is_ascii_digit())
+    {
         "autnum"
     } else {
         "domain"
@@ -43,16 +48,49 @@ fn vcard_name(e: &Value) -> String {
 }
 
 pub fn summarize(query: &str, kind: &str, v: Value) -> Summary {
-    let strs = |x: &Value| -> Vec<String> { x.as_array().map(|a| a.iter().filter_map(|s| s.as_str().map(String::from)).collect()).unwrap_or_default() };
+    let strs = |x: &Value| -> Vec<String> {
+        x.as_array()
+            .map(|a| a.iter().filter_map(|s| s.as_str().map(String::from)).collect())
+            .unwrap_or_default()
+    };
     let events = v["events"]
         .as_array()
-        .map(|a| a.iter().map(|e| (e["eventAction"].as_str().unwrap_or("").to_string(), e["eventDate"].as_str().unwrap_or("").to_string())).collect())
+        .map(|a| {
+            a.iter()
+                .map(|e| {
+                    (
+                        e["eventAction"].as_str().unwrap_or("").to_string(),
+                        e["eventDate"].as_str().unwrap_or("").to_string(),
+                    )
+                })
+                .collect()
+        })
         .unwrap_or_default();
     let entities = v["entities"]
         .as_array()
-        .map(|a| a.iter().map(|e| (strs(&e["roles"]).join(", "), { let n = vcard_name(e); if n.is_empty() { e["handle"].as_str().unwrap_or("").to_string() } else { n } })).collect())
+        .map(|a| {
+            a.iter()
+                .map(|e| {
+                    (strs(&e["roles"]).join(", "), {
+                        let n = vcard_name(e);
+                        if n.is_empty() {
+                            e["handle"].as_str().unwrap_or("").to_string()
+                        } else {
+                            n
+                        }
+                    })
+                })
+                .collect()
+        })
         .unwrap_or_default();
-    let nameservers = v["nameservers"].as_array().map(|a| a.iter().filter_map(|n| n["ldhName"].as_str().map(|s| s.to_ascii_lowercase())).collect()).unwrap_or_default();
+    let nameservers = v["nameservers"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|n| n["ldhName"].as_str().map(|s| s.to_ascii_lowercase()))
+                .collect()
+        })
+        .unwrap_or_default();
     let range = match (v["startAddress"].as_str(), v["endAddress"].as_str()) {
         (Some(a), Some(b)) => format!("{a} – {b}"),
         _ => match (v["startAutnum"].as_u64(), v["endAutnum"].as_u64()) {
@@ -81,7 +119,11 @@ pub async fn lookup(query: &str) -> Res<Summary> {
         return Err("Enter a domain, IP address or AS number.".into());
     }
     let kind = kind_of(q);
-    let path = if kind == "autnum" { q.trim_start_matches(|c: char| c.is_ascii_alphabetic()).to_string() } else { crate::scope::host_of(q) };
+    let path = if kind == "autnum" {
+        q.trim_start_matches(|c: char| c.is_ascii_alphabetic()).to_string()
+    } else {
+        crate::scope::host_of(q)
+    };
     let url = format!("https://rdap.org/{kind}/{path}");
     let res = reqwest::Client::builder()
         .timeout(Duration::from_secs(15))
@@ -96,7 +138,10 @@ pub async fn lookup(query: &str) -> Res<Summary> {
     if res.status().as_u16() == 404 {
         return Err(format!("No registration data for {q}."));
     }
-    let v: Value = res.json().await.map_err(|e| format!("The registry sent an unreadable answer: {e}"))?;
+    let v: Value = res
+        .json()
+        .await
+        .map_err(|e| format!("The registry sent an unreadable answer: {e}"))?;
     Ok(summarize(q, kind, v))
 }
 

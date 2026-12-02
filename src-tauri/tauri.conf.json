@@ -26,15 +26,15 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' ipc: http://ipc.localhost"
+      "csp": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' ipc: http://ipc.localhost https: http:"
     }
   },
   "bundle": {
     "active": true,
     "targets": "all",
-    "category": "Education",
-    "shortDescription": "Network simulator and teaching lab",
-    "longDescription": "FluidNettest is a free, open-source network simulator for learning and practising networking: build topologies of routers, switches and hosts, configure them with an IOS-style CLI, and watch every packet in simulation mode. No account required.",
+    "category": "DeveloperTool",
+    "shortDescription": "Network analysis and pentest toolkit",
+    "longDescription": "FluidNettest is a free, open-source network analysis and security toolkit for IT staff, sysadmins, security analysts, pentesters and homelabbers: discover devices, scan ports, check TLS, DNS, web and email security, manage servers over SSH, audit Linux servers and Docker hosts read-only, and track findings into reports. Local-first, no account, no telemetry.",
     "copyright": "Copyright 2026 FluidNettest contributors. Apache-2.0.",
     "license": "Apache-2.0",
     "licenseFile": "../LICENSE",
@@ -52,8 +52,8 @@
         "ext": [
           "fnt"
         ],
-        "name": "FluidNettest Project",
-        "description": "FluidNettest network project",
+        "name": "FluidNettest Engagement",
+        "description": "FluidNettest engagement (scope, hosts, findings and notes)",
         "mimeType": "application/x-fluidnettest",
         "role": "Editor"
       },
@@ -69,7 +69,7 @@
     ],
     "linux": {
       "deb": {
-        "section": "education"
+        "section": "net"
       },
       "rpm": {
         "release": "1"
@@ -91,7 +91,9 @@
   "plugins": {
     "updater": {
       "pubkey": "",
-      "endpoints": [],
+      "endpoints": [
+        "https://github.com/Lin8x/FluidNettest/releases/latest/download/latest.json"
+      ],
       "windows": {
         "installMode": "passive"
       }

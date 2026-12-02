@@ -9,7 +9,9 @@ use serde::{Deserialize, Serialize};
 use std::net::IpAddr;
 use std::time::{Duration, Instant};
 
-pub const TYPES: &[&str] = &["A", "AAAA", "CNAME", "MX", "NS", "TXT", "SOA", "CAA", "SRV", "PTR", "DNSKEY", "DS", "HTTPS"];
+pub const TYPES: &[&str] = &[
+    "A", "AAAA", "CNAME", "MX", "NS", "TXT", "SOA", "CAA", "SRV", "PTR", "DNSKEY", "DS", "HTTPS",
+];
 
 /// Which resolver to ask.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -33,27 +35,42 @@ pub fn resolver(server: &Server) -> Res<TokioResolver> {
     opts.cache_size = 0;
     opts.edns0 = true;
     let cfg = match server {
-        Server::System => {
-            let mut b = TokioResolver::builder_tokio().map_err(|e| format!("Can't read the system DNS settings: {e}"))?;
-            b.options_mut().timeout = opts.timeout;
-            b.options_mut().cache_size = 0;
-            return Ok(b.build());
-        }
+        Server::System => match TokioResolver::builder_tokio() {
+            Ok(mut b) => {
+                b.options_mut().timeout = opts.timeout;
+                b.options_mut().cache_size = 0;
+                return Ok(b.build());
+            }
+            // Android and iOS don't expose /etc/resolv.conf to apps. Record lookups there go to
+            // Cloudflare over HTTPS instead (names for ping, ports and TLS still use the OS).
+            Err(_) if cfg!(any(target_os = "android", target_os = "ios")) => ResolverConfig::cloudflare_https(),
+            Err(e) => return Err(format!("Can't read the system DNS settings: {e}")),
+        },
         Server::CloudflareHttps => ResolverConfig::cloudflare_https(),
         Server::GoogleHttps => ResolverConfig::google_https(),
         Server::Quad9Https => ResolverConfig::quad9_https(),
         Server::CloudflareTls => ResolverConfig::cloudflare_tls(),
         Server::Quad9Tls => ResolverConfig::quad9_tls(),
         Server::Ip(ip) => {
-            let (host, port) = match ip.rsplit_once(':').filter(|(h, _)| !h.contains(':') || h.starts_with('[')) {
-                Some((h, p)) => (h.trim_matches(['[', ']']).to_string(), p.parse().map_err(|_| format!("{ip} has an invalid port"))?),
+            let (host, port) = match ip
+                .rsplit_once(':')
+                .filter(|(h, _)| !h.contains(':') || h.starts_with('['))
+            {
+                Some((h, p)) => (
+                    h.trim_matches(['[', ']']).to_string(),
+                    p.parse().map_err(|_| format!("{ip} has an invalid port"))?,
+                ),
                 None => (ip.clone(), 53),
             };
             let addr: IpAddr = host.parse().map_err(|_| format!("{ip} isn't an IP address"))?;
             ResolverConfig::from_parts(None, vec![], NameServerConfigGroup::from_ips_clear(&[addr], port, true))
         }
     };
-    Ok(TokioResolver::builder_with_config(cfg, TokioConnectionProvider::default()).with_options(opts).build())
+    Ok(
+        TokioResolver::builder_with_config(cfg, TokioConnectionProvider::default())
+            .with_options(opts)
+            .build(),
+    )
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -78,7 +95,9 @@ pub struct Answer {
 }
 
 fn record_type(t: &str) -> Res<RecordType> {
-    t.to_ascii_uppercase().parse::<RecordType>().map_err(|_| format!("{t} isn't a DNS record type"))
+    t.to_ascii_uppercase()
+        .parse::<RecordType>()
+        .map_err(|_| format!("{t} isn't a DNS record type"))
 }
 
 /// Looks up one record type. A name with no such records gives an empty answer, not an error.
@@ -114,15 +133,26 @@ pub async fn lookup_with(r: &TokioResolver, name: &str, kind: &str) -> Res<Answe
             error: None,
         }),
         Err(e) => {
-            let empty = matches!(e.kind(), ResolveErrorKind::Proto(p) if p.is_no_records_found()) || e.is_no_records_found();
-            Ok(Answer { name, kind: rt.to_string(), records: vec![], ms, error: if empty { None } else { Some(e.to_string()) } })
+            let empty =
+                matches!(e.kind(), ResolveErrorKind::Proto(p) if p.is_no_records_found()) || e.is_no_records_found();
+            Ok(Answer {
+                name,
+                kind: rt.to_string(),
+                records: vec![],
+                ms,
+                error: if empty { None } else { Some(e.to_string()) },
+            })
         }
     }
 }
 
 pub async fn lookup(name: &str, types: &[String], server: &Server) -> Res<Vec<Answer>> {
     let r = resolver(server)?;
-    let types: Vec<String> = if types.is_empty() { vec!["A".into(), "AAAA".into()] } else { types.to_vec() };
+    let types: Vec<String> = if types.is_empty() {
+        vec!["A".into(), "AAAA".into()]
+    } else {
+        types.to_vec()
+    };
     let mut out = Vec::new();
     for t in &types {
         out.push(lookup_with(&r, name, t).await?);
@@ -135,7 +165,12 @@ pub async fn txt(r: &TokioResolver, name: &str) -> Vec<String> {
     match r.txt_lookup(format!("{}.", name.trim_end_matches('.'))).await {
         Ok(l) => l
             .iter()
-            .map(|t| t.txt_data().iter().map(|d| String::from_utf8_lossy(d).into_owned()).collect::<String>())
+            .map(|t| {
+                t.txt_data()
+                    .iter()
+                    .map(|d| String::from_utf8_lossy(d).into_owned())
+                    .collect::<String>()
+            })
             .collect(),
         Err(_) => vec![],
     }
@@ -158,7 +193,12 @@ pub fn reverse_name(ip: IpAddr) -> String {
 
 /// Host name of an address, if it has one.
 pub async fn reverse(r: &TokioResolver, ip: IpAddr) -> Option<String> {
-    r.reverse_lookup(ip).await.ok()?.iter().next().map(|n| n.to_string().trim_end_matches('.').to_string())
+    r.reverse_lookup(ip)
+        .await
+        .ok()?
+        .iter()
+        .next()
+        .map(|n| n.to_string().trim_end_matches('.').to_string())
 }
 
 #[cfg(test)]

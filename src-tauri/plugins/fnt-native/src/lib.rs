@@ -72,7 +72,9 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             #[cfg(mobile)]
             app.manage(Native { handle });
             #[cfg(not(mobile))]
-            app.manage(Native::<R> { _p: std::marker::PhantomData });
+            app.manage(Native::<R> {
+                _p: std::marker::PhantomData,
+            });
             Ok(())
         })
         .build()

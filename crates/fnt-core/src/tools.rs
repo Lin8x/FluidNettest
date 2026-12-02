@@ -23,23 +23,91 @@ pub struct Tool {
 }
 
 pub const TOOLS: &[Tool] = &[
-    Tool { name: "subnet", active: false, ssh: false },
-    Tool { name: "dns", active: false, ssh: false },
-    Tool { name: "rdap", active: false, ssh: false },
-    Tool { name: "domain", active: false, ssh: false },
-    Tool { name: "tls", active: true, ssh: false },
-    Tool { name: "http", active: true, ssh: false },
-    Tool { name: "http_review", active: true, ssh: false },
-    Tool { name: "ping", active: true, ssh: false },
-    Tool { name: "ports", active: true, ssh: false },
-    Tool { name: "banner", active: true, ssh: false },
-    Tool { name: "discover", active: true, ssh: false },
-    Tool { name: "local_networks", active: false, ssh: false },
-    Tool { name: "wol", active: false, ssh: false },
-    Tool { name: "oui", active: false, ssh: false },
-    Tool { name: "ssh_exec", active: true, ssh: true },
-    Tool { name: "audit_server", active: true, ssh: true },
-    Tool { name: "audit_docker", active: true, ssh: true },
+    Tool {
+        name: "subnet",
+        active: false,
+        ssh: false,
+    },
+    Tool {
+        name: "dns",
+        active: false,
+        ssh: false,
+    },
+    Tool {
+        name: "rdap",
+        active: false,
+        ssh: false,
+    },
+    Tool {
+        name: "domain",
+        active: false,
+        ssh: false,
+    },
+    Tool {
+        name: "tls",
+        active: true,
+        ssh: false,
+    },
+    Tool {
+        name: "http",
+        active: true,
+        ssh: false,
+    },
+    Tool {
+        name: "http_review",
+        active: true,
+        ssh: false,
+    },
+    Tool {
+        name: "ping",
+        active: true,
+        ssh: false,
+    },
+    Tool {
+        name: "ports",
+        active: true,
+        ssh: false,
+    },
+    Tool {
+        name: "banner",
+        active: true,
+        ssh: false,
+    },
+    Tool {
+        name: "discover",
+        active: true,
+        ssh: false,
+    },
+    Tool {
+        name: "local_networks",
+        active: false,
+        ssh: false,
+    },
+    Tool {
+        name: "wol",
+        active: false,
+        ssh: false,
+    },
+    Tool {
+        name: "oui",
+        active: false,
+        ssh: false,
+    },
+    Tool {
+        name: "ssh_exec",
+        active: true,
+        ssh: true,
+    },
+    Tool {
+        name: "audit_server",
+        active: true,
+        ssh: true,
+    },
+    Tool {
+        name: "audit_docker",
+        active: true,
+        ssh: true,
+    },
 ];
 
 #[derive(Deserialize)]
@@ -132,9 +200,20 @@ pub async fn call(name: &str, a: Value) -> Res<Value> {
 pub fn targets_of(name: &str, a: &Value) -> Vec<String> {
     let s = |k: &str| a.get(k).and_then(|v| v.as_str()).map(String::from);
     match name {
-        "ports" => a["targets"].as_array().map(|t| t.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default(),
-        "discover" => s("targets").map(|t| crate::calc::expand_targets(&t, 4096).unwrap_or_default()).unwrap_or_default(),
-        "ssh_exec" | "audit_server" | "audit_docker" => a.get("conn").or(Some(a)).and_then(|c| c.get("host")).and_then(|h| h.as_str()).map(|h| vec![h.to_string()]).unwrap_or_default(),
+        "ports" => a["targets"]
+            .as_array()
+            .map(|t| t.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+            .unwrap_or_default(),
+        "discover" => s("targets")
+            .map(|t| crate::calc::expand_targets(&t, 4096).unwrap_or_default())
+            .unwrap_or_default(),
+        "ssh_exec" | "audit_server" | "audit_docker" => a
+            .get("conn")
+            .or(Some(a))
+            .and_then(|c| c.get("host"))
+            .and_then(|h| h.as_str())
+            .map(|h| vec![h.to_string()])
+            .unwrap_or_default(),
         _ => s("host").or_else(|| s("url")).or_else(|| s("q")).into_iter().collect(),
     }
 }
@@ -153,8 +232,14 @@ mod tests {
         let v = call("subnet", json!({"input": "10.0.0.1/30"})).await.unwrap();
         assert_eq!(v["hosts"], "2");
         assert!(call("nope", json!({})).await.is_err());
-        assert!(call("subnet", json!({})).await.unwrap_err().contains("Invalid arguments"));
+        assert!(call("subnet", json!({}))
+            .await
+            .unwrap_err()
+            .contains("Invalid arguments"));
         assert_eq!(targets_of("ports", &json!({"targets": ["a", "b"]})), vec!["a", "b"]);
-        assert_eq!(targets_of("audit_server", &json!({"via": "ssh", "host": "box"})), vec!["box"]);
+        assert_eq!(
+            targets_of("audit_server", &json!({"via": "ssh", "host": "box"})),
+            vec!["box"]
+        );
     }
 }

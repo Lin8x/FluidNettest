@@ -205,6 +205,19 @@ class AppState {
     this.touch();
   }
 
+  /** Opens an engagement synced from another device, or switches to it when it's already here. */
+  openSynced(id: string, p: ProjectFile) {
+    const have = this.projects.find((x) => this.idOf(x) === id);
+    if (!have) {
+      const next = validateProject(p);
+      next.view = { ...((next.view as object) ?? {}), id };
+      this.projects.push(next);
+    }
+    this.currentId = id;
+    this.view = "engagement";
+    this.touch();
+  }
+
   /** Opens an engagement file (.fnt) as a new engagement. */
   importText(text: string) {
     try {

@@ -206,9 +206,8 @@ jobs:
           targets: aarch64-apple-ios,aarch64-apple-ios-sim
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri
+          workspaces: crates/fnt-core
           key: ios
-      - run: npm ci
       - run: ./scripts/ios.sh ipa
       - run: ./scripts/ios.sh xcode
       - name: The Xcode zip builds cleanly with signing disabled

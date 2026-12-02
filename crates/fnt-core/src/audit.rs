@@ -31,7 +31,12 @@ async fn run_script(t: &Target, script: &str) -> Res<(String, String)> {
             }
             #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "windows")))]
             {
-                let out = tokio::process::Command::new("sh").arg("-c").arg(script).output().await.map_err(|e| format!("Can't run the audit: {e}"))?;
+                let out = tokio::process::Command::new("sh")
+                    .arg("-c")
+                    .arg(script)
+                    .output()
+                    .await
+                    .map_err(|e| format!("Can't run the audit: {e}"))?;
                 Ok((String::from_utf8_lossy(&out.stdout).into_owned(), String::new()))
             }
         }
@@ -138,9 +143,16 @@ pub fn parse_listeners(text: &str) -> Vec<Listener> {
         } else {
             continue;
         };
-        let Some((addr, port)) = local.rsplit_once(':') else { continue };
+        let Some((addr, port)) = local.rsplit_once(':') else {
+            continue;
+        };
         let Ok(port) = port.parse::<u16>() else { continue };
-        let addr = addr.trim_matches(['[', ']']).split('%').next().unwrap_or("").to_string();
+        let addr = addr
+            .trim_matches(['[', ']'])
+            .split('%')
+            .next()
+            .unwrap_or("")
+            .to_string();
         let process = rest
             .split("((\"")
             .nth(1)
@@ -149,8 +161,17 @@ pub fn parse_listeners(text: &str) -> Vec<Listener> {
             .unwrap_or_else(|| rest.split('/').nth(1).unwrap_or("").to_string());
         let exposed = !(addr.starts_with("127.") || addr == "::1" || addr == "localhost");
         let proto = if proto.starts_with("tcp") { "tcp" } else { "udp" }.to_string();
-        if !v.iter().any(|x: &Listener| x.proto == proto && x.port == port && x.address == addr) {
-            v.push(Listener { proto, address: addr, port, process, exposed });
+        if !v
+            .iter()
+            .any(|x: &Listener| x.proto == proto && x.port == port && x.address == addr)
+        {
+            v.push(Listener {
+                proto,
+                address: addr,
+                port,
+                process,
+                exposed,
+            });
         }
     }
     v.sort_by_key(|l| (l.port, l.proto.clone()));
@@ -158,7 +179,14 @@ pub fn parse_listeners(text: &str) -> Vec<Listener> {
 }
 
 fn lines(s: Option<&String>) -> Vec<String> {
-    s.map(|t| t.lines().map(str::trim).filter(|l| !l.is_empty()).map(String::from).collect()).unwrap_or_default()
+    s.map(|t| {
+        t.lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .map(String::from)
+            .collect()
+    })
+    .unwrap_or_default()
 }
 
 pub fn score(checks: &[Check]) -> (u8, String) {
@@ -180,39 +208,138 @@ pub fn analyze_server(host: &str, fingerprint: &str, out: &str) -> ServerReport 
     let security_updates = apt.iter().filter(|l| l.contains("-security")).count();
     let listeners = parse_listeners(&get("listen"));
     let mut c = vec![];
-    let need_root = |what: &str| Check::new("audit.need_root", &format!("{what} not checked"), Severity::Info, "This needs root. Connect as root or a user with read access to check it.");
+    let need_root = |what: &str| {
+        Check::new(
+            "audit.need_root",
+            &format!("{what} not checked"),
+            Severity::Info,
+            "This needs root. Connect as root or a user with read access to check it.",
+        )
+    };
 
     if security_updates > 0 {
-        c.push(Check::new("os.security_updates", "Security updates are waiting", Severity::High, format!("{security_updates} security update(s), {updates} in total.")).fix("Install them, for example apt upgrade, and turn on automatic security updates."));
+        c.push(
+            Check::new(
+                "os.security_updates",
+                "Security updates are waiting",
+                Severity::High,
+                format!("{security_updates} security update(s), {updates} in total."),
+            )
+            .fix("Install them, for example apt upgrade, and turn on automatic security updates."),
+        );
     } else if updates > 0 {
-        c.push(Check::new("os.updates", "Updates are waiting", Severity::Low, format!("{updates} package update(s).")).fix("Install pending updates."));
+        c.push(
+            Check::new(
+                "os.updates",
+                "Updates are waiting",
+                Severity::Low,
+                format!("{updates} package update(s)."),
+            )
+            .fix("Install pending updates."),
+        );
     } else {
-        c.push(Check::new("os.updated", "Packages are up to date", Severity::Pass, "No pending updates were reported."));
+        c.push(Check::new(
+            "os.updated",
+            "Packages are up to date",
+            Severity::Pass,
+            "No pending updates were reported.",
+        ));
     }
     if get("reboot") == "yes" {
-        c.push(Check::new("os.reboot", "A reboot is needed", Severity::Medium, "Updated packages, often the kernel, take effect after a reboot.").fix("Reboot when convenient."));
+        c.push(
+            Check::new(
+                "os.reboot",
+                "A reboot is needed",
+                Severity::Medium,
+                "Updated packages, often the kernel, take effect after a reboot.",
+            )
+            .fix("Reboot when convenient."),
+        );
     }
     let auto = get("autoupdate");
     if auto.lines().any(|l| l.ends_with(" enabled")) {
-        c.push(Check::new("os.autoupdate", "Automatic updates are on", Severity::Pass, auto.lines().filter(|l| l.ends_with(" enabled")).map(|l| l.split(' ').next().unwrap_or("")).collect::<Vec<_>>().join(", ")));
-    } else if !apt.is_empty() || !get("apt").is_empty() || os.to_lowercase().contains("debian") || os.to_lowercase().contains("ubuntu") || os.to_lowercase().contains("fedora") {
-        c.push(Check::new("os.no_autoupdate", "Automatic security updates are off", Severity::Medium, "Neither unattended-upgrades nor dnf-automatic is enabled.").fix("Install and enable unattended-upgrades (Debian/Ubuntu) or dnf-automatic (Fedora/RHEL)."));
+        c.push(Check::new(
+            "os.autoupdate",
+            "Automatic updates are on",
+            Severity::Pass,
+            auto.lines()
+                .filter(|l| l.ends_with(" enabled"))
+                .map(|l| l.split(' ').next().unwrap_or(""))
+                .collect::<Vec<_>>()
+                .join(", "),
+        ));
+    } else if !apt.is_empty()
+        || !get("apt").is_empty()
+        || os.to_lowercase().contains("debian")
+        || os.to_lowercase().contains("ubuntu")
+        || os.to_lowercase().contains("fedora")
+    {
+        c.push(
+            Check::new(
+                "os.no_autoupdate",
+                "Automatic security updates are off",
+                Severity::Medium,
+                "Neither unattended-upgrades nor dnf-automatic is enabled.",
+            )
+            .fix("Install and enable unattended-upgrades (Debian/Ubuntu) or dnf-automatic (Fedora/RHEL)."),
+        );
     }
 
     // SSH
-    let sshd: BTreeMap<String, String> = get("sshd").lines().filter_map(|l| l.split_once(char::is_whitespace)).map(|(k, v)| (k.to_ascii_lowercase(), v.trim().to_ascii_lowercase())).fold(BTreeMap::new(), |mut m, (k, v)| { m.entry(k).or_insert(v); m });
+    let sshd: BTreeMap<String, String> = get("sshd")
+        .lines()
+        .filter_map(|l| l.split_once(char::is_whitespace))
+        .map(|(k, v)| (k.to_ascii_lowercase(), v.trim().to_ascii_lowercase()))
+        .fold(BTreeMap::new(), |mut m, (k, v)| {
+            m.entry(k).or_insert(v);
+            m
+        });
     match sshd.get("permitrootlogin").map(String::as_str) {
-        Some("yes") => c.push(Check::new("ssh.root_login", "SSH allows root to sign in with a password", Severity::High, "PermitRootLogin yes").fix("Set PermitRootLogin no (or prohibit-password) in sshd_config and sign in as a normal user.")),
-        Some(_) => c.push(Check::new("ssh.root_login_ok", "SSH root sign-in is restricted", Severity::Pass, format!("PermitRootLogin {}", sshd["permitrootlogin"]))),
+        Some("yes") => c.push(
+            Check::new(
+                "ssh.root_login",
+                "SSH allows root to sign in with a password",
+                Severity::High,
+                "PermitRootLogin yes",
+            )
+            .fix("Set PermitRootLogin no (or prohibit-password) in sshd_config and sign in as a normal user."),
+        ),
+        Some(_) => c.push(Check::new(
+            "ssh.root_login_ok",
+            "SSH root sign-in is restricted",
+            Severity::Pass,
+            format!("PermitRootLogin {}", sshd["permitrootlogin"]),
+        )),
         None => {}
     }
     match sshd.get("passwordauthentication").map(String::as_str) {
-        Some("yes") => c.push(Check::new("ssh.passwords", "SSH accepts passwords", Severity::Medium, "PasswordAuthentication yes").fix("Use SSH keys and set PasswordAuthentication no.")),
-        Some("no") => c.push(Check::new("ssh.keys_only", "SSH requires keys", Severity::Pass, "PasswordAuthentication no")),
+        Some("yes") => c.push(
+            Check::new(
+                "ssh.passwords",
+                "SSH accepts passwords",
+                Severity::Medium,
+                "PasswordAuthentication yes",
+            )
+            .fix("Use SSH keys and set PasswordAuthentication no."),
+        ),
+        Some("no") => c.push(Check::new(
+            "ssh.keys_only",
+            "SSH requires keys",
+            Severity::Pass,
+            "PasswordAuthentication no",
+        )),
         _ => {}
     }
     if sshd.get("permitemptypasswords").map(String::as_str) == Some("yes") {
-        c.push(Check::new("ssh.empty_passwords", "SSH allows empty passwords", Severity::Critical, "PermitEmptyPasswords yes").fix("Set PermitEmptyPasswords no."));
+        c.push(
+            Check::new(
+                "ssh.empty_passwords",
+                "SSH allows empty passwords",
+                Severity::Critical,
+                "PermitEmptyPasswords yes",
+            )
+            .fix("Set PermitEmptyPasswords no."),
+        );
     }
 
     // Firewall
@@ -221,56 +348,195 @@ pub fn analyze_server(host: &str, fingerprint: &str, out: &str) -> ServerReport 
     let ipt: usize = get("iptables").parse().unwrap_or(0);
     let fwd = get("firewalld").to_ascii_lowercase();
     if ufw.contains("status: active") || fwd == "running" || nft > 8 || ipt > 0 {
-        c.push(Check::new("fw.on", "A firewall is active", Severity::Pass, if ufw.contains("active") { "ufw is active".to_string() } else if fwd == "running" { "firewalld is running".into() } else { "nftables/iptables rules are loaded".into() }));
-    } else if !root && (ufw.contains("root") || ufw.contains("permission") || (get("ufw").is_empty() && get("nft").is_empty())) {
+        c.push(Check::new(
+            "fw.on",
+            "A firewall is active",
+            Severity::Pass,
+            if ufw.contains("active") {
+                "ufw is active".to_string()
+            } else if fwd == "running" {
+                "firewalld is running".into()
+            } else {
+                "nftables/iptables rules are loaded".into()
+            },
+        ));
+    } else if !root
+        && (ufw.contains("root") || ufw.contains("permission") || (get("ufw").is_empty() && get("nft").is_empty()))
+    {
         c.push(need_root("Firewall"));
     } else {
-        c.push(Check::new("fw.off", "No firewall rules found", Severity::Medium, "ufw is inactive and no nftables or iptables rules are loaded.").fix("Turn on a host firewall (ufw, firewalld or nftables) that only allows the services you need."));
+        c.push(
+            Check::new(
+                "fw.off",
+                "No firewall rules found",
+                Severity::Medium,
+                "ufw is inactive and no nftables or iptables rules are loaded.",
+            )
+            .fix("Turn on a host firewall (ufw, firewalld or nftables) that only allows the services you need."),
+        );
     }
 
     // Accounts
     let uid0: Vec<String> = lines(sec.get("uid0")).into_iter().filter(|u| u != "root").collect();
     if !uid0.is_empty() {
-        c.push(Check::new("acct.uid0", "Accounts other than root have UID 0", Severity::Critical, uid0.join(", ")).fix("Give these accounts their own UID; UID 0 is full root."));
+        c.push(
+            Check::new(
+                "acct.uid0",
+                "Accounts other than root have UID 0",
+                Severity::Critical,
+                uid0.join(", "),
+            )
+            .fix("Give these accounts their own UID; UID 0 is full root."),
+        );
     }
     let empty = get("emptypw");
     if empty.contains("@noaccess") {
         c.push(need_root("Empty passwords"));
     } else if !empty.is_empty() {
-        c.push(Check::new("acct.empty_password", "Accounts with no password", Severity::High, empty.lines().collect::<Vec<_>>().join(", ")).fix("Lock them (passwd -l) or set passwords."));
+        c.push(
+            Check::new(
+                "acct.empty_password",
+                "Accounts with no password",
+                Severity::High,
+                empty.lines().collect::<Vec<_>>().join(", "),
+            )
+            .fix("Lock them (passwd -l) or set passwords."),
+        );
     }
-    let nopw: Vec<String> = lines(sec.get("nopasswd")).into_iter().filter(|l| l != "@noaccess").collect();
+    let nopw: Vec<String> = lines(sec.get("nopasswd"))
+        .into_iter()
+        .filter(|l| l != "@noaccess")
+        .collect();
     if !nopw.is_empty() {
-        c.push(Check::new("acct.nopasswd", "sudo without a password is allowed", Severity::Low, nopw.join(" | ")).fix("Require a password for sudo unless it's a deliberate automation account."));
+        c.push(
+            Check::new(
+                "acct.nopasswd",
+                "sudo without a password is allowed",
+                Severity::Low,
+                nopw.join(" | "),
+            )
+            .fix("Require a password for sudo unless it's a deliberate automation account."),
+        );
     }
 
     // Services
     let failed = lines(sec.get("failed"));
     if !failed.is_empty() {
-        c.push(Check::new("svc.failed", "Services have failed", Severity::Low, failed.join(", ")).fix("Check them with systemctl status and journalctl -u."));
+        c.push(
+            Check::new("svc.failed", "Services have failed", Severity::Low, failed.join(", "))
+                .fix("Check them with systemctl status and journalctl -u."),
+        );
     }
     let exposed: Vec<&Listener> = listeners.iter().filter(|l| l.exposed).collect();
-    let risky: &[(u16, &str)] = &[(23, "Telnet"), (21, "FTP"), (2375, "Docker API without TLS"), (6379, "Redis"), (27017, "MongoDB"), (9200, "Elasticsearch"), (11211, "Memcached"), (5900, "VNC"), (3306, "MySQL"), (5432, "PostgreSQL"), (111, "RPC portmapper")];
+    let risky: &[(u16, &str)] = &[
+        (23, "Telnet"),
+        (21, "FTP"),
+        (2375, "Docker API without TLS"),
+        (6379, "Redis"),
+        (27017, "MongoDB"),
+        (9200, "Elasticsearch"),
+        (11211, "Memcached"),
+        (5900, "VNC"),
+        (3306, "MySQL"),
+        (5432, "PostgreSQL"),
+        (111, "RPC portmapper"),
+    ];
     for l in &exposed {
         if let Some((_, name)) = risky.iter().find(|(p, _)| *p == l.port) {
-            let sev = if matches!(l.port, 23 | 2375 | 6379 | 11211 | 27017 | 9200) { Severity::High } else { Severity::Medium };
-            c.push(Check::new("net.risky_port", &format!("{name} listens on all interfaces"), sev, format!("{} port {} on {}{}", l.proto, l.port, l.address, if l.process.is_empty() { String::new() } else { format!(" ({})", l.process) })).fix("Bind it to 127.0.0.1 or a private interface, or firewall it."));
+            let sev = if matches!(l.port, 23 | 2375 | 6379 | 11211 | 27017 | 9200) {
+                Severity::High
+            } else {
+                Severity::Medium
+            };
+            c.push(
+                Check::new(
+                    "net.risky_port",
+                    &format!("{name} listens on all interfaces"),
+                    sev,
+                    format!(
+                        "{} port {} on {}{}",
+                        l.proto,
+                        l.port,
+                        l.address,
+                        if l.process.is_empty() {
+                            String::new()
+                        } else {
+                            format!(" ({})", l.process)
+                        }
+                    ),
+                )
+                .fix("Bind it to 127.0.0.1 or a private interface, or firewall it."),
+            );
         }
     }
     if !exposed.is_empty() {
-        c.push(Check::new("net.exposed", "Services reachable from the network", Severity::Info, exposed.iter().map(|l| format!("{}/{}{}", l.port, l.proto, if l.process.is_empty() { String::new() } else { format!(" {}", l.process) })).collect::<Vec<_>>().join(", ")));
+        c.push(Check::new(
+            "net.exposed",
+            "Services reachable from the network",
+            Severity::Info,
+            exposed
+                .iter()
+                .map(|l| {
+                    format!(
+                        "{}/{}{}",
+                        l.port,
+                        l.proto,
+                        if l.process.is_empty() {
+                            String::new()
+                        } else {
+                            format!(" {}", l.process)
+                        }
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join(", "),
+        ));
     }
     let protect = get("protect");
     if protect.lines().any(|l| l.ends_with(" active")) {
-        c.push(Check::new("ssh.bruteforce_ok", "Brute-force protection is running", Severity::Pass, protect.lines().filter(|l| l.ends_with(" active")).map(|l| l.split(' ').next().unwrap_or("")).collect::<Vec<_>>().join(", ")));
+        c.push(Check::new(
+            "ssh.bruteforce_ok",
+            "Brute-force protection is running",
+            Severity::Pass,
+            protect
+                .lines()
+                .filter(|l| l.ends_with(" active"))
+                .map(|l| l.split(' ').next().unwrap_or(""))
+                .collect::<Vec<_>>()
+                .join(", "),
+        ));
     } else if exposed.iter().any(|l| l.port == 22) {
-        c.push(Check::new("ssh.no_bruteforce", "No brute-force protection for SSH", Severity::Low, "Neither fail2ban nor CrowdSec is running.").fix("Install fail2ban or CrowdSec, or allow SSH only from trusted networks."));
+        c.push(
+            Check::new(
+                "ssh.no_bruteforce",
+                "No brute-force protection for SSH",
+                Severity::Low,
+                "Neither fail2ban nor CrowdSec is running.",
+            )
+            .fix("Install fail2ban or CrowdSec, or allow SSH only from trusted networks."),
+        );
     }
     if get("ntp") == "no" {
-        c.push(Check::new("os.ntp", "The clock isn't synchronized", Severity::Low, "NTPSynchronized=no").fix("Enable systemd-timesyncd or chrony."));
+        c.push(
+            Check::new(
+                "os.ntp",
+                "The clock isn't synchronized",
+                Severity::Low,
+                "NTPSynchronized=no",
+            )
+            .fix("Enable systemd-timesyncd or chrony."),
+        );
     }
     if matches!(get("aslr").as_str(), "0" | "1") {
-        c.push(Check::new("os.aslr", "Address space randomization is weakened", Severity::Medium, format!("kernel.randomize_va_space = {}", get("aslr"))).fix("Set kernel.randomize_va_space = 2."));
+        c.push(
+            Check::new(
+                "os.aslr",
+                "Address space randomization is weakened",
+                Severity::Medium,
+                format!("kernel.randomize_va_space = {}", get("aslr")),
+            )
+            .fix("Set kernel.randomize_va_space = 2."),
+        );
     }
     let mut disks = vec![];
     for l in get("disk").lines() {
@@ -279,7 +545,15 @@ pub fn analyze_server(host: &str, fingerprint: &str, out: &str) -> ServerReport 
             if let Ok(p) = f[4].trim_end_matches('%').parse::<u8>() {
                 disks.push((f[5].to_string(), p));
                 if p >= 90 {
-                    c.push(Check::new("disk.full", &format!("{} is {p}% full", f[5]), if p >= 97 { Severity::High } else { Severity::Medium }, l.to_string()).fix("Free space or grow the volume."));
+                    c.push(
+                        Check::new(
+                            "disk.full",
+                            &format!("{} is {p}% full", f[5]),
+                            if p >= 97 { Severity::High } else { Severity::Medium },
+                            l.to_string(),
+                        )
+                        .fix("Free space or grow the volume."),
+                    );
                 }
             }
         }
@@ -290,7 +564,12 @@ pub fn analyze_server(host: &str, fingerprint: &str, out: &str) -> ServerReport 
         fingerprint: fingerprint.into(),
         os,
         kernel: get("kernel"),
-        uptime_days: get("uptime").split_whitespace().next().and_then(|s| s.parse::<f64>().ok()).map(|s| (s / 86_400.0 * 10.0).round() / 10.0).unwrap_or(0.0),
+        uptime_days: get("uptime")
+            .split_whitespace()
+            .next()
+            .and_then(|s| s.parse::<f64>().ok())
+            .map(|s| (s / 86_400.0 * 10.0).round() / 10.0)
+            .unwrap_or(0.0),
         root,
         updates,
         security_updates,
@@ -306,7 +585,10 @@ pub fn analyze_server(host: &str, fingerprint: &str, out: &str) -> ServerReport 
 }
 
 pub async fn server(t: Target) -> Res<ServerReport> {
-    let host = match &t { Target::Ssh(c) => c.host.clone(), Target::Local => "This computer".into() };
+    let host = match &t {
+        Target::Ssh(c) => c.host.clone(),
+        Target::Local => "This computer".into(),
+    };
     let (out, fp) = run_script(&t, SERVER_SCRIPT).await?;
     if !out.contains("@@end") {
         return Err("The audit didn't finish. Is this a Linux server with a POSIX shell?".into());
@@ -349,7 +631,16 @@ pub struct DockerReport {
     pub checks: Vec<Check>,
 }
 
-const SECRET_WORDS: &[&str] = &["PASSWORD", "PASSWD", "SECRET", "TOKEN", "API_KEY", "APIKEY", "PRIVATE_KEY", "ACCESS_KEY"];
+const SECRET_WORDS: &[&str] = &[
+    "PASSWORD",
+    "PASSWD",
+    "SECRET",
+    "TOKEN",
+    "API_KEY",
+    "APIKEY",
+    "PRIVATE_KEY",
+    "ACCESS_KEY",
+];
 
 pub fn analyze_container(v: &serde_json::Value) -> Container {
     let name = v["Name"].as_str().unwrap_or("").trim_start_matches('/').to_string();
@@ -372,43 +663,126 @@ pub fn analyze_container(v: &serde_json::Value) -> Container {
     }
     ports.sort();
     ports.dedup();
-    let networks = v["NetworkSettings"]["Networks"].as_object().map(|m| m.keys().cloned().collect()).unwrap_or_default();
-    let compose_project = v["Config"]["Labels"]["com.docker.compose.project"].as_str().unwrap_or("").to_string();
+    let networks = v["NetworkSettings"]["Networks"]
+        .as_object()
+        .map(|m| m.keys().cloned().collect())
+        .unwrap_or_default();
+    let compose_project = v["Config"]["Labels"]["com.docker.compose.project"]
+        .as_str()
+        .unwrap_or("")
+        .to_string();
     let mut c = vec![];
     if hc["Privileged"].as_bool() == Some(true) {
-        c.push(Check::new("docker.privileged", "Runs privileged", Severity::High, "A privileged container has full access to the host.").fix("Remove privileged: true and add only the capabilities or devices it needs."));
+        c.push(
+            Check::new(
+                "docker.privileged",
+                "Runs privileged",
+                Severity::High,
+                "A privileged container has full access to the host.",
+            )
+            .fix("Remove privileged: true and add only the capabilities or devices it needs."),
+        );
     }
     let mounts = v["Mounts"].as_array().cloned().unwrap_or_default();
-    if mounts.iter().any(|m| m["Source"].as_str().map(|s| s.ends_with("docker.sock")).unwrap_or(false)) {
-        c.push(Check::new("docker.socket", "Has the Docker socket mounted", Severity::High, "Anything inside can control Docker, which means root on the host.").fix("Remove the socket mount, or use a socket proxy that allows only what it needs."));
+    if mounts.iter().any(|m| {
+        m["Source"]
+            .as_str()
+            .map(|s| s.ends_with("docker.sock"))
+            .unwrap_or(false)
+    }) {
+        c.push(
+            Check::new(
+                "docker.socket",
+                "Has the Docker socket mounted",
+                Severity::High,
+                "Anything inside can control Docker, which means root on the host.",
+            )
+            .fix("Remove the socket mount, or use a socket proxy that allows only what it needs."),
+        );
     }
     let sensitive = ["/", "/etc", "/root", "/var/run", "/proc", "/sys", "/boot", "/dev"];
     for m in &mounts {
         let src = m["Source"].as_str().unwrap_or("");
         if sensitive.contains(&src) && m["RW"].as_bool() == Some(true) {
-            c.push(Check::new("docker.host_mount", &format!("Mounts {src} from the host read-write"), Severity::High, format!("{src} -> {}", m["Destination"].as_str().unwrap_or(""))).fix("Mount only the folders it needs, read-only where possible."));
+            c.push(
+                Check::new(
+                    "docker.host_mount",
+                    &format!("Mounts {src} from the host read-write"),
+                    Severity::High,
+                    format!("{src} -> {}", m["Destination"].as_str().unwrap_or("")),
+                )
+                .fix("Mount only the folders it needs, read-only where possible."),
+            );
         }
     }
     if hc["NetworkMode"].as_str() == Some("host") {
         c.push(Check::new("docker.host_network", "Uses the host's network", Severity::Low, "network_mode: host shares the host's network stack and ports.").fix("Use a bridge network and publish only the ports it needs, unless it needs host networking (for example discovery)."));
     }
     if hc["PidMode"].as_str() == Some("host") {
-        c.push(Check::new("docker.host_pid", "Shares the host's process namespace", Severity::Medium, "pid: host").fix("Remove pid: host."));
+        c.push(
+            Check::new(
+                "docker.host_pid",
+                "Shares the host's process namespace",
+                Severity::Medium,
+                "pid: host",
+            )
+            .fix("Remove pid: host."),
+        );
     }
-    let caps: Vec<String> = hc["CapAdd"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect();
-    let bad: Vec<&String> = caps.iter().filter(|c| matches!(c.trim_start_matches("CAP_"), "SYS_ADMIN" | "ALL" | "SYS_PTRACE" | "SYS_MODULE" | "NET_ADMIN" | "DAC_READ_SEARCH")).collect();
+    let caps: Vec<String> = hc["CapAdd"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|x| x.as_str().map(String::from))
+        .collect();
+    let bad: Vec<&String> = caps
+        .iter()
+        .filter(|c| {
+            matches!(
+                c.trim_start_matches("CAP_"),
+                "SYS_ADMIN" | "ALL" | "SYS_PTRACE" | "SYS_MODULE" | "NET_ADMIN" | "DAC_READ_SEARCH"
+            )
+        })
+        .collect();
     if !bad.is_empty() {
-        c.push(Check::new("docker.caps", "Has powerful capabilities", Severity::Medium, bad.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", ")).fix("Drop capabilities it doesn't need."));
+        c.push(
+            Check::new(
+                "docker.caps",
+                "Has powerful capabilities",
+                Severity::Medium,
+                bad.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", "),
+            )
+            .fix("Drop capabilities it doesn't need."),
+        );
     }
     let user = v["Config"]["User"].as_str().unwrap_or("");
     if user.is_empty() || user == "root" || user == "0" || user.starts_with("0:") {
-        c.push(Check::new("docker.root_user", "Runs as root inside the container", Severity::Low, "No non-root user is set.").fix("Set user: to a non-root UID if the image supports it."));
+        c.push(
+            Check::new(
+                "docker.root_user",
+                "Runs as root inside the container",
+                Severity::Low,
+                "No non-root user is set.",
+            )
+            .fix("Set user: to a non-root UID if the image supports it."),
+        );
     }
     if image.ends_with(":latest") || !image.contains(':') && !image.contains('@') {
-        c.push(Check::new("docker.latest", "Uses the latest tag", Severity::Info, image.clone()).fix("Pin a version tag or digest so updates are deliberate."));
+        c.push(
+            Check::new("docker.latest", "Uses the latest tag", Severity::Info, image.clone())
+                .fix("Pin a version tag or digest so updates are deliberate."),
+        );
     }
     if !public_ports.is_empty() {
-        c.push(Check::new("docker.public_ports", "Publishes ports on all interfaces", Severity::Info, public_ports.join(", ")).fix("Bind to 127.0.0.1 if only a reverse proxy on this host needs it."));
+        c.push(
+            Check::new(
+                "docker.public_ports",
+                "Publishes ports on all interfaces",
+                Severity::Info,
+                public_ports.join(", "),
+            )
+            .fix("Bind to 127.0.0.1 if only a reverse proxy on this host needs it."),
+        );
     }
     let env_names: Vec<String> = v["Config"]["Env"]
         .as_array()
@@ -416,53 +790,151 @@ pub fn analyze_container(v: &serde_json::Value) -> Container {
         .flatten()
         .filter_map(|e| e.as_str())
         .filter_map(|e| e.split_once('='))
-        .filter(|(k, val)| !val.is_empty() && SECRET_WORDS.iter().any(|w| k.to_ascii_uppercase().contains(w)) && !k.to_ascii_uppercase().ends_with("_FILE"))
+        .filter(|(k, val)| {
+            !val.is_empty()
+                && SECRET_WORDS.iter().any(|w| k.to_ascii_uppercase().contains(w))
+                && !k.to_ascii_uppercase().ends_with("_FILE")
+        })
         .map(|(k, _)| k.to_string())
         .collect();
     if !env_names.is_empty() {
-        c.push(Check::new("docker.env_secrets", "Secrets in environment variables", Severity::Low, format!("{} (values not read)", env_names.join(", "))).fix("Use Docker secrets or *_FILE variables so secrets don't show in docker inspect."));
+        c.push(
+            Check::new(
+                "docker.env_secrets",
+                "Secrets in environment variables",
+                Severity::Low,
+                format!("{} (values not read)", env_names.join(", ")),
+            )
+            .fix("Use Docker secrets or *_FILE variables so secrets don't show in docker inspect."),
+        );
     }
-    if hc["RestartPolicy"]["Name"].as_str().map(|r| r.is_empty() || r == "no").unwrap_or(true) && state == "running" {
-        c.push(Check::new("docker.no_restart", "No restart policy", Severity::Info, "It won't come back after a reboot or crash.").fix("Set restart: unless-stopped."));
+    if hc["RestartPolicy"]["Name"]
+        .as_str()
+        .map(|r| r.is_empty() || r == "no")
+        .unwrap_or(true)
+        && state == "running"
+    {
+        c.push(
+            Check::new(
+                "docker.no_restart",
+                "No restart policy",
+                Severity::Info,
+                "It won't come back after a reboot or crash.",
+            )
+            .fix("Set restart: unless-stopped."),
+        );
     }
     if v["Config"]["Healthcheck"].is_null() && v["State"]["Health"].is_null() {
-        c.push(Check::new("docker.no_health", "No health check", Severity::Info, "Docker can't tell if the service inside is working.").fix("Add a healthcheck."));
+        c.push(
+            Check::new(
+                "docker.no_health",
+                "No health check",
+                Severity::Info,
+                "Docker can't tell if the service inside is working.",
+            )
+            .fix("Add a healthcheck."),
+        );
     }
     if v["State"]["Health"]["Status"].as_str() == Some("unhealthy") {
-        c.push(Check::new("docker.unhealthy", "Container is unhealthy", Severity::Medium, "Its health check is failing.").fix("Check its logs with docker logs."));
+        c.push(
+            Check::new(
+                "docker.unhealthy",
+                "Container is unhealthy",
+                Severity::Medium,
+                "Its health check is failing.",
+            )
+            .fix("Check its logs with docker logs."),
+        );
     }
-    Container { name, image, state, ports, networks, compose_project, checks: c }
+    Container {
+        name,
+        image,
+        state,
+        ports,
+        networks,
+        compose_project,
+        checks: c,
+    }
 }
 
 pub fn analyze_docker(host: &str, out: &str) -> Res<DockerReport> {
     let sec = sections(out);
     let version = sec.get("version").map(|s| s.trim().to_string()).unwrap_or_default();
-    if version.is_empty() || version.contains("permission denied") || version.contains("Cannot connect") || version.contains("not found") {
+    if version.is_empty()
+        || version.contains("permission denied")
+        || version.contains("Cannot connect")
+        || version.contains("not found")
+    {
         return Err(if version.contains("permission denied") {
             "This user can't use Docker. Add it to the docker group or allow sudo docker without a password.".into()
         } else {
-            format!("Docker isn't available here{}", if version.is_empty() { String::new() } else { format!(": {version}") })
+            format!(
+                "Docker isn't available here{}",
+                if version.is_empty() {
+                    String::new()
+                } else {
+                    format!(": {version}")
+                }
+            )
         });
     }
-    let list: Vec<serde_json::Value> = serde_json::from_str(sec.get("inspect").map(|s| s.trim()).filter(|s| !s.is_empty()).unwrap_or("[]")).map_err(|e| format!("Can't read docker inspect: {e}"))?;
+    let list: Vec<serde_json::Value> = serde_json::from_str(
+        sec.get("inspect")
+            .map(|s| s.trim())
+            .filter(|s| !s.is_empty())
+            .unwrap_or("[]"),
+    )
+    .map_err(|e| format!("Can't read docker inspect: {e}"))?;
     let containers: Vec<Container> = list.iter().map(analyze_container).collect();
     let mut checks = vec![];
     let images = sec.get("images").and_then(|s| s.trim().parse().ok()).unwrap_or(0);
     let dangling = sec.get("dangling").and_then(|s| s.trim().parse().ok()).unwrap_or(0);
     if dangling > 5 {
-        checks.push(Check::new("docker.dangling", "Unused image layers", Severity::Info, format!("{dangling} dangling images.")).fix("Free space with docker image prune."));
+        checks.push(
+            Check::new(
+                "docker.dangling",
+                "Unused image layers",
+                Severity::Info,
+                format!("{dangling} dangling images."),
+            )
+            .fix("Free space with docker image prune."),
+        );
     }
     if let Some(s) = sec.get("socket").filter(|s| s.contains("rw-rw-rw")) {
-        checks.push(Check::new("docker.socket_world", "Everyone can use the Docker socket", Severity::Critical, s.trim().to_string()).fix("chmod 660 /var/run/docker.sock and keep it owned by root:docker."));
+        checks.push(
+            Check::new(
+                "docker.socket_world",
+                "Everyone can use the Docker socket",
+                Severity::Critical,
+                s.trim().to_string(),
+            )
+            .fix("chmod 660 /var/run/docker.sock and keep it owned by root:docker."),
+        );
     }
     // Overall score: the worst findings across containers count.
-    let all: Vec<Check> = containers.iter().flat_map(|c| c.checks.clone()).chain(checks.clone()).collect();
+    let all: Vec<Check> = containers
+        .iter()
+        .flat_map(|c| c.checks.clone())
+        .chain(checks.clone())
+        .collect();
     let (score, grade) = score(&all);
-    Ok(DockerReport { host: host.into(), version, images, dangling, containers, score, grade, checks })
+    Ok(DockerReport {
+        host: host.into(),
+        version,
+        images,
+        dangling,
+        containers,
+        score,
+        grade,
+        checks,
+    })
 }
 
 pub async fn docker(t: Target) -> Res<DockerReport> {
-    let host = match &t { Target::Ssh(c) => c.host.clone(), Target::Local => "This computer".into() };
+    let host = match &t {
+        Target::Ssh(c) => c.host.clone(),
+        Target::Local => "This computer".into(),
+    };
     let (out, _) = run_script(&t, DOCKER_SCRIPT).await?;
     analyze_docker(&host, &out)
 }

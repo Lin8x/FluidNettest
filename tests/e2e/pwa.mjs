@@ -19,7 +19,7 @@ let failed = false;
 const check = (cond, m) => (cond ? ok(m) : (console.log(`\x1b[31m✗\x1b[0m ${m}`), (failed = true)));
 
 await new Promise((r) => setTimeout(r, 800));
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 try {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
@@ -40,16 +40,14 @@ try {
   fs.writeFileSync(path.join(root, "sw.js"), fs.readFileSync(path.join(root, "sw.js"), "utf8").replace(/"hash":"[0-9a-f]+"/, '"hash":"ffffffffffffffff"'));
 
   // Use the app's own updater the way the About and updates screen does.
-  await page.keyboard.press("Escape");
-  await page.evaluate(() => document.querySelector(".scrim")?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
-  await page.getByRole("button", { name: "File menu" }).click();
-  await page.getByRole("menuitem", { name: "About and updates" }).click();
-  await page.getByRole("button", { name: "Check for updates" }).click();
-  await page.getByText("Version 99.0.0 is available").waitFor({ timeout: 10000 });
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("tab", { name: "About and updates" }).click();
+  await page.locator(".page").getByRole("button", { name: "Check for updates" }).click();
+  await page.getByText("Version 99.0.0 is available").first().waitFor({ timeout: 10000 });
   ok("finds the new version");
-  check(await page.getByText("Test release").isVisible(), "shows the release notes");
+  check(await page.getByText("Test release").first().isVisible(), "shows the release notes");
   const reloaded = page.waitForEvent("load", { timeout: 30000 });
-  await page.getByRole("button", { name: "Update now" }).click();
+  await page.locator(".page").getByRole("button", { name: "Update now" }).click();
   await reloaded;
   const active = await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.active?.scriptURL ?? "");
   const swText = await page.evaluate(() => fetch("./sw.js").then((r) => r.text()));

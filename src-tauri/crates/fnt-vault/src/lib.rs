@@ -51,10 +51,7 @@ pub enum Error {
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Error::WrongKey => write!(
-                f,
-                "the saved credentials were locked with a different keychain key"
-            ),
+            Error::WrongKey => write!(f, "the saved credentials were locked with a different keychain key"),
             Error::Damaged(m) => write!(f, "the saved credentials file is damaged ({m})"),
             Error::Newer(v) => write!(
                 f,
@@ -154,9 +151,7 @@ pub fn is_sealed(bytes: &[u8]) -> bool {
 
 /// The key ID a sealed file needs, without opening it.
 pub fn sealed_key_id(bytes: &[u8]) -> Option<String> {
-    serde_json::from_slice::<Sealed>(bytes)
-        .ok()
-        .map(|s| s.key_id)
+    serde_json::from_slice::<Sealed>(bytes).ok().map(|s| s.key_id)
 }
 
 /// Decrypts a sealed file.
@@ -351,16 +346,15 @@ pub fn load(path: &Path, store: &dyn KeyStore) -> Result<Loaded, String> {
         };
         return Ok(Loaded {
             secrets: HashMap::new(),
-            status: Status {
-                protection,
-                note: None,
-            },
+            status: Status { protection, note: None },
         });
     };
     if !is_sealed(&bytes) {
-        let secrets = serde_json::from_slice(&bytes)
-            .map_err(|e| format!("Reading saved credentials: {e}"))?;
-        let note = store.load().is_ok().then(|| "Saved credentials will be encrypted with a key in your system keychain the next time they're saved.".to_string());
+        let secrets = serde_json::from_slice(&bytes).map_err(|e| format!("Reading saved credentials: {e}"))?;
+        let note = store.load().is_ok().then(|| {
+            "Saved credentials will be encrypted with a key in your system keychain the next time they're saved."
+                .to_string()
+        });
         return Ok(Loaded {
             secrets,
             status: Status {
@@ -385,8 +379,7 @@ pub fn load(path: &Path, store: &dyn KeyStore) -> Result<Loaded, String> {
     };
     match open(&master, &bytes) {
         Ok(plain) => {
-            let secrets = serde_json::from_slice(&plain)
-                .map_err(|e| format!("Reading saved credentials: {e}"))?;
+            let secrets = serde_json::from_slice(&plain).map_err(|e| format!("Reading saved credentials: {e}"))?;
             Ok(Loaded {
                 secrets,
                 status: Status {
@@ -433,26 +426,16 @@ fn write_private(path: &Path, bytes: &[u8]) -> Result<(), String> {
             use std::os::unix::fs::OpenOptionsExt;
             opts.mode(0o600);
         }
-        let mut f = opts
-            .open(&tmp)
-            .map_err(|e| format!("Saving credentials: {e}"))?;
-        f.write_all(bytes)
-            .map_err(|e| format!("Saving credentials: {e}"))?;
-        f.sync_all()
-            .map_err(|e| format!("Saving credentials: {e}"))?;
+        let mut f = opts.open(&tmp).map_err(|e| format!("Saving credentials: {e}"))?;
+        f.write_all(bytes).map_err(|e| format!("Saving credentials: {e}"))?;
+        f.sync_all().map_err(|e| format!("Saving credentials: {e}"))?;
     }
     std::fs::rename(&tmp, path).map_err(|e| format!("Saving credentials: {e}"))
 }
 
 /// Writes the credentials: sealed when a keychain is available, otherwise a private plain file.
-pub fn save(
-    path: &Path,
-    store: &dyn KeyStore,
-    secrets: &HashMap<String, String>,
-) -> Result<Status, String> {
-    let plain = Zeroizing::new(
-        serde_json::to_vec(secrets).map_err(|e| format!("Saving credentials: {e}"))?,
-    );
+pub fn save(path: &Path, store: &dyn KeyStore, secrets: &HashMap<String, String>) -> Result<Status, String> {
+    let plain = Zeroizing::new(serde_json::to_vec(secrets).map_err(|e| format!("Saving credentials: {e}"))?);
     if let Some(master) = master_key(store) {
         write_private(path, &seal(&master, &plain))?;
         return Ok(Status {

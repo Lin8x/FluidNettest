@@ -3,8 +3,7 @@ use super::*;
 const MASTER: [u8; 32] = [7u8; 32];
 /// A sealed file made by version 1 with MASTER. Frozen: never regenerate it.
 const FIXTURE_V1: &str = include_str!("../tests/sealed-v1.json");
-const FIXTURE_PLAIN: &str =
-    r#"{"dst_a.password":"hunter2","dst_a.privateKey":"-----BEGIN OPENSSH PRIVATE KEY-----"}"#;
+const FIXTURE_PLAIN: &str = r#"{"dst_a.password":"hunter2","dst_a.privateKey":"-----BEGIN OPENSSH PRIVATE KEY-----"}"#;
 
 fn h(s: &str) -> Vec<u8> {
     (0..s.len())
@@ -69,27 +68,18 @@ fn rejects_a_wrong_key_and_any_tampering() {
     ] {
         let mut t = v.clone();
         t[k] = bad;
-        assert!(
-            open(&MASTER, &serde_json::to_vec(&t).unwrap()).is_err(),
-            "{k}"
-        );
+        assert!(open(&MASTER, &serde_json::to_vec(&t).unwrap()).is_err(), "{k}");
     }
     let mut t = v.clone();
     t["version"] = serde_json::json!(99);
-    assert_eq!(
-        open(&MASTER, &serde_json::to_vec(&t).unwrap()),
-        Err(Error::Newer(99))
-    );
+    assert_eq!(open(&MASTER, &serde_json::to_vec(&t).unwrap()), Err(Error::Newer(99)));
     for k in ["wrapNonce", "wrappedKey", "nonce", "data"] {
         let mut raw = B64.decode(v[k].as_str().unwrap()).unwrap();
         raw[0] ^= 1;
         let mut t = v.clone();
         t[k] = B64.encode(raw).into();
         assert!(
-            matches!(
-                open(&MASTER, &serde_json::to_vec(&t).unwrap()),
-                Err(Error::Damaged(_))
-            ),
+            matches!(open(&MASTER, &serde_json::to_vec(&t).unwrap()), Err(Error::Damaged(_))),
             "{k}"
         );
     }
@@ -108,20 +98,14 @@ fn migrates_a_plain_file_on_the_next_save() {
         std::fs::read_to_string(&p).unwrap().contains("hunter2"),
         "loading doesn't rewrite"
     );
-    assert_eq!(
-        save(&p, &ks, &l.secrets).unwrap().protection,
-        Protection::Keychain
-    );
+    assert_eq!(save(&p, &ks, &l.secrets).unwrap().protection, Protection::Keychain);
     let on_disk = std::fs::read(&p).unwrap();
     assert!(is_sealed(&on_disk) && !String::from_utf8_lossy(&on_disk).contains("hunter2"));
     assert_eq!(load(&p, &ks).unwrap().secrets, map());
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        assert_eq!(
-            std::fs::metadata(&p).unwrap().permissions().mode() & 0o777,
-            0o600
-        );
+        assert_eq!(std::fs::metadata(&p).unwrap().permissions().mode() & 0o777, 0o600);
     }
 }
 
@@ -133,10 +117,7 @@ fn without_a_keychain_keeps_a_private_file_but_never_downgrades() {
         unavailable: true,
         ..Default::default()
     };
-    assert_eq!(
-        save(&p, &none, &map()).unwrap().protection,
-        Protection::File
-    );
+    assert_eq!(save(&p, &none, &map()).unwrap().protection, Protection::File);
     assert_eq!(load(&p, &none).unwrap().secrets, map());
 
     let ks = MemoryKeyStore::default();

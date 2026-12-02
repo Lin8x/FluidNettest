@@ -338,16 +338,56 @@ async fn agent_runs_tools_for_admins_only_and_honours_the_allow_list() {
     let mut c = cfg();
     c.signup = Signup::Open;
     let r = server(c, "192.0.2.7");
-    let (_, a) = call(&r, "POST", "/api/v1/auth/signup", None, Some(json!({"name":"admin","password":"correct horse"})), &[]).await;
+    let (_, a) = call(
+        &r,
+        "POST",
+        "/api/v1/auth/signup",
+        None,
+        Some(json!({"name":"admin","password":"correct horse"})),
+        &[],
+    )
+    .await;
     let ta = a["token"].as_str().unwrap().to_string();
-    let (_, b) = call(&r, "POST", "/api/v1/auth/signup", None, Some(json!({"name":"guest","password":"correct horse"})), &[]).await;
+    let (_, b) = call(
+        &r,
+        "POST",
+        "/api/v1/auth/signup",
+        None,
+        Some(json!({"name":"guest","password":"correct horse"})),
+        &[],
+    )
+    .await;
     let tb = b["token"].as_str().unwrap().to_string();
 
-    let (s, _) = call(&r, "POST", "/api/v1/agent/tools/subnet", None, Some(json!({"input":"10.0.0.0/30"})), &[]).await;
+    let (s, _) = call(
+        &r,
+        "POST",
+        "/api/v1/agent/tools/subnet",
+        None,
+        Some(json!({"input":"10.0.0.0/30"})),
+        &[],
+    )
+    .await;
     assert_eq!(s, StatusCode::UNAUTHORIZED);
-    let (s, _) = call(&r, "POST", "/api/v1/agent/tools/subnet", Some(&tb), Some(json!({"input":"10.0.0.0/30"})), &[]).await;
+    let (s, _) = call(
+        &r,
+        "POST",
+        "/api/v1/agent/tools/subnet",
+        Some(&tb),
+        Some(json!({"input":"10.0.0.0/30"})),
+        &[],
+    )
+    .await;
     assert_eq!(s, StatusCode::FORBIDDEN);
-    let (s, v) = call(&r, "POST", "/api/v1/agent/tools/subnet", Some(&ta), Some(json!({"input":"10.0.0.0/30"})), &[]).await;
+    let (s, v) = call(
+        &r,
+        "POST",
+        "/api/v1/agent/tools/subnet",
+        Some(&ta),
+        Some(json!({"input":"10.0.0.0/30"})),
+        &[],
+    )
+    .await;
     assert_eq!(s, StatusCode::OK, "{v}");
     assert_eq!(v["hosts"], "2");
     let (s, v) = call(&r, "GET", "/api/v1/agent", Some(&ta), None, &[]).await;
@@ -355,7 +395,15 @@ async fn agent_runs_tools_for_admins_only_and_honours_the_allow_list() {
     assert!(v["tools"].as_array().unwrap().iter().any(|t| t["name"] == "ports"));
     let (s, _) = call(&r, "POST", "/api/v1/agent/tools/nope", Some(&ta), Some(json!({})), &[]).await;
     assert_eq!(s, StatusCode::NOT_FOUND);
-    let (s, _) = call(&r, "POST", "/api/v1/agent/tools/audit_server", Some(&ta), Some(json!({"via":"local"})), &[]).await;
+    let (s, _) = call(
+        &r,
+        "POST",
+        "/api/v1/agent/tools/audit_server",
+        Some(&ta),
+        Some(json!({"via":"local"})),
+        &[],
+    )
+    .await;
     assert_eq!(s, StatusCode::BAD_REQUEST);
 
     // With an allow-list, targets outside it are refused before anything is sent.
@@ -363,17 +411,49 @@ async fn agent_runs_tools_for_admins_only_and_honours_the_allow_list() {
     c.signup = Signup::Open;
     c.agent_allow = vec![Cidr::parse("192.168.50.0/24").unwrap()];
     let r = server(c, "192.0.2.7");
-    let (_, a) = call(&r, "POST", "/api/v1/auth/signup", None, Some(json!({"name":"admin","password":"correct horse"})), &[]).await;
+    let (_, a) = call(
+        &r,
+        "POST",
+        "/api/v1/auth/signup",
+        None,
+        Some(json!({"name":"admin","password":"correct horse"})),
+        &[],
+    )
+    .await;
     let ta = a["token"].as_str().unwrap().to_string();
-    let (s, v) = call(&r, "POST", "/api/v1/agent/tools/ports", Some(&ta), Some(json!({"targets":["127.0.0.1"],"ports":"22"})), &[]).await;
+    let (s, v) = call(
+        &r,
+        "POST",
+        "/api/v1/agent/tools/ports",
+        Some(&ta),
+        Some(json!({"targets":["127.0.0.1"],"ports":"22"})),
+        &[],
+    )
+    .await;
     assert_eq!(s, StatusCode::FORBIDDEN, "{v}");
 
     // Turned off entirely.
     let mut c = cfg();
     c.agent = false;
     let r = server(c, "192.0.2.7");
-    let (_, a) = call(&r, "POST", "/api/v1/auth/signup", None, Some(json!({"name":"admin","password":"correct horse"})), &[]).await;
+    let (_, a) = call(
+        &r,
+        "POST",
+        "/api/v1/auth/signup",
+        None,
+        Some(json!({"name":"admin","password":"correct horse"})),
+        &[],
+    )
+    .await;
     let ta = a["token"].as_str().unwrap().to_string();
-    let (s, _) = call(&r, "POST", "/api/v1/agent/tools/subnet", Some(&ta), Some(json!({"input":"10.0.0.0/30"})), &[]).await;
+    let (s, _) = call(
+        &r,
+        "POST",
+        "/api/v1/agent/tools/subnet",
+        Some(&ta),
+        Some(json!({"input":"10.0.0.0/30"})),
+        &[],
+    )
+    .await;
     assert_eq!(s, StatusCode::NOT_FOUND);
 }

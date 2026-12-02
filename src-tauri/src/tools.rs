@@ -59,7 +59,13 @@ pub struct Size {
 /// Opens an SSH shell. Output arrives as `term-data` events ({id, data}); `term-exit` when it ends.
 /// Returns the server's host key fingerprint.
 #[tauri::command]
-pub async fn term_open(app: AppHandle, terms: State<'_, Terminals>, id: String, conn: fnt_core::ssh::Conn, size: Size) -> Res<String> {
+pub async fn term_open(
+    app: AppHandle,
+    terms: State<'_, Terminals>,
+    id: String,
+    conn: fnt_core::ssh::Conn,
+    size: Size,
+) -> Res<String> {
     let (shell, fp) = fnt_core::ssh::shell(&conn, size.cols, size.rows).await?;
     let (tx, mut rx) = mpsc::unbounded_channel::<Cmd>();
     terms.0.lock().unwrap().insert(id.clone(), tx);
@@ -89,7 +95,14 @@ pub async fn term_open(app: AppHandle, terms: State<'_, Terminals>, id: String, 
 }
 
 fn send(terms: &Terminals, id: &str, c: Cmd) -> Res<()> {
-    terms.0.lock().unwrap().get(id).ok_or("This terminal is closed")?.send(c).map_err(|_| "This terminal is closed".to_string())
+    terms
+        .0
+        .lock()
+        .unwrap()
+        .get(id)
+        .ok_or("This terminal is closed")?
+        .send(c)
+        .map_err(|_| "This terminal is closed".to_string())
 }
 
 #[tauri::command]

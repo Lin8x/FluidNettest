@@ -60,9 +60,7 @@ fn check_path(path: &str) -> Res<PathBuf> {
         return Err("Choose a folder first".into());
     }
     let p = PathBuf::from(path);
-    if p.components()
-        .any(|c| matches!(c, std::path::Component::ParentDir))
-    {
+    if p.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
         return Err("Paths may not contain “..”".into());
     }
     Ok(p)
@@ -130,10 +128,7 @@ struct HostKeyCheck {
 impl russh::client::Handler for HostKeyCheck {
     type Error = russh::Error;
 
-    async fn check_server_key(
-        &mut self,
-        key: &russh::keys::PublicKeyOrCertificate,
-    ) -> Result<bool, Self::Error> {
+    async fn check_server_key(&mut self, key: &russh::keys::PublicKeyOrCertificate) -> Result<bool, Self::Error> {
         let data = match key {
             russh::keys::PublicKeyOrCertificate::PublicKey { key, .. } => key.key_data().clone(),
             russh::keys::PublicKeyOrCertificate::Certificate(c) => c.public_key().clone(),
@@ -176,9 +171,8 @@ async fn sftp_connect(c: &SftpConn) -> Res<(russh_sftp::client::SftpSession, Str
 
     let mut ok = false;
     if let Some(pem) = c.private_key.as_deref().filter(|k| !k.trim().is_empty()) {
-        let key =
-            russh::keys::decode_secret_key(pem, c.passphrase.as_deref().filter(|p| !p.is_empty()))
-                .map_err(err("Reading the private key"))?;
+        let key = russh::keys::decode_secret_key(pem, c.passphrase.as_deref().filter(|p| !p.is_empty()))
+            .map_err(err("Reading the private key"))?;
         let hash = session
             .best_supported_rsa_hash()
             .await
@@ -225,11 +219,7 @@ fn parent_dirs(path: &str) -> Vec<String> {
     let absolute = path.starts_with('/');
     for i in 1..parts.len() {
         let joined = parts[..i].join("/");
-        out.push(if absolute {
-            format!("/{joined}")
-        } else {
-            joined
-        });
+        out.push(if absolute { format!("/{joined}") } else { joined });
     }
     out
 }
@@ -256,9 +246,7 @@ pub async fn backup_sftp_put(conn: SftpConn, path: String, contents: String) -> 
         .create(path.as_str())
         .await
         .map_err(err("Creating the remote file"))?;
-    f.write_all(contents.as_bytes())
-        .await
-        .map_err(err("Uploading"))?;
+    f.write_all(contents.as_bytes()).await.map_err(err("Uploading"))?;
     f.shutdown().await.map_err(err("Uploading"))?;
     let _ = sftp.close().await;
     Ok(())
@@ -301,8 +289,7 @@ pub struct FtpConn {
 }
 
 fn tls_config() -> Arc<suppaftp::rustls::ClientConfig> {
-    let roots =
-        suppaftp::rustls::RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+    let roots = suppaftp::rustls::RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
     Arc::new(
         suppaftp::rustls::ClientConfig::builder()
             .with_root_certificates(roots)
@@ -315,18 +302,12 @@ fn ftp_connect(c: &FtpConn) -> Res<suppaftp::RustlsFtpStream> {
     let addr = format!("{}:{}", c.host, c.port);
     let mut ftp = match c.security.as_str() {
         "none" => RustlsFtpStream::connect(&addr).map_err(err("Connecting"))?,
-        "implicit" => RustlsFtpStream::connect_secure_implicit(
-            &addr,
-            RustlsConnector::from(tls_config()),
-            &c.host,
-        )
-        .map_err(err("Connecting with TLS"))?,
+        "implicit" => RustlsFtpStream::connect_secure_implicit(&addr, RustlsConnector::from(tls_config()), &c.host)
+            .map_err(err("Connecting with TLS"))?,
         _ => RustlsFtpStream::connect(&addr)
             .map_err(err("Connecting"))?
             .into_secure(RustlsConnector::from(tls_config()), &c.host)
-            .map_err(err(
-                "Starting TLS (choose “None” if the server has no FTPS)",
-            ))?,
+            .map_err(err("Starting TLS (choose “None” if the server has no FTPS)"))?,
     };
     ftp.login(c.username.as_str(), c.password.as_str())
         .map_err(err("Logging in"))?;
@@ -378,11 +359,7 @@ pub async fn backup_ftp_put(conn: FtpConn, path: String, contents: String) -> Re
 pub async fn backup_ftp_list(conn: FtpConn, path: String) -> Res<Vec<String>> {
     blocking(move || {
         let mut ftp = ftp_connect(&conn)?;
-        let dir = if path.is_empty() {
-            None
-        } else {
-            Some(path.as_str())
-        };
+        let dir = if path.is_empty() { None } else { Some(path.as_str()) };
         let names = ftp
             .nlst(dir)
             .unwrap_or_default()
@@ -417,11 +394,7 @@ fn rclone(binary: &str, args: &[&str], stdin: Option<&[u8]>) -> Res<String> {
     };
     let mut cmd = Command::new(bin);
     cmd.args(args)
-        .stdin(if stdin.is_some() {
-            Stdio::piped()
-        } else {
-            Stdio::null()
-        })
+        .stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     #[cfg(windows)]
@@ -456,8 +429,7 @@ fn rclone(binary: &str, args: &[&str], stdin: Option<&[u8]>) -> Res<String> {
 
 #[tauri::command]
 pub async fn backup_rclone_put(binary: String, target: String, contents: String) -> Res<()> {
-    blocking(move || rclone(&binary, &["rcat", &target], Some(contents.as_bytes())).map(|_| ()))
-        .await
+    blocking(move || rclone(&binary, &["rcat", &target], Some(contents.as_bytes())).map(|_| ())).await
 }
 
 #[tauri::command]
@@ -500,8 +472,9 @@ static LISTENERS: Mutex<Vec<(u16, TcpListener)>> = Mutex::new(Vec::new());
 pub fn oauth_listen(port: u16) -> Res<()> {
     let mut l = LISTENERS.lock().unwrap();
     l.retain(|(p, _)| *p != port);
-    let listener = TcpListener::bind(("127.0.0.1", port))
-        .map_err(|e| format!("Port {port} is busy, so sign-in cannot finish ({e}). Close other apps using it and retry."))?;
+    let listener = TcpListener::bind(("127.0.0.1", port)).map_err(|e| {
+        format!("Port {port} is busy, so sign-in cannot finish ({e}). Close other apps using it and retry.")
+    })?;
     listener.set_nonblocking(true).map_err(|e| e.to_string())?;
     l.push((port, listener));
     Ok(())
@@ -619,15 +592,10 @@ mod tests {
                 .unwrap();
             let names = backup_sftp_list(sftp(), "upload/it".into()).await.unwrap();
             assert!(names.contains(&"Lab_1.fnt".to_string()));
-            backup_sftp_remove(sftp(), "upload/it/Lab_1.fnt".into())
-                .await
-                .unwrap();
+            backup_sftp_remove(sftp(), "upload/it/Lab_1.fnt".into()).await.unwrap();
             let mut wrong = sftp();
             wrong.fingerprint = Some("SHA256:not-the-key".into());
-            assert!(backup_sftp_test(wrong)
-                .await
-                .unwrap_err()
-                .contains("key changed"));
+            assert!(backup_sftp_test(wrong).await.unwrap_err().contains("key changed"));
             let mut bad = sftp();
             bad.password = Some("nope".into());
             assert!(backup_sftp_test(bad).await.is_err());
@@ -644,9 +612,7 @@ mod tests {
                 .unwrap();
             let names = backup_ftp_list(ftp(), "it".into()).await.unwrap();
             assert!(names.contains(&"Lab_1.fnt".to_string()), "{names:?}");
-            backup_ftp_remove(ftp(), "it/Lab_1.fnt".into())
-                .await
-                .unwrap();
+            backup_ftp_remove(ftp(), "it/Lab_1.fnt".into()).await.unwrap();
         });
     }
 }

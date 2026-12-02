@@ -166,6 +166,20 @@
     </div>
   {/if}
 
+  {#if sync.labs.length}
+    <div class="section-title">Synced engagements</div>
+    <div class="group">
+      {#each sync.labs as l (l.id)}
+        <div class="row rec">
+          <span class="label">{l.name}<br /><span class="muted small">{l.findings} finding{l.findings === 1 ? "" : "s"}{l.id === app.projectId ? " · open now" : ""}</span></span>
+          {#if l.id !== app.projectId}
+            <button class="btn" onclick={async () => { const p = await sync.project(l.id); if (p) app.openSynced(l.id, p); }}>Open</button>
+          {/if}
+        </div>
+      {/each}
+    </div>
+  {/if}
+
   <div class="section-title">Linked devices</div>
   <div class="group">
     {#each devices as d (d.id)}

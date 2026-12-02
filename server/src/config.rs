@@ -118,7 +118,9 @@ impl Config {
             docker_socket: PathBuf::from(var("FNT_DOCKER_SOCKET").unwrap_or_else(|| "/var/run/docker.sock".into())),
             watchtower_image: var("FNT_WATCHTOWER_IMAGE").unwrap_or_else(|| "nickfedor/watchtower:latest".into()),
             agent: flag("FNT_AGENT", true)?,
-            agent_all_users: var("FNT_AGENT_USERS").map(|v| v.eq_ignore_ascii_case("all")).unwrap_or(false),
+            agent_all_users: var("FNT_AGENT_USERS")
+                .map(|v| v.eq_ignore_ascii_case("all"))
+                .unwrap_or(false),
             agent_allow: var("FNT_AGENT_ALLOW")
                 .unwrap_or_default()
                 .split(',')
@@ -126,9 +128,8 @@ impl Config {
                 .filter(|s| !s.is_empty())
                 .map(Cidr::parse)
                 .collect::<Result<_, _>>()?,
-            release_url: var("FNT_RELEASE_URL").unwrap_or_else(|| {
-                "https://github.com/Lin8x/FluidNettest/releases/latest/download/latest.json".into()
-            }),
+            release_url: var("FNT_RELEASE_URL")
+                .unwrap_or_else(|| "https://github.com/Lin8x/FluidNettest/releases/latest/download/latest.json".into()),
         })
     }
 
@@ -155,9 +156,7 @@ impl Cidr {
             Some((ip, b)) => (ip, Some(b)),
             None => (s, None),
         };
-        let net: IpAddr = ip
-            .parse()
-            .map_err(|_| format!("not an address: {s}"))?;
+        let net: IpAddr = ip.parse().map_err(|_| format!("not an address: {s}"))?;
         let max = if net.is_ipv4() { 32 } else { 128 };
         let bits = match bits {
             Some(b) => b

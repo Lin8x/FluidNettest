@@ -13,30 +13,99 @@ use tokio::net::TcpStream;
 /// The ports most worth checking first, roughly by how often they're found open.
 pub const COMMON: &[u16] = &[
     21, 22, 23, 25, 53, 80, 81, 88, 110, 111, 135, 139, 143, 161, 389, 443, 445, 465, 514, 515, 548, 554, 587, 631,
-    636, 873, 993, 995, 1080, 1194, 1433, 1521, 1723, 1883, 1900, 2049, 2082, 2083, 2181, 2375, 2376, 2379, 3000,
-    3128, 3268, 3306, 3389, 3478, 4443, 4789, 5000, 5001, 5060, 5222, 5353, 5432, 5601, 5672, 5900, 5984, 6379, 6443,
-    6881, 7001, 8000, 8006, 8008, 8080, 8081, 8086, 8088, 8123, 8200, 8291, 8443, 8448, 8500, 8834, 8880, 8888, 9000,
-    9001, 9042, 9090, 9091, 9100, 9200, 9300, 9443, 10000, 10250, 11211, 15672, 25565, 27017, 32400, 51820,
+    636, 873, 993, 995, 1080, 1194, 1433, 1521, 1723, 1883, 1900, 2049, 2082, 2083, 2181, 2375, 2376, 2379, 3000, 3128,
+    3268, 3306, 3389, 3478, 4443, 4789, 5000, 5001, 5060, 5222, 5353, 5432, 5601, 5672, 5900, 5984, 6379, 6443, 6881,
+    7001, 8000, 8006, 8008, 8080, 8081, 8086, 8088, 8123, 8200, 8291, 8443, 8448, 8500, 8834, 8880, 8888, 9000, 9001,
+    9042, 9090, 9091, 9100, 9200, 9300, 9443, 10000, 10250, 11211, 15672, 25565, 27017, 32400, 51820,
 ];
 
 pub fn service_name(port: u16) -> &'static str {
     match port {
-        21 => "FTP", 22 => "SSH", 23 => "Telnet", 25 => "SMTP", 53 => "DNS", 80 => "HTTP", 81 => "HTTP",
-        88 => "Kerberos", 110 => "POP3", 111 => "RPC", 135 => "MS RPC", 139 => "NetBIOS", 143 => "IMAP",
-        161 => "SNMP", 389 => "LDAP", 443 => "HTTPS", 445 => "SMB", 465 => "SMTPS", 514 => "Syslog/RSH",
-        515 => "LPD", 548 => "AFP", 554 => "RTSP", 587 => "SMTP submission", 631 => "IPP", 636 => "LDAPS",
-        873 => "rsync", 993 => "IMAPS", 995 => "POP3S", 1080 => "SOCKS", 1194 => "OpenVPN", 1433 => "MS SQL",
-        1521 => "Oracle", 1723 => "PPTP", 1883 => "MQTT", 1900 => "UPnP", 2049 => "NFS", 2082 | 2083 => "cPanel",
-        2181 => "ZooKeeper", 2375 => "Docker API (no TLS)", 2376 => "Docker API", 2379 => "etcd", 3000 => "Web app",
-        3128 => "HTTP proxy", 3268 => "LDAP GC", 3306 => "MySQL", 3389 => "RDP", 3478 => "STUN", 4443 => "HTTPS",
-        5000 | 5001 => "Web app / Synology", 5060 => "SIP", 5222 => "XMPP", 5353 => "mDNS", 5432 => "PostgreSQL",
-        5601 => "Kibana", 5672 => "AMQP", 5900 => "VNC", 5984 => "CouchDB", 6379 => "Redis", 6443 => "Kubernetes API",
-        6881 => "BitTorrent", 7001 => "WebLogic", 8000 | 8008 | 8080 | 8081 | 8088 | 8880 | 8888 => "HTTP alt",
-        8006 => "Proxmox", 8086 => "InfluxDB", 8123 => "Home Assistant", 8200 => "Vault", 8291 => "MikroTik Winbox",
-        8443 | 9443 => "HTTPS alt", 8448 => "Matrix", 8500 => "Consul", 8834 => "Nessus", 9000 => "Portainer/PHP-FPM",
-        9001 => "Tor/Supervisor", 9042 => "Cassandra", 9090 => "Prometheus/Cockpit", 9091 => "Transmission",
-        9100 => "Printer/Node exporter", 9200 | 9300 => "Elasticsearch", 10000 => "Webmin", 10250 => "Kubelet",
-        11211 => "Memcached", 15672 => "RabbitMQ", 25565 => "Minecraft", 27017 => "MongoDB", 32400 => "Plex",
+        21 => "FTP",
+        22 => "SSH",
+        23 => "Telnet",
+        25 => "SMTP",
+        53 => "DNS",
+        80 => "HTTP",
+        81 => "HTTP",
+        88 => "Kerberos",
+        110 => "POP3",
+        111 => "RPC",
+        135 => "MS RPC",
+        139 => "NetBIOS",
+        143 => "IMAP",
+        161 => "SNMP",
+        389 => "LDAP",
+        443 => "HTTPS",
+        445 => "SMB",
+        465 => "SMTPS",
+        514 => "Syslog/RSH",
+        515 => "LPD",
+        548 => "AFP",
+        554 => "RTSP",
+        587 => "SMTP submission",
+        631 => "IPP",
+        636 => "LDAPS",
+        873 => "rsync",
+        993 => "IMAPS",
+        995 => "POP3S",
+        1080 => "SOCKS",
+        1194 => "OpenVPN",
+        1433 => "MS SQL",
+        1521 => "Oracle",
+        1723 => "PPTP",
+        1883 => "MQTT",
+        1900 => "UPnP",
+        2049 => "NFS",
+        2082 | 2083 => "cPanel",
+        2181 => "ZooKeeper",
+        2375 => "Docker API (no TLS)",
+        2376 => "Docker API",
+        2379 => "etcd",
+        3000 => "Web app",
+        3128 => "HTTP proxy",
+        3268 => "LDAP GC",
+        3306 => "MySQL",
+        3389 => "RDP",
+        3478 => "STUN",
+        4443 => "HTTPS",
+        5000 | 5001 => "Web app / Synology",
+        5060 => "SIP",
+        5222 => "XMPP",
+        5353 => "mDNS",
+        5432 => "PostgreSQL",
+        5601 => "Kibana",
+        5672 => "AMQP",
+        5900 => "VNC",
+        5984 => "CouchDB",
+        6379 => "Redis",
+        6443 => "Kubernetes API",
+        6881 => "BitTorrent",
+        7001 => "WebLogic",
+        8000 | 8008 | 8080 | 8081 | 8088 | 8880 | 8888 => "HTTP alt",
+        8006 => "Proxmox",
+        8086 => "InfluxDB",
+        8123 => "Home Assistant",
+        8200 => "Vault",
+        8291 => "MikroTik Winbox",
+        8443 | 9443 => "HTTPS alt",
+        8448 => "Matrix",
+        8500 => "Consul",
+        8834 => "Nessus",
+        9000 => "Portainer/PHP-FPM",
+        9001 => "Tor/Supervisor",
+        9042 => "Cassandra",
+        9090 => "Prometheus/Cockpit",
+        9091 => "Transmission",
+        9100 => "Printer/Node exporter",
+        9200 | 9300 => "Elasticsearch",
+        10000 => "Webmin",
+        10250 => "Kubelet",
+        11211 => "Memcached",
+        15672 => "RabbitMQ",
+        25565 => "Minecraft",
+        27017 => "MongoDB",
+        32400 => "Plex",
         51820 => "WireGuard",
         _ => "",
     }
@@ -86,8 +155,13 @@ pub async fn resolve(host: &str) -> Res<IpAddr> {
     if let Ok(ip) = host.parse::<IpAddr>() {
         return Ok(ip);
     }
-    let mut addrs = tokio::net::lookup_host((host, 0)).await.map_err(|e| format!("Can't find {host}: {e}"))?;
-    addrs.next().map(|a| a.ip()).ok_or_else(|| format!("{host} has no address"))
+    let mut addrs = tokio::net::lookup_host((host, 0))
+        .await
+        .map_err(|e| format!("Can't find {host}: {e}"))?;
+    addrs
+        .next()
+        .map(|a| a.ip())
+        .ok_or_else(|| format!("{host} has no address"))
 }
 
 /// Connects once. Some(ms) when the port accepted the connection.
@@ -107,7 +181,10 @@ async fn banner(mut s: TcpStream, port: u16, host: &str) -> String {
     let n = match first {
         Ok(Ok(n)) if n > 0 => n,
         _ => {
-            if matches!(port, 443 | 8443 | 9443 | 4443 | 993 | 995 | 465 | 636 | 2376 | 6443 | 10250) {
+            if matches!(
+                port,
+                443 | 8443 | 9443 | 4443 | 993 | 995 | 465 | 636 | 2376 | 6443 | 10250
+            ) {
                 return String::new();
             }
             let req = format!("HEAD / HTTP/1.0\r\nHost: {host}\r\nUser-Agent: FluidNettest\r\n\r\n");
@@ -133,7 +210,11 @@ pub fn clean_banner(raw: &[u8]) -> String {
             .find(|l| l.to_ascii_lowercase().starts_with("server:"))
             .map(|l| l[7..].trim())
             .unwrap_or("");
-        return if server.is_empty() { status.into() } else { format!("{status} · {server}") };
+        return if server.is_empty() {
+            status.into()
+        } else {
+            format!("{status} · {server}")
+        };
     }
     text.lines()
         .map(|l| l.chars().filter(|c| !c.is_control()).collect::<String>())
@@ -159,9 +240,15 @@ pub struct ScanOptions {
     #[serde(default)]
     pub show_closed: bool,
 }
-fn default_timeout() -> u64 { 800 }
-fn default_parallel() -> usize { 256 }
-fn yes() -> bool { true }
+fn default_timeout() -> u64 {
+    800
+}
+fn default_parallel() -> usize {
+    256
+}
+fn yes() -> bool {
+    true
+}
 
 pub const MAX_PROBES: usize = 70_000;
 
@@ -172,7 +259,9 @@ pub async fn scan(o: ScanOptions) -> Res<Vec<PortResult>> {
         return Err("Add a target to check.".into());
     }
     if o.targets.len() * ports.len() > MAX_PROBES {
-        return Err(format!("That's more than {MAX_PROBES} checks. Narrow the targets or ports."));
+        return Err(format!(
+            "That's more than {MAX_PROBES} checks. Narrow the targets or ports."
+        ));
     }
     let timeout = Duration::from_millis(o.timeout_ms.clamp(100, 10_000));
     let mut resolved = Vec::new();
@@ -187,16 +276,34 @@ pub async fn scan(o: ScanOptions) -> Res<Vec<PortResult>> {
     }
     let (banners, show_closed) = (o.banners, o.show_closed);
     let mut results: Vec<PortResult> = stream::iter(jobs)
-        .map(move |(host, ip, port)| {
-            async move {
-                match connect(ip, port, timeout).await {
-                    Some((s, ms)) => {
-                        let banner = if banners { banner(s, port, &host).await } else { String::new() };
-                        Some(PortResult { host, ip: ip.to_string(), port, open: true, service: service_name(port).into(), ms, banner })
-                    }
-                    None if show_closed => Some(PortResult { host, ip: ip.to_string(), port, open: false, service: service_name(port).into(), ms: 0, banner: String::new() }),
-                    None => None,
+        .map(move |(host, ip, port)| async move {
+            match connect(ip, port, timeout).await {
+                Some((s, ms)) => {
+                    let banner = if banners {
+                        banner(s, port, &host).await
+                    } else {
+                        String::new()
+                    };
+                    Some(PortResult {
+                        host,
+                        ip: ip.to_string(),
+                        port,
+                        open: true,
+                        service: service_name(port).into(),
+                        ms,
+                        banner,
+                    })
                 }
+                None if show_closed => Some(PortResult {
+                    host,
+                    ip: ip.to_string(),
+                    port,
+                    open: false,
+                    service: service_name(port).into(),
+                    ms: 0,
+                    banner: String::new(),
+                }),
+                None => None,
             }
         })
         .buffer_unordered(o.parallel.clamp(1, 1024))
@@ -240,7 +347,11 @@ pub async fn tcp_ping(host: &str, port: Option<u16>, count: u32) -> Res<Ping> {
         received: ok.len() as u32,
         min: ok.iter().min().copied(),
         max: ok.iter().max().copied(),
-        avg: if ok.is_empty() { None } else { Some(ok.iter().sum::<u32>() / ok.len() as u32) },
+        avg: if ok.is_empty() {
+            None
+        } else {
+            Some(ok.iter().sum::<u32>() / ok.len() as u32)
+        },
         times,
     })
 }
@@ -248,7 +359,9 @@ pub async fn tcp_ping(host: &str, port: Option<u16>, count: u32) -> Res<Ping> {
 /// Raw banner of one port, for the service view.
 pub async fn grab(host: &str, port: u16) -> Res<String> {
     let ip = resolve(host).await?;
-    let (s, _) = connect(ip, port, Duration::from_secs(3)).await.ok_or_else(|| format!("{host}:{port} didn't accept the connection"))?;
+    let (s, _) = connect(ip, port, Duration::from_secs(3))
+        .await
+        .ok_or_else(|| format!("{host}:{port} didn't accept the connection"))?;
     Ok(banner(s, port, host).await)
 }
 
@@ -268,7 +381,10 @@ mod tests {
     #[test]
     fn banners() {
         assert_eq!(clean_banner(b"SSH-2.0-OpenSSH_9.6\r\n"), "SSH-2.0-OpenSSH_9.6");
-        assert_eq!(clean_banner(b"HTTP/1.1 200 OK\r\nServer: nginx/1.25\r\n\r\n"), "HTTP/1.1 200 OK · nginx/1.25");
+        assert_eq!(
+            clean_banner(b"HTTP/1.1 200 OK\r\nServer: nginx/1.25\r\n\r\n"),
+            "HTTP/1.1 200 OK · nginx/1.25"
+        );
     }
 
     #[tokio::test]
@@ -281,9 +397,16 @@ mod tests {
                 let _ = s.write_all(b"220 test ftp ready\r\n").await;
             }
         });
-        let r = scan(ScanOptions { targets: vec!["127.0.0.1".into()], ports: port.to_string(), timeout_ms: 500, parallel: 8, banners: true, show_closed: false })
-            .await
-            .unwrap();
+        let r = scan(ScanOptions {
+            targets: vec!["127.0.0.1".into()],
+            ports: port.to_string(),
+            timeout_ms: 500,
+            parallel: 8,
+            banners: true,
+            show_closed: false,
+        })
+        .await
+        .unwrap();
         assert_eq!(r.len(), 1);
         assert!(r[0].open);
         assert_eq!(r[0].banner, "220 test ftp ready");

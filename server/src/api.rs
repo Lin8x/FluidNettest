@@ -367,7 +367,10 @@ async fn info(State(app): State<Shared>) -> ApiResult<Json<Value>> {
 /// Who may run tools on this server: admins, or every user with FNT_AGENT_USERS=all.
 async fn agent_caller(app: &App, peer: IpAddr, h: &HeaderMap) -> ApiResult<Caller> {
     if !app.cfg.agent {
-        return Err(err(StatusCode::NOT_FOUND, "the Agent is turned off on this server (FNT_AGENT=false)"));
+        return Err(err(
+            StatusCode::NOT_FOUND,
+            "the Agent is turned off on this server (FNT_AGENT=false)",
+        ));
     }
     let c = caller(app, peer, h).await?;
     if !c.user.admin && !app.cfg.agent_all_users {
@@ -408,7 +411,10 @@ async fn agent_tool(
         .ok_or_else(|| err(StatusCode::NOT_FOUND, "no such tool"))?;
     // "This computer" audits would audit the container, which isn't useful and isn't allowed.
     if args.get("via").and_then(|v| v.as_str()) == Some("local") {
-        return Err(err(StatusCode::BAD_REQUEST, "audit a server over SSH; the Agent can't audit itself"));
+        return Err(err(
+            StatusCode::BAD_REQUEST,
+            "audit a server over SSH; the Agent can't audit itself",
+        ));
     }
     let targets = fnt_core::tools::targets_of(&name, &args);
     if tool.active && !app.cfg.agent_allow.is_empty() {
@@ -419,9 +425,14 @@ async fn agent_tool(
         for t in &targets {
             // Names are resolved first so a host name can't slip past an address allow-list.
             let host = fnt_core::scope::host_of(t);
-            let ip = fnt_core::ports::resolve(&host).await.map_err(|e| err(StatusCode::BAD_REQUEST, &e))?;
+            let ip = fnt_core::ports::resolve(&host)
+                .await
+                .map_err(|e| err(StatusCode::BAD_REQUEST, &e))?;
             if !scope.allows(&ip.to_string()) {
-                return Err(err(StatusCode::FORBIDDEN, &format!("{t} is outside this Agent's allowed networks (FNT_AGENT_ALLOW)")));
+                return Err(err(
+                    StatusCode::FORBIDDEN,
+                    &format!("{t} is outside this Agent's allowed networks (FNT_AGENT_ALLOW)"),
+                ));
             }
         }
     }
@@ -430,7 +441,12 @@ async fn agent_tool(
         &format!(
             "agent tool {name} by {} targets [{}]",
             c.user.name,
-            targets.iter().take(20).map(|t| fnt_core::scope::host_of(t)).collect::<Vec<_>>().join(", ")
+            targets
+                .iter()
+                .take(20)
+                .map(|t| fnt_core::scope::host_of(t))
+                .collect::<Vec<_>>()
+                .join(", ")
         ),
     );
     app.metrics.tools_run.fetch_add(1, Relaxed);

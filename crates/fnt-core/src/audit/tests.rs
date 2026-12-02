@@ -70,7 +70,18 @@ fn server_findings() {
     let ids: Vec<&str> = r.checks.iter().map(|c| c.id.as_str()).collect();
     assert_eq!(r.os, "Ubuntu 24.04.1 LTS");
     assert_eq!((r.updates, r.security_updates), (2, 1));
-    for id in ["os.security_updates", "os.reboot", "ssh.root_login", "ssh.passwords", "fw.off", "acct.uid0", "svc.failed", "net.risky_port", "ssh.no_bruteforce", "disk.full"] {
+    for id in [
+        "os.security_updates",
+        "os.reboot",
+        "ssh.root_login",
+        "ssh.passwords",
+        "fw.off",
+        "acct.uid0",
+        "svc.failed",
+        "net.risky_port",
+        "ssh.no_bruteforce",
+        "disk.full",
+    ] {
         assert!(ids.contains(&id), "missing {id} in {ids:?}");
     }
     assert!(ids.contains(&"os.autoupdate"));
@@ -102,11 +113,24 @@ fn docker_findings() {
     let r = analyze_docker("box", &out).unwrap();
     let c = &r.containers[0];
     let ids: Vec<&str> = c.checks.iter().map(|c| c.id.as_str()).collect();
-    for id in ["docker.privileged", "docker.socket", "docker.caps", "docker.root_user", "docker.latest", "docker.public_ports", "docker.env_secrets", "docker.no_restart", "docker.no_health"] {
+    for id in [
+        "docker.privileged",
+        "docker.socket",
+        "docker.caps",
+        "docker.root_user",
+        "docker.latest",
+        "docker.public_ports",
+        "docker.env_secrets",
+        "docker.no_restart",
+        "docker.no_health",
+    ] {
         assert!(ids.contains(&id), "missing {id} in {ids:?}");
     }
     let env = c.checks.iter().find(|c| c.id == "docker.env_secrets").unwrap();
-    assert!(env.detail.contains("DB_PASSWORD") && !env.detail.contains("hunter2"), "secret values must never be reported");
+    assert!(
+        env.detail.contains("DB_PASSWORD") && !env.detail.contains("hunter2"),
+        "secret values must never be reported"
+    );
     assert_eq!(c.compose_project, "site");
     assert!(analyze_docker("box", "@@version\npermission denied while trying to connect\n@@end\n").is_err());
 }

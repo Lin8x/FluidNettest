@@ -179,11 +179,7 @@ impl Kind {
 
     /// The release asset this kind downloads when the app replaces its own files.
     fn replace_asset(self) -> Option<String> {
-        let arch = if cfg!(target_arch = "aarch64") {
-            "arm64"
-        } else {
-            "x64"
-        };
+        let arch = if cfg!(target_arch = "aarch64") { "arm64" } else { "x64" };
         let linux_arch = if cfg!(target_arch = "aarch64") {
             "aarch64"
         } else {
@@ -225,10 +221,7 @@ fn output(cmd: &str, args: &[&str]) -> Option<String> {
 /// A file named `.portable` (Windows zip) or `.tarball` (Linux tarball) next to the program
 /// marks a self-managed install.
 fn marker(name: &str) -> bool {
-    exe()
-        .parent()
-        .map(|d| d.join(name).exists())
-        .unwrap_or(false)
+    exe().parent().map(|d| d.join(name).exists()).unwrap_or(false)
 }
 
 /// The install kind on Android and iOS, worked out once at start from the installer.
@@ -238,10 +231,7 @@ static MOBILE_KIND: std::sync::OnceLock<Kind> = std::sync::OnceLock::new();
 #[cfg_attr(desktop, allow(dead_code))]
 pub fn set_mobile_source(source: &str) {
     let kind = match source {
-        "org.fdroid.fdroid"
-        | "org.fdroid.basic"
-        | "com.looker.droidify"
-        | "com.machiav3lli.fdroid" => Kind::FDroid,
+        "org.fdroid.fdroid" | "org.fdroid.basic" | "com.looker.droidify" | "com.machiav3lli.fdroid" => Kind::FDroid,
         s if s.starts_with("dev.imranr.obtainium") => Kind::Obtainium,
         "com.android.vending" => Kind::PlayStore,
         "appstore" => Kind::IosAppStore,
@@ -285,8 +275,7 @@ fn detect_release() -> Kind {
         if path.contains("/scoop/apps/fluidnettest/") {
             return Kind::Scoop;
         }
-        let choco = std::env::var("ChocolateyInstall")
-            .unwrap_or_else(|_| r"C:\ProgramData\chocolatey".into());
+        let choco = std::env::var("ChocolateyInstall").unwrap_or_else(|_| r"C:\ProgramData\chocolatey".into());
         if Path::new(&choco).join(r"lib\fluidnettest").exists() {
             return Kind::Chocolatey;
         }
@@ -325,16 +314,11 @@ fn detect_release() -> Kind {
             // A package that apt knows from a repository updates through apt; a file install
             // (`apt install ./file.deb`) only lists the local status file.
             let policy = output("apt-cache", &["policy", &pkg]).unwrap_or_default();
-            let from_repo = policy
-                .lines()
-                .any(|l| l.contains("http://") || l.contains("https://"));
+            let from_repo = policy.lines().any(|l| l.contains("http://") || l.contains("https://"));
             return if from_repo { Kind::AptRepo } else { Kind::Deb };
         }
         if let Some(pkg) = output("rpm", &["-qf", "--qf", "%{NAME}", &exe_s]) {
-            if let Some(repo) = output(
-                "dnf",
-                &["repoquery", "--installed", "--qf", "%{from_repo}", &pkg],
-            ) {
+            if let Some(repo) = output("dnf", &["repoquery", "--installed", "--qf", "%{from_repo}", &pkg]) {
                 let repo = repo.trim();
                 if !repo.is_empty() && repo != "@commandline" && repo != "<unknown>" {
                     return Kind::DnfRepo;
@@ -393,8 +377,7 @@ pub fn update_install_info<R: Runtime>(app: AppHandle<R>) -> InstallInfo {
 
 fn has_keys() -> bool {
     // Mobile builds only need the GPG key; the updater key is for the desktop updater.
-    RELEASE_KEY.contains("BEGIN PGP PUBLIC KEY BLOCK")
-        && (cfg!(mobile) || !UPDATER_PUBKEY.trim().is_empty())
+    RELEASE_KEY.contains("BEGIN PGP PUBLIC KEY BLOCK") && (cfg!(mobile) || !UPDATER_PUBKEY.trim().is_empty())
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -411,11 +394,7 @@ fn client() -> Res<tauri_plugin_http::reqwest::Client> {
 }
 
 async fn get_bytes(url: &str) -> Res<Vec<u8>> {
-    let r = client()?
-        .get(url)
-        .send()
-        .await
-        .map_err(err("Download failed"))?;
+    let r = client()?.get(url).send().await.map_err(err("Download failed"))?;
     if !r.status().is_success() {
         return Err(format!("Download failed: {} returned {}", url, r.status()));
     }
@@ -476,17 +455,11 @@ fn newer(a: &str, b: &str) -> bool {
 
 /// Checks the channel for a newer version. Sends no data beyond a plain HTTPS request.
 #[tauri::command]
-pub async fn update_check<R: Runtime>(
-    app: AppHandle<R>,
-    channel: String,
-) -> Res<Option<Available>> {
+pub async fn update_check<R: Runtime>(app: AppHandle<R>, channel: String) -> Res<Option<Available>> {
     let current = app.package_info().version.to_string();
     let tag = channel_tag(&channel).await?;
     let m = manifest(&tag).await?;
-    let version = m["version"]
-        .as_str()
-        .unwrap_or(tag.trim_start_matches('v'))
-        .to_string();
+    let version = m["version"].as_str().unwrap_or(tag.trim_start_matches('v')).to_string();
     if !newer(&version, &current) {
         return Ok(None);
     }
@@ -508,8 +481,7 @@ pub fn release_key() -> Res<pgp::composed::SignedPublicKey> {
     if !RELEASE_KEY.contains("BEGIN PGP PUBLIC KEY BLOCK") {
         return Err("This build has no release key, so it can't verify downloads.".into());
     }
-    let (key, _) =
-        pgp::composed::SignedPublicKey::from_string(RELEASE_KEY).map_err(err("Release key"))?;
+    let (key, _) = pgp::composed::SignedPublicKey::from_string(RELEASE_KEY).map_err(err("Release key"))?;
     Ok(key)
 }
 
@@ -531,10 +503,7 @@ fn hex_upper(b: &[u8]) -> String {
 }
 
 fn sha256_hex(b: &[u8]) -> String {
-    Sha256::digest(b)
-        .iter()
-        .map(|x| format!("{x:02x}"))
-        .collect()
+    Sha256::digest(b).iter().map(|x| format!("{x:02x}")).collect()
 }
 
 /// Checks a detached armored signature over `data` against the release key (primary or subkeys).
@@ -613,14 +582,12 @@ struct Progress {
 /// Downloads the update for `tag` (or the newest on `channel`), verifies it and keeps it ready.
 /// `allow_older` lets the user reinstall an earlier version.
 #[tauri::command]
-pub async fn update_download<R: Runtime>(
-    app: AppHandle<R>,
-    tag: String,
-    allow_older: Option<bool>,
-) -> Res<String> {
+pub async fn update_download<R: Runtime>(app: AppHandle<R>, tag: String, allow_older: Option<bool>) -> Res<String> {
     let kind = detect();
     if !has_keys() {
-        return Err("This build can't verify updates (no release keys). Download the latest version from GitHub.".into());
+        return Err(
+            "This build can't verify updates (no release keys). Download the latest version from GitHub.".into(),
+        );
     }
     let sums = verified_sums(&tag).await?;
     let mut downloaded = 0u64;
@@ -628,9 +595,7 @@ pub async fn update_download<R: Runtime>(
         #[cfg(desktop)]
         Method::Updater => {
             let allow_older = allow_older.unwrap_or(false);
-            let endpoint = release_url(&tag, "latest.json")
-                .parse()
-                .map_err(err("URL"))?;
+            let endpoint = release_url(&tag, "latest.json").parse().map_err(err("URL"))?;
             let updater = app
                 .updater_builder()
                 .pubkey(UPDATER_PUBKEY.trim())
@@ -747,15 +712,16 @@ pub async fn update_install<R: Runtime>(app: AppHandle<R>) -> Res<()> {
         let status = app.native().install_apk(&path.to_string_lossy())?;
         if status == "permission-needed" {
             *app.state::<Staged>().0.lock().map_err(err("State"))? = Some(staged);
-            return Err("Allow FluidNettest to install apps in the screen that just opened, then press Update now again.".into());
+            return Err(
+                "Allow FluidNettest to install apps in the screen that just opened, then press Update now again."
+                    .into(),
+            );
         }
         return Ok(());
     }
     #[cfg(desktop)]
     if let Some(update) = staged.update {
-        update
-            .install(&staged.bytes)
-            .map_err(err("Install failed"))?;
+        update.install(&staged.bytes).map_err(err("Install failed"))?;
         app.restart();
     }
     replace_files(detect(), &staged.bytes)?;
@@ -780,15 +746,12 @@ fn replace_files(kind: Kind, bytes: &[u8]) -> Res<()> {
     std::fs::create_dir_all(&staging).map_err(err("Update folder"))?;
     match kind {
         Kind::Portable => {
-            let mut zip =
-                zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(err("Archive"))?;
+            let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(err("Archive"))?;
             zip.extract(&staging).map_err(err("Archive"))?;
         }
         _ => {
             let gz = flate2::read::GzDecoder::new(bytes);
-            tar::Archive::new(gz)
-                .unpack(&staging)
-                .map_err(err("Archive"))?;
+            tar::Archive::new(gz).unpack(&staging).map_err(err("Archive"))?;
         }
     }
     // Archives keep everything in one top-level folder; use it if present.
@@ -802,10 +765,7 @@ fn replace_files(kind: Kind, bytes: &[u8]) -> Res<()> {
     }
     let mut done: Vec<(PathBuf, PathBuf)> = Vec::new();
     let result = (|| -> Res<()> {
-        for entry in std::fs::read_dir(&src)
-            .map_err(err("Update folder"))?
-            .flatten()
-        {
+        for entry in std::fs::read_dir(&src).map_err(err("Update folder"))?.flatten() {
             let target = dir.join(entry.file_name());
             if target.is_dir() {
                 continue;
@@ -866,7 +826,10 @@ pub async fn update_run_command<R: Runtime>(app: AppHandle<R>) -> Res<i32> {
                 .into_iter()
                 .find(|p| Path::new(p).exists())
                 .unwrap_or("brew");
-            (brew.into(), vec!["upgrade".into(), "--cask".into(), "fluidnettest".into()])
+            (
+                brew.into(),
+                vec!["upgrade".into(), "--cask".into(), "fluidnettest".into()],
+            )
         }
         Kind::Scoop => ("powershell".into(), ps(&["scoop update fluidnettest"])),
         // Chocolatey needs an elevated shell; its output appears in that window.
@@ -874,7 +837,10 @@ pub async fn update_run_command<R: Runtime>(app: AppHandle<R>) -> Res<i32> {
             "powershell".into(),
             ps(&["Start-Process choco -ArgumentList 'upgrade','fluidnettest','-y' -Verb RunAs -Wait"]),
         ),
-        Kind::AptRepo => ("pkexec".into(), sv(&["apt-get", "install", "--only-upgrade", "-y", "open-packet-lab"])),
+        Kind::AptRepo => (
+            "pkexec".into(),
+            sv(&["apt-get", "install", "--only-upgrade", "-y", "open-packet-lab"]),
+        ),
         Kind::DnfRepo => ("pkexec".into(), sv(&["dnf", "upgrade", "-y", "open-packet-lab"])),
         Kind::ZypperRepo => ("pkexec".into(), sv(&["zypper", "-n", "update", "open-packet-lab"])),
         Kind::Flatpak => return flatpak_update(app).await,
@@ -911,9 +877,7 @@ fn stream<R: Runtime>(app: &AppHandle<R>, program: &str, args: &[String]) -> Res
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
-    let mut child = cmd
-        .spawn()
-        .map_err(|e| format!("Couldn't run {program}: {e}"))?;
+    let mut child = cmd.spawn().map_err(|e| format!("Couldn't run {program}: {e}"))?;
     let stderr = child.stderr.take();
     let h = app.clone();
     let t = std::thread::spawn(move || {
@@ -999,18 +963,11 @@ pub fn update_open_terminal() -> Res<()> {
         ("xterm", &["-e", "bash", "-c"]),
     ];
     for (t, args) in terminals {
-        if std::process::Command::new(t)
-            .args(args)
-            .arg(&script)
-            .spawn()
-            .is_ok()
-        {
+        if std::process::Command::new(t).args(args).arg(&script).spawn().is_ok() {
             return Ok(());
         }
     }
-    Err(format!(
-        "Couldn't open a terminal. Run this yourself: {command}"
-    ))
+    Err(format!("Couldn't open a terminal. Run this yourself: {command}"))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1096,11 +1053,7 @@ pub async fn update_verify_self<R: Runtime>(app: AppHandle<R>) -> Verification {
 /// Saves a snapshot of the app's data before an update, so a failed update or migration can be
 /// rolled back. Keeps the three newest.
 #[tauri::command]
-pub fn update_snapshot_save<R: Runtime>(
-    app: AppHandle<R>,
-    version: String,
-    data: String,
-) -> Res<String> {
+pub fn update_snapshot_save<R: Runtime>(app: AppHandle<R>, version: String, data: String) -> Res<String> {
     let dir = snapshots_dir(&app)?;
     std::fs::create_dir_all(&dir).map_err(err("Snapshot"))?;
     let safe: String = version
@@ -1109,10 +1062,7 @@ pub fn update_snapshot_save<R: Runtime>(
         .collect();
     let path = dir.join(format!("before-update-from-{safe}.json"));
     std::fs::write(&path, data).map_err(err("Snapshot"))?;
-    let mut all: Vec<_> = std::fs::read_dir(&dir)
-        .map_err(err("Snapshot"))?
-        .flatten()
-        .collect();
+    let mut all: Vec<_> = std::fs::read_dir(&dir).map_err(err("Snapshot"))?.flatten().collect();
     all.sort_by_key(|e| e.metadata().and_then(|m| m.modified()).ok());
     while all.len() > 3 {
         let _ = std::fs::remove_file(all.remove(0).path());
@@ -1156,10 +1106,7 @@ mod tests {
         );
         let p = parse_sums(&s);
         assert_eq!(p.len(), 2);
-        assert_eq!(
-            p[1],
-            ("FluidNettest-macOS.dmg".to_string(), "b".repeat(64))
-        );
+        assert_eq!(p[1], ("FluidNettest-macOS.dmg".to_string(), "b".repeat(64)));
     }
 
     #[test]
@@ -1224,14 +1171,7 @@ mod tests {
         let gpg = |args: &[&str]| -> Option<Vec<u8>> {
             let o = Command::new("gpg")
                 .env("GNUPGHOME", &home)
-                .args([
-                    "--batch",
-                    "--yes",
-                    "--pinentry-mode",
-                    "loopback",
-                    "--passphrase",
-                    "",
-                ])
+                .args(["--batch", "--yes", "--pinentry-mode", "loopback", "--passphrase", ""])
                 .args(args)
                 .output()
                 .ok()?;

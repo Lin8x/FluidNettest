@@ -26,9 +26,18 @@ pub fn magic_packet(mac: [u8; 6]) -> Vec<u8> {
 /// Sends the packet to the broadcast address (default 255.255.255.255) on port 9.
 pub async fn wake(mac: &str, broadcast: Option<String>, port: Option<u16>) -> Res<String> {
     let mac = parse_mac(mac)?;
-    let sock = tokio::net::UdpSocket::bind("0.0.0.0:0").await.map_err(err("Can't open a socket"))?;
+    let sock = tokio::net::UdpSocket::bind("0.0.0.0:0")
+        .await
+        .map_err(err("Can't open a socket"))?;
     sock.set_broadcast(true).map_err(err("Can't broadcast"))?;
-    let to = format!("{}:{}", broadcast.as_deref().filter(|b| !b.is_empty()).unwrap_or("255.255.255.255"), port.unwrap_or(9));
+    let to = format!(
+        "{}:{}",
+        broadcast
+            .as_deref()
+            .filter(|b| !b.is_empty())
+            .unwrap_or("255.255.255.255"),
+        port.unwrap_or(9)
+    );
     let p = magic_packet(mac);
     for _ in 0..3 {
         sock.send_to(&p, &to).await.map_err(err("Can't send the packet"))?;

@@ -11,3 +11,8 @@ coverage/
 packaging/dist/
 server/target/
 target/
+build/
+ios/Frameworks/
+ios/FluidNettest/Generated/
+ios/*.xcodeproj/
+release/

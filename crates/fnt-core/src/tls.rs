@@ -18,7 +18,9 @@ fn provider() -> Arc<rustls::crypto::CryptoProvider> {
 }
 
 fn roots() -> Arc<RootCertStore> {
-    Arc::new(RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.to_vec() })
+    Arc::new(RootCertStore {
+        roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
+    })
 }
 
 /// Accepts every certificate so it can be inspected, and records what normal verification said.
@@ -37,14 +39,26 @@ impl ServerCertVerifier for Inspect {
         ocsp: &[u8],
         now: UnixTime,
     ) -> Result<ServerCertVerified, rustls::Error> {
-        let r = self.inner.verify_server_cert(end_entity, intermediates, server_name, ocsp, now);
+        let r = self
+            .inner
+            .verify_server_cert(end_entity, intermediates, server_name, ocsp, now);
         *self.verdict.lock().unwrap() = Some(r.map(|_| ()).map_err(|e| e.to_string()));
         Ok(ServerCertVerified::assertion())
     }
-    fn verify_tls12_signature(&self, m: &[u8], c: &CertificateDer<'_>, d: &DigitallySignedStruct) -> Result<HandshakeSignatureValid, rustls::Error> {
+    fn verify_tls12_signature(
+        &self,
+        m: &[u8],
+        c: &CertificateDer<'_>,
+        d: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
         self.inner.verify_tls12_signature(m, c, d)
     }
-    fn verify_tls13_signature(&self, m: &[u8], c: &CertificateDer<'_>, d: &DigitallySignedStruct) -> Result<HandshakeSignatureValid, rustls::Error> {
+    fn verify_tls13_signature(
+        &self,
+        m: &[u8],
+        c: &CertificateDer<'_>,
+        d: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
         self.inner.verify_tls13_signature(m, c, d)
     }
     fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
@@ -95,7 +109,9 @@ fn cert_info(der: &[u8]) -> Option<Cert> {
                 .iter()
                 .filter_map(|n| match n {
                     GeneralName::DNSName(d) => Some(d.to_string()),
-                    GeneralName::IPAddress(b) if b.len() == 4 => Some(std::net::Ipv4Addr::new(b[0], b[1], b[2], b[3]).to_string()),
+                    GeneralName::IPAddress(b) if b.len() == 4 => {
+                        Some(std::net::Ipv4Addr::new(b[0], b[1], b[2], b[3]).to_string())
+                    }
                     _ => None,
                 })
                 .collect()
@@ -120,7 +136,10 @@ fn cert_info(der: &[u8]) -> Option<Cert> {
         "1.2.840.113549.1.1.10" => "RSA-PSS",
         _ => "",
     };
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
     Some(Cert {
         subject: c.subject().to_string(),
         issuer: c.issuer().to_string(),
@@ -129,7 +148,11 @@ fn cert_info(der: &[u8]) -> Option<Cert> {
         not_after: c.validity().not_after.to_datetime().to_string(),
         days_left: (c.validity().not_after.timestamp() - now).div_euclid(86_400),
         key,
-        signature: if signature.is_empty() { sig_oid } else { signature.into() },
+        signature: if signature.is_empty() {
+            sig_oid
+        } else {
+            signature.into()
+        },
         sha256: hex::encode(Sha256::digest(der)),
         serial: c.raw_serial_as_string(),
         self_signed: c.subject() == c.issuer(),
@@ -147,7 +170,10 @@ async fn starttls(s: &mut TcpStream, port: u16) -> Res<()> {
         let mut all = String::new();
         loop {
             line.clear();
-            tokio::time::timeout(Duration::from_secs(8), r.read_line(&mut line)).await.map_err(|_| "The mail server didn't answer".to_string())?.map_err(|e| e.to_string())?;
+            tokio::time::timeout(Duration::from_secs(8), r.read_line(&mut line))
+                .await
+                .map_err(|_| "The mail server didn't answer".to_string())?
+                .map_err(|e| e.to_string())?;
             all.push_str(&line);
             if line.len() < 4 || line.as_bytes()[3] != b'-' {
                 return Ok(all);
@@ -155,12 +181,18 @@ async fn starttls(s: &mut TcpStream, port: u16) -> Res<()> {
         }
     };
     read_reply(&mut r).await?;
-    r.get_mut().write_all(b"EHLO fluidnettest.local\r\n").await.map_err(|e| e.to_string())?;
+    r.get_mut()
+        .write_all(b"EHLO fluidnettest.local\r\n")
+        .await
+        .map_err(|e| e.to_string())?;
     let ehlo = read_reply(&mut r).await?;
     if !ehlo.to_ascii_uppercase().contains("STARTTLS") {
         return Err("The mail server doesn't offer STARTTLS".into());
     }
-    r.get_mut().write_all(b"STARTTLS\r\n").await.map_err(|e| e.to_string())?;
+    r.get_mut()
+        .write_all(b"STARTTLS\r\n")
+        .await
+        .map_err(|e| e.to_string())?;
     let go = read_reply(&mut r).await?;
     if !go.starts_with("220") {
         return Err(format!("The mail server refused STARTTLS: {}", go.trim()));
@@ -176,9 +208,19 @@ struct Hand {
     verdict: Option<Result<(), String>>,
 }
 
-async fn handshake(host: &str, ip: std::net::IpAddr, port: u16, versions: &[&'static rustls::SupportedProtocolVersion]) -> Res<Hand> {
-    let inner = rustls::client::WebPkiServerVerifier::builder_with_provider(roots(), provider()).build().map_err(|e| e.to_string())?;
-    let v = Arc::new(Inspect { inner, verdict: Mutex::new(None) });
+async fn handshake(
+    host: &str,
+    ip: std::net::IpAddr,
+    port: u16,
+    versions: &[&'static rustls::SupportedProtocolVersion],
+) -> Res<Hand> {
+    let inner = rustls::client::WebPkiServerVerifier::builder_with_provider(roots(), provider())
+        .build()
+        .map_err(|e| e.to_string())?;
+    let v = Arc::new(Inspect {
+        inner,
+        verdict: Mutex::new(None),
+    });
     let mut cfg = ClientConfig::builder_with_provider(provider())
         .with_protocol_versions(versions)
         .map_err(|e| e.to_string())?
@@ -192,17 +234,29 @@ async fn handshake(host: &str, ip: std::net::IpAddr, port: u16, versions: &[&'st
         .map_err(|e| format!("Can't connect to {host}:{port}: {e}"))?;
     starttls(&mut tcp, port).await?;
     let name = ServerName::try_from(host.to_string()).map_err(|_| format!("{host} isn't a valid name"))?;
-    let tls = tokio::time::timeout(Duration::from_secs(8), TlsConnector::from(Arc::new(cfg)).connect(name, tcp))
-        .await
-        .map_err(|_| "The TLS handshake timed out".to_string())?
-        .map_err(|e| format!("TLS handshake failed: {e}"))?;
+    let tls = tokio::time::timeout(
+        Duration::from_secs(8),
+        TlsConnector::from(Arc::new(cfg)).connect(name, tcp),
+    )
+    .await
+    .map_err(|_| "The TLS handshake timed out".to_string())?
+    .map_err(|e| format!("TLS handshake failed: {e}"))?;
     let (_, c) = tls.get_ref();
     let verdict = v.verdict.lock().unwrap().clone();
     Ok(Hand {
         protocol: c.protocol_version(),
-        cipher: c.negotiated_cipher_suite().map(|s| format!("{:?}", s.suite())).unwrap_or_default(),
-        alpn: c.alpn_protocol().map(|a| String::from_utf8_lossy(a).into_owned()).unwrap_or_default(),
-        chain: c.peer_certificates().map(|cs| cs.iter().map(|c| c.to_vec()).collect()).unwrap_or_default(),
+        cipher: c
+            .negotiated_cipher_suite()
+            .map(|s| format!("{:?}", s.suite()))
+            .unwrap_or_default(),
+        alpn: c
+            .alpn_protocol()
+            .map(|a| String::from_utf8_lossy(a).into_owned())
+            .unwrap_or_default(),
+        chain: c
+            .peer_certificates()
+            .map(|cs| cs.iter().map(|c| c.to_vec()).collect())
+            .unwrap_or_default(),
         verdict,
     })
 }
@@ -213,7 +267,11 @@ pub async fn inspect(host: &str, port: Option<u16>) -> Res<Report> {
     let ip = crate::ports::resolve(&host).await?;
     let main = handshake(&host, ip, port, &[&rustls::version::TLS13, &rustls::version::TLS12]).await?;
     let tls13 = main.protocol == Some(ProtocolVersion::TLSv1_3);
-    let tls12 = if tls13 { handshake(&host, ip, port, &[&rustls::version::TLS12]).await.is_ok() } else { main.protocol == Some(ProtocolVersion::TLSv1_2) };
+    let tls12 = if tls13 {
+        handshake(&host, ip, port, &[&rustls::version::TLS12]).await.is_ok()
+    } else {
+        main.protocol == Some(ProtocolVersion::TLSv1_2)
+    };
     let chain: Vec<Cert> = main.chain.iter().filter_map(|d| cert_info(d)).collect();
     let (trusted, trust_error) = match &main.verdict {
         Some(Ok(())) => (true, String::new()),
@@ -222,40 +280,106 @@ pub async fn inspect(host: &str, port: Option<u16>) -> Res<Report> {
     };
     let mut checks = Vec::new();
     if trusted {
-        checks.push(Check::new("tls.trusted", "Certificate is trusted", Severity::Pass, "The chain leads to a public root and matches the name."));
+        checks.push(Check::new(
+            "tls.trusted",
+            "Certificate is trusted",
+            Severity::Pass,
+            "The chain leads to a public root and matches the name.",
+        ));
     } else {
         checks.push(Check::new("tls.untrusted", "Certificate isn't trusted", Severity::High, trust_error.clone()).fix("Use a certificate from a public CA (for example Let's Encrypt) that covers this name, and serve the full chain."));
     }
     if let Some(leaf) = chain.first() {
         if leaf.days_left < 0 {
-            checks.push(Check::new("tls.expired", "Certificate has expired", Severity::Critical, format!("It expired on {}.", leaf.not_after)).fix("Renew the certificate."));
+            checks.push(
+                Check::new(
+                    "tls.expired",
+                    "Certificate has expired",
+                    Severity::Critical,
+                    format!("It expired on {}.", leaf.not_after),
+                )
+                .fix("Renew the certificate."),
+            );
         } else if leaf.days_left < 14 {
-            checks.push(Check::new("tls.expiring", "Certificate expires soon", Severity::Medium, format!("{} days left.", leaf.days_left)).fix("Renew it, or check that automatic renewal works."));
+            checks.push(
+                Check::new(
+                    "tls.expiring",
+                    "Certificate expires soon",
+                    Severity::Medium,
+                    format!("{} days left.", leaf.days_left),
+                )
+                .fix("Renew it, or check that automatic renewal works."),
+            );
         } else {
-            checks.push(Check::new("tls.valid", "Certificate is in date", Severity::Pass, format!("{} days left.", leaf.days_left)));
+            checks.push(Check::new(
+                "tls.valid",
+                "Certificate is in date",
+                Severity::Pass,
+                format!("{} days left.", leaf.days_left),
+            ));
         }
         if leaf.signature.contains("SHA-1") || leaf.signature.contains("MD5") {
-            checks.push(Check::new("tls.weak_signature", "Weak certificate signature", Severity::High, leaf.signature.clone()).fix("Reissue the certificate with SHA-256 or better."));
+            checks.push(
+                Check::new(
+                    "tls.weak_signature",
+                    "Weak certificate signature",
+                    Severity::High,
+                    leaf.signature.clone(),
+                )
+                .fix("Reissue the certificate with SHA-256 or better."),
+            );
         }
-        if let Some(bits) = leaf.key.strip_prefix("RSA ").and_then(|k| k.split(' ').next()).and_then(|b| b.parse::<u32>().ok()) {
+        if let Some(bits) = leaf
+            .key
+            .strip_prefix("RSA ")
+            .and_then(|k| k.split(' ').next())
+            .and_then(|b| b.parse::<u32>().ok())
+        {
             if bits < 2048 {
-                checks.push(Check::new("tls.weak_key", "Weak certificate key", Severity::High, leaf.key.clone()).fix("Use an RSA key of at least 2048 bits, or an EC key."));
+                checks.push(
+                    Check::new("tls.weak_key", "Weak certificate key", Severity::High, leaf.key.clone())
+                        .fix("Use an RSA key of at least 2048 bits, or an EC key."),
+                );
             }
         }
         if leaf.self_signed && chain.len() == 1 {
-            checks.push(Check::new("tls.self_signed", "Self-signed certificate", Severity::Medium, "Browsers and clients will warn about it.").fix("Use a public CA, or your own internal CA trusted by your devices."));
+            checks.push(
+                Check::new(
+                    "tls.self_signed",
+                    "Self-signed certificate",
+                    Severity::Medium,
+                    "Browsers and clients will warn about it.",
+                )
+                .fix("Use a public CA, or your own internal CA trusted by your devices."),
+            );
         }
     }
     if tls13 {
-        checks.push(Check::new("tls.tls13", "TLS 1.3 supported", Severity::Pass, "The newest protocol version is offered."));
+        checks.push(Check::new(
+            "tls.tls13",
+            "TLS 1.3 supported",
+            Severity::Pass,
+            "The newest protocol version is offered.",
+        ));
     } else {
-        checks.push(Check::new("tls.no_tls13", "TLS 1.3 not supported", Severity::Low, "Only TLS 1.2 was negotiated.").fix("Enable TLS 1.3 on the server."));
+        checks.push(
+            Check::new(
+                "tls.no_tls13",
+                "TLS 1.3 not supported",
+                Severity::Low,
+                "Only TLS 1.2 was negotiated.",
+            )
+            .fix("Enable TLS 1.3 on the server."),
+        );
     }
     Ok(Report {
         host,
         port,
         ip: ip.to_string(),
-        protocol: main.protocol.map(|p| format!("{p:?}").replace("TLSv1_", "TLS 1.")).unwrap_or_default(),
+        protocol: main
+            .protocol
+            .map(|p| format!("{p:?}").replace("TLSv1_", "TLS 1."))
+            .unwrap_or_default(),
         cipher: main.cipher,
         alpn: main.alpn,
         tls12,

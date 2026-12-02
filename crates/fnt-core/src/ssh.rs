@@ -27,7 +27,9 @@ pub struct Conn {
     #[serde(default)]
     pub fingerprint: Option<String>,
 }
-fn port22() -> u16 { 22 }
+fn port22() -> u16 {
+    22
+}
 
 pub struct Client {
     expected: Option<String>,
@@ -55,7 +57,10 @@ pub type Session = Handle<Client>;
 /// Connects and signs in. Returns the session and the server's key fingerprint.
 pub async fn connect(c: &Conn) -> Res<(Session, String)> {
     let seen = Arc::new(Mutex::new(None));
-    let handler = Client { expected: c.fingerprint.clone(), seen: seen.clone() };
+    let handler = Client {
+        expected: c.fingerprint.clone(),
+        seen: seen.clone(),
+    };
     let config = Arc::new(client::Config {
         inactivity_timeout: Some(Duration::from_secs(600)),
         keepalive_interval: Some(Duration::from_secs(30)),
@@ -79,17 +84,29 @@ pub async fn connect(c: &Conn) -> Res<(Session, String)> {
     let fingerprint = seen.lock().unwrap().clone().unwrap_or_default();
     let mut ok = false;
     if let Some(pem) = c.private_key.as_deref().filter(|k| !k.trim().is_empty()) {
-        let key = russh::keys::decode_secret_key(pem, c.passphrase.as_deref().filter(|p| !p.is_empty())).map_err(err("Can't read the private key"))?;
-        let hash = session.best_supported_rsa_hash().await.map_err(err("Negotiating the key type"))?.flatten();
+        let key = russh::keys::decode_secret_key(pem, c.passphrase.as_deref().filter(|p| !p.is_empty()))
+            .map_err(err("Can't read the private key"))?;
+        let hash = session
+            .best_supported_rsa_hash()
+            .await
+            .map_err(err("Negotiating the key type"))?
+            .flatten();
         ok = session
-            .authenticate_publickey(&c.username, russh::keys::PrivateKeyWithHashAlg::new(Arc::new(key), hash))
+            .authenticate_publickey(
+                &c.username,
+                russh::keys::PrivateKeyWithHashAlg::new(Arc::new(key), hash),
+            )
             .await
             .map_err(err("Key sign-in"))?
             .success();
     }
     if !ok {
         if let Some(pw) = c.password.as_deref().filter(|p| !p.is_empty()) {
-            ok = session.authenticate_password(&c.username, pw).await.map_err(err("Password sign-in"))?.success();
+            ok = session
+                .authenticate_password(&c.username, pw)
+                .await
+                .map_err(err("Password sign-in"))?
+                .success();
         }
     }
     if !ok {
@@ -113,10 +130,20 @@ pub async fn exec(s: &Session, command: &str) -> Res<Exec> {
     let (mut out, mut errb, mut code) = (Vec::new(), Vec::new(), None);
     const CAP: usize = 4 << 20;
     loop {
-        let msg = tokio::time::timeout(Duration::from_secs(60), ch.wait()).await.map_err(|_| format!("{command}: timed out"))?;
+        let msg = tokio::time::timeout(Duration::from_secs(60), ch.wait())
+            .await
+            .map_err(|_| format!("{command}: timed out"))?;
         match msg {
-            Some(ChannelMsg::Data { data }) => { if out.len() < CAP { out.extend_from_slice(&data); } }
-            Some(ChannelMsg::ExtendedData { data, .. }) => { if errb.len() < CAP { errb.extend_from_slice(&data); } }
+            Some(ChannelMsg::Data { data }) => {
+                if out.len() < CAP {
+                    out.extend_from_slice(&data);
+                }
+            }
+            Some(ChannelMsg::ExtendedData { data, .. }) => {
+                if errb.len() < CAP {
+                    errb.extend_from_slice(&data);
+                }
+            }
             Some(ChannelMsg::ExitStatus { exit_status }) => code = Some(exit_status),
             Some(_) => {}
             None => break,
@@ -147,7 +174,9 @@ pub struct Shell {
 pub async fn shell(c: &Conn, cols: u32, rows: u32) -> Res<(Shell, String)> {
     let (session, fp) = connect(c).await?;
     let ch = session.channel_open_session().await.map_err(err("Opening a channel"))?;
-    ch.request_pty(false, "xterm-256color", cols, rows, 0, 0, &[]).await.map_err(err("Opening a terminal"))?;
+    ch.request_pty(false, "xterm-256color", cols, rows, 0, 0, &[])
+        .await
+        .map_err(err("Opening a terminal"))?;
     ch.request_shell(false).await.map_err(err("Starting the shell"))?;
     Ok((Shell { session, channel: ch }, fp))
 }
