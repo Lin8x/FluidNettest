@@ -6,6 +6,21 @@ All notable changes to FluidNettest are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-02
+
+### Fixed
+- Android: the app closed straight away on every launch. Code shrinking removed part of the
+  background-task library (WorkManager) that it loads at startup. Shrinking is now off for the APK.
+- Android: the top bar sat under the status bar; the app now stays clear of the status bar,
+  navigation bar, notch and keyboard.
+- The severity cards on the Overview no longer run off the edge of narrow phones.
+- A browser or Android System WebView too old for the app now gets a message explaining how to
+  update, instead of a blank page.
+
+### Changed
+- Every release is now installed and opened on Android 8 and Android 14 emulators before it is
+  published, and the release stops if the app crashes or shows a blank screen.
+
 ## [0.1.0] - 2026-12-02
 
 The first release.

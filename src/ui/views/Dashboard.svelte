@@ -64,12 +64,12 @@
 </div>
 
 <style>
-  .sev-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .sev-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
   .sev { display: flex; flex-direction: column; align-items: center; gap: 6px; border: 0; cursor: pointer; color: var(--label); }
   .n { font-size: 26px; font-weight: 700; font-family: var(--font-display); }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
   .tile { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; text-align: left; border: 0; cursor: pointer; color: var(--label); }
   .tile:hover { outline: 2px solid var(--accent-soft); }
   .tile :global(svg) { color: var(--accent); }
-  @media (max-width: 600px) { .sev-row { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 600px) { .sev-row { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); } }
 </style>

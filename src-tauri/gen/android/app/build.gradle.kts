@@ -54,8 +54,11 @@ android {
         }
         getByName("release") {
             if (keystorePath != null) signingConfig = signingConfigs.getByName("release")
+            // R8 is off: it stripped constructors that WorkManager and Room load by reflection,
+            // so the 0.1.0 release crashed at launch. The Java/Kotlin part is small next to the
+            // Rust libraries, so shrinking saves little.
             optimization {
-               enable = true
+               enable = false
             }
             proguardFiles(
                 *fileTree(".") {

@@ -15,4 +15,4 @@ build/
 ios/Frameworks/
 ios/FluidNettest/Generated/
 ios/*.xcodeproj/
-release/
+/release/

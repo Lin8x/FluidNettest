@@ -1,7 +1,7 @@
 {
   "name": "fluidnettest",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Network analysis and pentest toolkit for IT, security and homelabs. No account required.",
   "license": "Apache-2.0",
   "homepage": "https://github.com/Lin8x/FluidNettest",
