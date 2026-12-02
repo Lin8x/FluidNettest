@@ -24,6 +24,16 @@
       },
       "versions": [
         {
+          "version": "0.1.1",
+          "buildVersion": "1001",
+          "date": "2026-12-02",
+          "localizedDescription": "### Fixed\n- Android: the app closed straight away on every launch. Code shrinking removed part of the\n  background-task library (WorkManager) that it loads at startup. Shrinking is now off for the APK.\n- Android: the top bar sat under the status bar; the app now stays clear of the status bar,\n  navigation bar, notch and keyboard.\n- The severity cards on the Overview no longer run off the edge of narrow phones.\n- A browser or Android System WebView too old for the app now gets a message explaining how to\n  update, instead of a blank page.\n\n### Changed\n- Every release is now installed and opened on Android 8 and Android 14 emulators before it is\n  published, and the release stops if the app crashes or shows a blank screen.",
+          "downloadURL": "https://github.com/Lin8x/FluidNettest/releases/download/v0.1.1/FluidNettest-iOS.ipa",
+          "size": 6329714,
+          "minOSVersion": "17.0",
+          "sha256": "1140790229457c9fb111e6a81d04b0e4032c32c0caa559415b6f3e5b5fb1debc"
+        },
+        {
           "version": "0.1.0",
           "buildVersion": "1000",
           "date": "2026-12-02",
