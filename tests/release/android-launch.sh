@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs the APK, launches it, waits, and checks the app is still running with a window.
-# Writes logcat.txt, screen.png and ui.xml. Used by .github/workflows/android-smoke.yml.
+# Writes logcat.txt and screen.png. Used by .github/workflows/android-smoke.yml.
 set -uo pipefail
 apk="$1"; pkg=io.github.lin8x.fluidnettest
 adb install -r "$apk" || { echo "::error::install failed"; exit 1; }
@@ -19,9 +19,7 @@ focus="$(adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | head -
 echo "$focus"
 grep -q "$pkg" <<<"$focus" || { echo "::error::FluidNettest has no focused window"; exit 1; }
 # The window must show the app's interface, not a blank WebView.
-adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml ui.xml >/dev/null 2>&1
-grep -E "chromium|Console" logcat.txt | grep -iE "error|uncaught" | head -20
-texts="$(grep -oE '(text|content-desc)="[^"]+"' ui.xml 2>/dev/null | sort -u | head -40)"
-echo "$texts"
-grep -qE 'Overview|Toolkit|Settings|FluidNettest' <<<"$texts" || { echo "::error::FluidNettest opened but its interface didn't render"; exit 1; }
+grep -E "chromium|Console" logcat.txt | grep -iE "uncaught|SyntaxError|TypeError" | head -20
+echo "::group::screenshot (base64 PNG)"; base64 -w0 screen.png; echo; echo "::endgroup::"
+python3 "$(dirname "$0")/screen-check.py" screen.png || { echo "::error::FluidNettest opened but its interface didn't render (blank screen)"; exit 1; }
 echo "FluidNettest is running (pid $pid) and showing its interface"
