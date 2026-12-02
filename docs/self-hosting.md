@@ -1,7 +1,7 @@
 # Self-hosting
 
 The FluidNettest server is one small program (`fluidnettest-server`, about 4 MB) that serves the
-web app and, if you want, keeps your labs in sync between your devices. The Docker image is that
+web app and, if you want, keeps your engagements in sync between your devices. The Docker image is that
 program and the web files, nothing else: no shell, no package manager, about 8 MB.
 
 Sync is optional. Everything in the app works without an account or a server.
@@ -28,7 +28,10 @@ Without Docker, download the binary from a release (or `./scripts/build.sh serve
 | `FNT_LISTEN` | `0.0.0.0:$FNT_PORT` | Address and port, e.g. `127.0.0.1:8080` |
 | `FNT_DATA` | `/data` (image), `data` | Where the database lives |
 | `FNT_WEB_DIR` | `/web` (image) | The web app's files; without it only the API is served |
-| `FNT_SYNC` | `true` | `false` serves only the web app |
+| `FNT_SYNC` | `true` | `false` turns off sync |
+| `FNT_AGENT` | `true` | The Agent: signed-in admins can run FluidNettest's tools from this server. `false` turns it off |
+| `FNT_AGENT_USERS` | `admins` | `all` lets every account use the Agent |
+| `FNT_AGENT_ALLOW` | (any) | Comma-separated CIDRs the Agent may touch, e.g. `192.168.1.0/24,10.0.0.0/8`. Names are resolved first, then checked |
 | `FNT_SIGNUP` | `first` | `first`: only the first account; `open`: anyone; `closed`: admins add accounts with the CLI |
 | `FNT_TRUSTED_PROXIES` | (none) | Addresses or ranges of your reverse proxy, e.g. `172.16.0.0/12`. Only they may set `X-Forwarded-For` and the SSO header |
 | `FNT_AUTH_HEADER` | (none) | Header with the signed-in user from your SSO proxy, e.g. `Remote-User` |
@@ -74,15 +77,32 @@ People can see and sign out their own devices in *Settings > Sync > Linked devic
 Back up the `/data` volume (or the file the `backup` command writes). Everything else can be
 recreated.
 
+## The Agent
+
+The Agent runs FluidNettest's tools (DNS, TLS, web review, ping, port scans, discovery, SSH and the
+server and Docker audits) on this server. The web app and the iPhone app use it for checks they
+can't do themselves, and it lets you test a network from inside it.
+
+- Only admins can use it unless `FNT_AGENT_USERS=all`. Every run is written to the server log with
+  the user, tool and targets.
+- `FNT_AGENT_ALLOW` limits the networks it can reach. Tools can't audit the server itself
+  (`via: local` is refused).
+- To discover devices on your LAN (mDNS, SSDP, Wake-on-LAN), run the container with the host's
+  network (`network_mode: host`). Port scans and the other checks work without it. No extra
+  capabilities are needed: scans use ordinary TCP connections, not raw sockets.
+- The API: `GET /api/v1/agent` lists the tools, `POST /api/v1/agent/tools/{name}` runs one with a
+  JSON body. Both need a device token (`Authorization: Bearer ...`). See
+  [openapi.json](../server/openapi.json).
+
 ## How sync works
 
-Each change in a lab becomes a small operation (one per changed field: a device's position, its
-configuration, a link, a note) with a hybrid logical clock timestamp. Operations wait in an outbox
-on the device, which survives restarts, until the server confirms them. The server only stores
-each account's operations in order; devices pull what's new and merge it. The newest change to a
-field wins, deleting is a tombstone so it syncs like any change, and when two devices changed the
-same field while offline, the other value is kept under *Settings > Sync > Changes that clashed*
-so you can switch to it. Nothing is lost.
+Every change to an engagement becomes a small operation (one per changed field of the engagement, a
+host, a finding or a note) with a hybrid logical clock timestamp. Its value is encrypted on the
+device with your sync key ([encryption.md](encryption.md)), so the server only stores sealed values
+in order. Operations wait in an outbox on the device, which survives restarts, until the server
+confirms them. The newest change to a field wins, deleting is a tombstone so it syncs like any
+change, and when two devices changed the same field while offline, the other value is kept under
+*Settings > Agent and sync > Changes that clashed* so you can switch to it. Nothing is lost.
 
 ## Monitoring
 

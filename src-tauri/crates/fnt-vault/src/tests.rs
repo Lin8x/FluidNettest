@@ -148,3 +148,4 @@ fn a_lost_keychain_key_sets_the_file_aside() {
         "the locked file is kept"
     );
 }
+

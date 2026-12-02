@@ -6,84 +6,19 @@ All notable changes to FluidNettest are listed here. The format follows
 
 ## [Unreleased]
 
-### Added
-- Export Lab and Export All Labs ask for a passphrase and encrypt the file by default, with an Export unencrypted button. Encrypted exports open with File > Open or Import like an encrypted backup.
-- A passphrase strength meter on backup and export passphrases. Weak ones need a second press to use.
-- Backup settings say how saved passwords and keys are protected on this device.
+## [0.1.0] - 2026-12-02
 
-### Changed
-- Encrypted backups and exports use a new file format (3): XChaCha20-Poly1305, a 256 MiB Argon2id key tuned to take about a second on each device, a separate key for every file, and a key ID in the header so a wrong passphrase is caught before decrypting. Backups made by earlier versions still open, and are written in the new format from then on. The format is documented in [docs/backup-format.md](docs/backup-format.md).
-- New backup destinations encrypt by default. The Encrypt switch turns it off.
-- Saved backup credentials (passwords, private keys, tokens) are encrypted. On desktop the key is held in the system keychain (macOS Keychain, Windows Credential Manager, the Linux Secret Service); in the browser it's a key the browser can't export. Credentials saved by earlier versions are encrypted the next time any of them is saved. Android keeps them in the app's private storage as before.
-- Logs redact passphrases, bearer tokens, salts and nonces too.
-
-### Fixed
-- Simulation: web pages opened in a PC's Web Browser are now part of the recorded run. Restart, step back and rewind replay the request instead of losing it (before, a browser request made the run non-rewindable and Restart started an empty run, so Play only said "No more events"). Restarting after a network change also sends web requests and ping/tracert/nslookup commands again, and a page that was still loading when you switched to simulation mode is requested again. The browser keeps its page when you close and reopen the window.
-
-## [0.1.4] - 2026-12-01
-
-### Fixed
-- Simulation: pings that were still waiting when you switched to simulation mode, or when you pressed Restart after changing the network, were lost, so Play only said "No more events". They are now sent again at the start of the new run.
-- The simulation bar wraps onto a second line in narrow windows instead of cutting off the Protocols button.
-- Android: the app uses the real FluidNettest icon instead of a placeholder, and background backups, sync and update checks can wake the app.
-
-## [0.1.3] - 2026-12-01
+The first release.
 
 ### Added
-- Simulation mode can go back in time: step back (Shift+Space), restart from the beginning, drag the timeline slider to any step, or double-click an event (or use Rewind here / Jump here) to go to the moment it was sent. Pings, terminal commands and fast-forwards you made are recorded and replay exactly, so the same frames come back each time. After a rewind, later events stay listed (dimmed) and stepping forward replays them; doing something new from an earlier point starts a new branch. Changing the network itself (GUI edits, power, cabling) turns rewinding off until you press Restart, which begins a new run from the current setup.
-
-### Changed
-- Entering simulation mode, and the Clear button (formerly Reset), rebuild the network from its configuration and let it settle (spanning tree, routing, DHCP) before the run starts, with ARP caches and MAC tables empty. The simulation clock may jump forward by up to two minutes when you switch modes.
-
-## [0.1.2] - 2026-11-30
-
-### Added
-- Command cheatsheet: 170+ Cisco IOS router and switch, Windows, Linux and macOS networking commands, each with an explanation, example, sample output, a diagram and Network+/CCNA tags. Search, filter by platform, device and exam, and see which commands work in FluidNettest's CLI. Open it from the toolbar, the File menu, the command palette or the Commands button in a device's CLI.
-- Learn: 43 lessons for Network+ (N10-009) and CCNA (200-301) in nine modules, from the OSI model and subnetting to OSPF, wireless, security and troubleshooting (including interface errors such as giants, runts, CRCs and late collisions). Each lesson has diagrams, exam tips, key terms, a quiz, links to sample labs and progress tracking. Open it from the Learn button in the toolbar, the File menu, the welcome screen or the command palette.
-- Check for, download and install updates from the welcome screen.
-- 50 new sample labs covering the CompTIA Network+ (N10-009) objectives and core CCNA topics: 27 concept labs (OSI encapsulation, collision and broadcast domains, ARP, traffic types, VLSM, APIPA, three-tier campus, trunks and native VLAN, SVIs, root bridge election, PortFast/BPDU Guard, jumbo frames, CDP/LLDP, static and default routes, route selection, RIP, EIGRP, static NAT, serial WAN, DHCP server and relay, syslog, SSH, port security, standard and extended ACLs, screened subnet) and 23 troubleshooting labs that are broken on purpose (duplex mismatch, speed mismatch, giants, CRC errors and runts, wrong cable, admin down, err-disabled, wrong VLAN, native VLAN mismatch, trunk allowed list, broadcast storm, wrong gateway, wrong mask, duplicate IP, DNS, DHCP exhaustion, rogue DHCP, missing relay, ACL implicit deny, missing route, routing loop, OSPF neighbor, NAT inside/outside).
-- Lab guide panel: goal, concept explanation, task checklist, hints and a hidden solution, saved inside the lab file.
-- Sample lab gallery with categories and search.
-- Physical layer: interface counters (input errors, CRC, runts, giants, collisions, late collisions) in `show interfaces`, `show interfaces counters errors` and `netstat -e`; speed and duplex auto-negotiation with duplex and speed mismatches; MTU and jumbo frames (`system mtu jumbo`, `mtu`, `ping -f -l`, `ping ... df-bit`); cable faults (EMI, attenuation, bad termination, crosstalk) with a cable tester and a "Replace cable" button in the inspector; adapter speed, duplex and MTU on end devices.
-- Duplicate IP detection (Windows "(Duplicate)" and `%IP-4-DUPADDR`), CDP duplex and native VLAN mismatch warnings, syslog messages sent to `logging host`, `clear counters`.
-
-### Fixed
-- Routers answer ARP for static NAT and NAT pool addresses on outside interfaces.
-- OSPF advertises interfaces that come up without a link change (SVIs).
-- Spanning tree BPDUs are no longer discarded during a broadcast storm, so enabling STP ends it.
-- Web and Telnet connections retry the SYN every second, so paths through several routers connect on the first try.
-
-## [0.1.1] - 2026-11-30
-
-## [0.1.0] - 2026-11-30
-
-### Added
-- Discrete-event network simulator with Ethernet, ARP, IPv4, ICMP, UDP and TCP.
-- Switching: MAC learning, VLANs, 802.1Q trunks, spanning tree, port security, SVIs and Layer 3 switching.
-- Routing: static, RIPv2, OSPF and EIGRP; subinterfaces, loopbacks and serial links; NAT and ACLs.
-- Services: DHCP (server, client, relay), DNS, HTTP and syslog.
-- IOS-style command line with help, completion, configuration files, Telnet and SSH.
-- PC command prompt, IP configuration, web browser and terminal apps.
-- Apple-style interface with light and dark mode, simulation mode, command palette, backups and sample labs.
-- Desktop app for macOS, Windows and Linux (Tauri 2) with `.fnt` file association.
-- Docker image and Portainer stack.
-- Release workflow, package manifests and the `fnt` dev tool.
-- Backup destinations with independent schedules: folders and drives, SMB/NFS shares, S3 and compatible storage, Google Drive, OneDrive, Dropbox, WebDAV, SFTP, FTP/FTPS, HTTP endpoints and rclone. Retention per lab, skip when unchanged, catch-up of missed runs and a run history.
-- New app icon.
-- Apps for Android and iPhone/iPad (Tauri 2 mobile), and the web app installs as an offline PWA.
-- Optional sync between devices through a self-hosted FluidNettest server: works offline with a queue of changes, keeps the newer change when two devices clash and lists the other so you can choose it, and shows linked devices you can remove.
-- The FluidNettest server (Rust): serves the web app and sync, optional single sign-on through a reverse proxy, sign-in rate limits, `/healthz`, `/readyz`, Prometheus metrics, a REST API with OpenAPI, and an admin CLI.
-- In-app updates on every platform, with daily checks, stable and beta channels, notify or download-then-ask, package-manager commands, a backup before updating and reinstalling the previous version.
-- Release verification: signed `SHA256SUMS`, cosign signatures, SBOMs, the APK certificate fingerprint, `scripts/verify.sh` and a check of your copy in the About screen.
-- One-line installers for Linux, macOS and Windows that verify downloads, install per user and take `--uninstall`.
-- Backups can be compressed and encrypted (`.fntbackup`, AES-256-GCM with Argon2id), are test-restored before sending and read back after, and support monthly and cron schedules, presets, GFS retention, notifications on repeated failures and a check of the latest backup.
-- Report a problem opens a GitHub issue with diagnostics you can read first.
-- Docs for installing, updating, backups, self-hosting, privacy, verifying and building; security policy, code of conduct and issue templates.
-- Import Cisco Packet Tracer `.pkt` and `.pka` files (devices, layout, cabling, IOS configs and host IP settings) with an import report.
-- Export a lab or all labs (`.fntbundle`) and import them back; drag and drop files onto the canvas.
-
-### Changed
-- The Docker image now runs the FluidNettest server instead of nginx: about 8 MB, no shell, non-root, with a healthcheck and a `/data` volume. Existing `docker run` commands and `docker-compose.yml` still work.
-- Release files have the same names in every release, so download links always point at the newest version.
-- Android package for the native plugin is now `io.github.lin8x.fluidnettest.fntnative`.
-- DHCP clients keep retrying in the background after falling back to an APIPA address.
+- Toolkit: TCP ping, port scans with banners, DNS (system, custom server, DNS over HTTPS and TLS), TLS and certificate review with STARTTLS, website security review with a grade, HTTP requests, domain and email security (SPF, DMARC, DKIM, MTA-STS, TLS-RPT, CAA, DNSSEC), Whois/RDAP, subnet calculator and Wake-on-LAN.
+- Discover: find devices without root through TCP probes, mDNS/Bonjour, SSDP/UPnP, the ARP table, reverse DNS and MAC vendors.
+- Hosts: saved servers with an SSH terminal (desktop and Android) and host-key checks on first use; credentials stay in the system keychain and are never synced.
+- Audits: read-only Linux server and Docker host audits over SSH, with a fix for every issue. Docker secrets are reported by name only.
+- Engagements with a scope (CIDR, ranges, `*.domain`, exclusions) and a record of who authorized the test; active checks outside the scope ask first.
+- Findings with evidence and its SHA-256, statuses, CWE and a CVSS 3.1 calculator; reports in Markdown, HTML, CSV and JSON.
+- The Agent in the Docker image: run the tools from your server, admin-only by default, limited with `FNT_AGENT_ALLOW`, every run logged.
+- End-to-end encrypted sync of engagements (Argon2id, XChaCha20-Poly1305) through your own server.
+- A native SwiftUI app for iPhone and iPad sharing the Rust engine through UniFFI.
+- Apps for Android, Windows, macOS and Linux, the web app files (PWA) with a localhost launcher, and the Docker image.
+- Encrypted backups to many destinations, in-app updates with stable and beta channels, signed releases.

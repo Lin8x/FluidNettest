@@ -10,7 +10,7 @@ nothing about you. Settings live in **Settings > About and updates**:
 - **Update now**, **reinstall the previous version**, release notes, and a check that this copy of
   the app is an official build.
 
-Before every update the app saves a backup of your labs and settings. If the new version can't
+Before every update the app saves a backup of your engagements and settings. If the new version can't
 read your data, it restores that backup and tells you.
 
 | How you installed | What "Update now" does |
@@ -38,4 +38,4 @@ survives updates.
 ## By hand
 
 Download the new file from the [latest release](https://github.com/Lin8x/FluidNettest/releases/latest)
-and install it over the old one, or run the installer script again. Your labs and settings stay.
+and install it over the old one, or run the installer script again. Your engagements and settings stay.

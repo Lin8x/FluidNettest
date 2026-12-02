@@ -31,8 +31,9 @@ prepare() {
   # Bindings come from the engine's own metadata, read from a host build.
   run cargo rustc --manifest-path "$core/Cargo.toml" --release --lib --features ffi --crate-type cdylib
   local gen="$ROOT/build/uniffi"; rm -rf "$gen"; mkdir -p "$gen/include"
-  run cargo run --manifest-path "$core/Cargo.toml" --release --features bindgen --bin uniffi-bindgen -- \
-    generate --library "$core/target/release/libfnt_core.dylib" --language swift --out-dir "$gen"
+  # Library mode reads the crate's metadata with `cargo metadata`, so it runs inside the crate.
+  (cd "$core" && run cargo run --release --features bindgen --bin uniffi-bindgen -- \
+    generate --library "$core/target/release/libfnt_core.dylib" --language swift --out-dir "$gen")
   cp "$gen/fnt_coreFFI.h" "$gen/include/"
   cp "$gen/fnt_coreFFI.modulemap" "$gen/include/module.modulemap"
   mkdir -p "$ios/FluidNettest/Generated"

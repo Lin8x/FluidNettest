@@ -454,6 +454,23 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
+name = "fnt-vault"
+version = "0.0.0"
+dependencies = [
+ "base64",
+ "chacha20poly1305",
+ "getrandom 0.2.17",
+ "hkdf",
+ "keyring",
+ "serde",
+ "serde_json",
+ "sha2",
+ "subtle",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
 name = "futures-core"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -766,23 +783,6 @@ name = "opaque-debug"
 version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c08d65885ee38876c4f86fa503fb49d7b507c2b62552df7c70b2fce627e06381"
-
-[[package]]
-name = "fnt-vault"
-version = "0.0.0"
-dependencies = [
- "base64",
- "chacha20poly1305",
- "getrandom 0.2.17",
- "hkdf",
- "keyring",
- "serde",
- "serde_json",
- "sha2",
- "subtle",
- "tempfile",
- "zeroize",
-]
 
 [[package]]
 name = "ordered-stream"

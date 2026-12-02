@@ -17,7 +17,7 @@ Nothing here has had an independent cryptographic review yet. Until it has, don'
 
 ## Backups and exports (`.fntbackup`, `.fntbundle`)
 
-A plain backup or export is the lab itself (`.fnt`, JSON), or a bundle of labs (`.fntbundle`).
+A plain backup or export is the engagement itself (`.fnt`, JSON), or a bundle of engagements (`.fntbundle`).
 A compressed or encrypted one is a JSON envelope:
 
 ```json
@@ -44,7 +44,7 @@ A compressed or encrypted one is a JSON envelope:
 ```
 
 `encryption` is `null` for a compressed-only file, which then has `"sha256"`: the lowercase hex
-SHA-256 of the lab before compression. Encrypted files leave the checksum out, because a checksum
+SHA-256 of the engagement before compression. Encrypted files leave the checksum out, because a checksum
 of the plaintext would let someone confirm a guess at the contents; the authentication tag covers
 integrity instead.
 
@@ -85,7 +85,7 @@ A file whose `version` is newer than the reader knows is refused with a message 
 
 The header is readable without the passphrase: `format`, `version`, `encryption.alg` and
 `encryption.keyId` say what the file is and which passphrase it needs. *Check the latest backup of
-this lab* in the app goes further and restores it in memory as a dry run.
+this engagement* in the app goes further and restores it in memory as a dry run.
 
 ## Saved credentials
 

@@ -2,7 +2,7 @@
 
 FluidNettest keeps your work safe in two ways:
 
-1. **On this device.** Every lab is saved locally every 15 seconds to 5 minutes while you edit,
+1. **On this device.** Every engagement is saved locally every 15 seconds to 5 minutes while you edit,
    and before closing, updating or restoring. *File > Browse Backups* restores any version.
 2. **Destinations.** Copies sent elsewhere, each on its own schedule: a folder or external drive,
    an SMB or NFS share, iCloud Drive (as a folder, on macOS), Amazon S3 and compatible
@@ -48,18 +48,18 @@ system allows, optionally only on Wi-Fi or while charging.
 
 Every backup is unpacked and loaded in memory before it's sent, so a broken file is never
 uploaded. With **Read back and check** (on by default), folders, S3 and WebDAV destinations also
-read each file back after uploading and compare it. **Check the latest backup of this lab** fetches
+read each file back after uploading and compare it. **Check the latest backup of this engagement** fetches
 the newest one and restores it in memory as a dry run.
 
 ## Restoring
 
 - From this device: *File > Browse Backups*, then **Restore**.
 - From a destination: open the `.fnt` or `.fntbackup` file with *File > Open*. Encrypted backups
-  ask for their password. A backup opens as a new, unsaved lab, so the backup file isn't changed.
+  ask for their password. A backup opens as a new, engagement, so the backup file isn't changed.
 
 ## The file format
 
-A plain backup is the lab itself (`.fnt`, JSON). A compressed or encrypted backup is a small JSON
+A plain backup is the engagement itself (`.fnt`, JSON). A compressed or encrypted backup is a small JSON
 document with `"format": "fluidnettest-backup"`, a version number, the algorithm and key settings,
 a key ID, and the data. Newer versions of the app read every older format, and exports use the same
 format. The full specification, including how to decrypt a file without the app, is in
