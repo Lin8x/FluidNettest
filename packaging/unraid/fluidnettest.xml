@@ -9,7 +9,7 @@
   <Privileged>false</Privileged>
   <Support>https://github.com/Lin8x/FluidNettest/issues</Support>
   <Project>https://github.com/Lin8x/FluidNettest</Project>
-  <Overview>Open-source network simulator and teaching lab in the browser. Optional sync of your labs between devices. No account required to use the app.</Overview>
+  <Overview>Network analysis and pentest toolkit in the browser, with a self-hosted Agent that runs scans from your server and end-to-end encrypted sync between your devices. No account required to use the app.</Overview>
   <Category>Tools: Network:Other Productivity:</Category>
   <WebUI>http://[IP]:[PORT:8080]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/Lin8x/FluidNettest/main/packaging/unraid/fluidnettest.xml</TemplateURL>

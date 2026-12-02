@@ -226,7 +226,7 @@ function altstore() {
     localizedDescription: notesFile && fs.existsSync(notesFile) ? fs.readFileSync(notesFile, "utf8").split("### Download")[0].trim() : `FluidNettest ${version}`,
     downloadURL: `https://github.com/${REPO}/releases/download/v${version}/FluidNettest-iOS.ipa`,
     size: fs.statSync(ipa).size,
-    minOSVersion: "14.0",
+    minOSVersion: "17.0",
     sha256: sha256(fs.readFileSync(ipa)),
   };
   app.versions = [entry, ...app.versions.filter((x) => x.version !== entry.version)].slice(0, 20);

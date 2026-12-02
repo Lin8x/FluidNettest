@@ -2,10 +2,11 @@
 name: fluidnettest
 base: core22
 version: "{{VERSION}}"
-summary: Open-source network simulator and teaching lab
+summary: Network analysis and pentest toolkit
 description: |
-  Build networks of routers, switches and hosts, configure them with an
-  IOS-style command line, and watch every packet in simulation mode.
+  Discover devices, scan ports, check TLS, DNS, web and email security,
+  manage servers over SSH, audit Linux servers and Docker hosts read-only,
+  and track findings into reports. No account, no telemetry.
   No account required.
 grade: stable
 confinement: strict

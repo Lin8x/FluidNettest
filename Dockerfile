@@ -71,7 +71,7 @@ RUN mkdir -p /rootfs/data /rootfs/etc /rootfs/tmp && chown 65532:65532 /rootfs/d
 
 FROM scratch
 LABEL org.opencontainers.image.title="FluidNettest" \
-      org.opencontainers.image.description="Open-source network simulator and teaching lab. No account required." \
+      org.opencontainers.image.description="Network analysis and pentest toolkit for IT, security and homelabs. No account required." \
       org.opencontainers.image.source="https://github.com/Lin8x/FluidNettest" \
       org.opencontainers.image.licenses="Apache-2.0"
 COPY --from=rootfs /rootfs/ /

@@ -1,7 +1,7 @@
 {
   "name": "FluidNettest",
   "short_name": "Nettest",
-  "description": "Free, open-source network simulator for learning and teaching networking.",
+  "description": "Network analysis and pentest toolkit for IT, security and homelabs.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

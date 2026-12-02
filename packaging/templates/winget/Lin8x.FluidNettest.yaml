@@ -8,8 +8,8 @@ PackageName: FluidNettest
 License: Apache-2.0
 LicenseUrl: https://github.com/Lin8x/FluidNettest/blob/main/LICENSE
 PackageUrl: https://github.com/Lin8x/FluidNettest
-ShortDescription: Open-source network simulator and teaching lab. No account required.
-Tags: [network, simulator, education, networking]
+ShortDescription: Network analysis and pentest toolkit for IT, security and homelabs. No account required.
+Tags: [network, scanner, security, pentest, ssh]
 Installers:
   - Architecture: x64
     InstallerType: wix

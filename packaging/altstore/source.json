@@ -1,67 +1,28 @@
 {
   "name": "FluidNettest",
   "identifier": "io.github.lin8x.fluidnettest.source",
-  "subtitle": "Free, open-source network simulator",
+  "subtitle": "Network analysis and pentest toolkit",
   "description": "Official source for FluidNettest. Updated by the release workflow on every release.",
   "iconURL": "https://raw.githubusercontent.com/Lin8x/FluidNettest/main/public/icons/icon-512.png",
   "website": "https://github.com/Lin8x/FluidNettest",
-  "tintColor": "#38456C",
+  "tintColor": "#17B08F",
   "apps": [
     {
       "name": "FluidNettest",
       "bundleIdentifier": "io.github.lin8x.fluidnettest",
       "developerName": "FluidNettest contributors",
-      "subtitle": "Build and simulate computer networks",
-      "localizedDescription": "Build topologies with routers, switches, PCs and servers, configure them through an IOS-style command line or a settings panel, and watch every packet in simulation mode. No account required.",
+      "subtitle": "Network and security toolkit",
+      "localizedDescription": "A native app for checking networks: discover devices, scan ports, check TLS, DNS, web and email security, look up Whois/RDAP, and keep findings and reports per engagement. Local-first, no account, no telemetry.",
       "iconURL": "https://raw.githubusercontent.com/Lin8x/FluidNettest/main/public/icons/icon-512.png",
-      "tintColor": "#38456C",
-      "category": "education",
+      "tintColor": "#17B08F",
+      "category": "developer",
       "appPermissions": {
         "entitlements": [],
-        "privacy": {}
-      },
-      "versions": [
-        {
-          "version": "0.1.4",
-          "buildVersion": "1004",
-          "date": "2026-12-02",
-          "localizedDescription": "### Fixed\n- Simulation: pings that were still waiting when you switched to simulation mode, or when you pressed Restart after changing the network, were lost, so Play only said \"No more events\". They are now sent again at the start of the new run.\n- The simulation bar wraps onto a second line in narrow windows instead of cutting off the Protocols button.\n- Android: the app uses the real FluidNettest icon instead of a placeholder, and background backups, sync and update checks can wake the app.",
-          "downloadURL": "https://github.com/Lin8x/FluidNettest/releases/download/v0.1.4/FluidNettest-iOS.ipa",
-          "size": 5790092,
-          "minOSVersion": "14.0",
-          "sha256": "7b4213338c206f7350ec53ac17635636fbdf0455e4eca71e7eb4da4692e70a5b"
-        },
-        {
-          "version": "0.1.3",
-          "buildVersion": "1003",
-          "date": "2026-12-01",
-          "localizedDescription": "### Added\n- Simulation mode can go back in time: step back (Shift+Space), restart from the beginning, drag the timeline slider to any step, or double-click an event (or use Rewind here / Jump here) to go to the moment it was sent. Pings, terminal commands and fast-forwards you made are recorded and replay exactly, so the same frames come back each time. After a rewind, later events stay listed (dimmed) and stepping forward replays them; doing something new from an earlier point starts a new branch. Changing the network itself (GUI edits, power, cabling) turns rewinding off until you press Restart, which begins a new run from the current setup.\n\n### Changed\n- Entering simulation mode, and the Clear button (formerly Reset), rebuild the network from its configuration and let it settle (spanning tree, routing, DHCP) before the run starts, with ARP caches and MAC tables empty. The simulation clock may jump forward by up to two minutes when you switch modes.",
-          "downloadURL": "https://github.com/Lin8x/FluidNettest/releases/download/v0.1.3/FluidNettest-iOS.ipa",
-          "size": 5789417,
-          "minOSVersion": "14.0",
-          "sha256": "0089737607b3378933b8ff33365b027ea3cdd5f56a9a84dc2ce07aa1f517f393"
-        },
-        {
-          "version": "0.1.2",
-          "buildVersion": "1002",
-          "date": "2026-11-30",
-          "localizedDescription": "### Added\n- Command cheatsheet: 170+ Cisco IOS router and switch, Windows, Linux and macOS networking commands, each with an explanation, example, sample output, a diagram and Network+/CCNA tags. Search, filter by platform, device and exam, and see which commands work in FluidNettest's CLI. Open it from the toolbar, the File menu, the command palette or the Commands button in a device's CLI.\n- Learn: 43 lessons for Network+ (N10-009) and CCNA (200-301) in nine modules, from the OSI model and subnetting to OSPF, wireless, security and troubleshooting (including interface errors such as giants, runts, CRCs and late collisions). Each lesson has diagrams, exam tips, key terms, a quiz, links to sample labs and progress tracking. Open it from the Learn button in the toolbar, the File menu, the welcome screen or the command palette.\n- Check for, download and install updates from the welcome screen.\n- 50 new sample labs covering the CompTIA Network+ (N10-009) objectives and core CCNA topics: 27 concept labs (OSI encapsulation, collision and broadcast domains, ARP, traffic types, VLSM, APIPA, three-tier campus, trunks and native VLAN, SVIs, root bridge election, PortFast/BPDU Guard, jumbo frames, CDP/LLDP, static and default routes, route selection, RIP, EIGRP, static NAT, serial WAN, DHCP server and relay, syslog, SSH, port security, standard and extended ACLs, screened subnet) and 23 troubleshooting labs that are broken on purpose (duplex mismatch, speed mismatch, giants, CRC errors and runts, wrong cable, admin down, err-disabled, wrong VLAN, native VLAN mismatch, trunk allowed list, broadcast storm, wrong gateway, wrong mask, duplicate IP, DNS, DHCP exhaustion, rogue DHCP, missing relay, ACL implicit deny, missing route, routing loop, OSPF neighbor, NAT inside/outside).\n- Lab guide panel: goal, concept explanation, task checklist, hints and a hidden solution, saved inside the lab file.\n- Sample lab gallery with categories and search.\n- Physical layer: interface counters (input errors, CRC, runts, giants, collisions, late collisions) in `show interfaces`, `show interfaces counters errors` and `netstat -e`; speed and duplex auto-negotiation with duplex and speed mismatches; MTU and jumbo frames (`system mtu jumbo`, `mtu`, `ping -f -l`, `ping ... df-bit`); cable faults (EMI, attenuation, bad termination, crosstalk) with a cable tester and a \"Replace cable\" button in the inspector; adapter speed, duplex and MTU on end devices.\n- Duplicate IP detection (Windows \"(Duplicate)\" and `%IP-4-DUPADDR`), CDP duplex and native VLAN mismatch warnings, syslog messages sent to `logging host`, `clear counters`.\n\n### Fixed\n- Routers answer ARP for static NAT and NAT pool addresses on outside interfaces.\n- OSPF advertises interfaces that come up without a link change (SVIs).\n- Spanning tree BPDUs are no longer discarded during a broadcast storm, so enabling STP ends it.\n- Web and Telnet connections retry the SYN every second, so paths through several routers connect on the first try.",
-          "downloadURL": "https://github.com/Lin8x/FluidNettest/releases/download/v0.1.2/FluidNettest-iOS.ipa",
-          "size": 5786955,
-          "minOSVersion": "14.0",
-          "sha256": "531c0d67545af104e24e5bd69714ecf387cc612c832f1b58d8a2f0c901efc0f5"
-        },
-        {
-          "version": "0.1.1",
-          "buildVersion": "1001",
-          "date": "2026-11-30",
-          "localizedDescription": "See CHANGELOG.md for details.",
-          "downloadURL": "https://github.com/Lin8x/FluidNettest/releases/download/v0.1.1/FluidNettest-iOS.ipa",
-          "size": 5636579,
-          "minOSVersion": "14.0",
-          "sha256": "a9d3c1e0d2dd00cd3b479488fa7d88b5a0b1997d018e1f5c2fd3e032e6bbfc84"
+        "privacy": {
+          "NSLocalNetworkUsageDescription": "FluidNettest checks devices and services on your local network when you run Discover, Ping, Ports or TLS against them."
         }
-      ]
+      },
+      "versions": []
     }
   ],
   "news": []

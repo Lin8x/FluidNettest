@@ -19,7 +19,7 @@ The dev scripts are listed in [scripts/README.md](../scripts/README.md), and bui
 | `release <x.y.z\|patch\|minor\|major>` | Runs the checks, bumps the version, dates the changelog, commits, tags and pushes |
 | `notes <version>` | Prints the release notes CI uses |
 | `manifests <version> --assets <dir>` | Renders the package manager manifests from release files |
-| `lab <file.fnt>` | Validates a project file |
+| `engagement <file.fnt>` | Validates an engagement file |
 | `clean` | Removes build output |
 
 ## Releasing
@@ -55,15 +55,17 @@ or in the browser's local storage (web).
 ## Project layout
 
 ```
-src/engine/        simulator: scheduler, frames, devices, protocols, project format
-src/engine/cli/    IOS-style command parser, commands, show output, PC prompt
-src/backup/        backup destinations, archive format, schedules and the scheduler
-src/sync/          offline-first sync: clock, operations, outbox and the server client
-src/update/        in-app updates for every install type
-src/ui/            Svelte interface (canvas, inspector, device windows, sheets)
-src-tauri/         desktop and mobile shell (Rust, Tauri 2), Android and iOS projects
-server/            the optional sync and web server (Rust)
-tests/             engine, CLI, sync, backup and browser tests
-packaging/         package manager, NAS and store templates
-scripts/           dev scripts and the fnt dev tool
+crates/fnt-core/   the engine (Rust): every check and tool, shared by all apps and the server
+src/core/          engagement format, CVSS, reports, where a tool runs
+src/ui/            the Svelte interface (views, tool screens, components)
+src/sync/          end-to-end encrypted sync: clocks, operations, outbox, merge, server client
+src/backup/        backup destinations, the backup file format, schedules
+src/update/        in-app updates, migrations, rollback
+src/i18n/          translations (English ships today)
+src-tauri/         desktop and Android shell (Rust, Tauri 2): commands, SSH terminal, vault
+ios/               native iOS/iPadOS app (SwiftUI, engine through UniFFI)
+server/            sync, the Agent API and the web host (Rust, axum, SQLite)
+packaging/         package manager templates, AltStore source, NAS templates, PWA launcher
+scripts/           dev and release scripts
+tests/             unit tests (Vitest), browser tests (tests/e2e), installer tests
 ```

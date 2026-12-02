@@ -4,7 +4,7 @@ cask "fluidnettest" do
 
   url "https://github.com/Lin8x/FluidNettest/releases/download/v#{version}/FluidNettest-macOS.dmg"
   name "FluidNettest"
-  desc "Open-source network simulator and teaching lab"
+  desc "Network analysis and pentest toolkit"
   homepage "https://github.com/Lin8x/FluidNettest"
 
   livecheck do

@@ -39,14 +39,17 @@
 ## Layout
 
 ```
-src/engine/        the simulator: devices, protocols, the project format
-src/ui/            the Svelte interface
-src/sync/          sync: hybrid clocks, operations, merge, outbox, server client
-src/backup/        backup destinations, schedules, the backup file format
+crates/fnt-core/   the engine (Rust): every check and tool, shared by all apps and the server
+src/core/          engagement format, CVSS, reports, where a tool runs
+src/ui/            the Svelte interface (views, tool screens, components)
+src/sync/          end-to-end encrypted sync: clocks, operations, outbox, merge, server client
+src/backup/        backup destinations, the backup file format, schedules
 src/update/        in-app updates, migrations, rollback
-src-tauri/         desktop and mobile shell (Rust, Tauri 2); plugins/fnt-native for Android and iOS
-server/            the sync server and web host (Rust, axum, SQLite)
-packaging/         package manager templates, AltStore source, NAS templates
+src/i18n/          translations (English ships today)
+src-tauri/         desktop and Android shell (Rust, Tauri 2): commands, SSH terminal, vault
+ios/               native iOS/iPadOS app (SwiftUI, engine through UniFFI)
+server/            sync, the Agent API and the web host (Rust, axum, SQLite)
+packaging/         package manager templates, AltStore source, NAS templates, PWA launcher
 scripts/           dev and release scripts
 tests/             unit tests (Vitest), browser tests (tests/e2e), installer tests
 ```

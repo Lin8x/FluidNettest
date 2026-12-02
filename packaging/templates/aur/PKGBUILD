@@ -2,7 +2,7 @@
 pkgname=fluidnettest-bin
 pkgver={{VERSION}}
 pkgrel=1
-pkgdesc="Open-source network simulator and teaching lab. No account required."
+pkgdesc="Network analysis and pentest toolkit for IT, security and homelabs. No account required."
 arch=('x86_64' 'aarch64')
 url="https://github.com/Lin8x/FluidNettest"
 license=('Apache-2.0')

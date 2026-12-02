@@ -367,27 +367,29 @@ Every file is listed in [SHA256SUMS](${base}/SHA256SUMS), signed with the FluidN
     },
   },
 
-  lab: {
+  engagement: {
     args: "<file.fnt>",
-    desc: "Validate a project file and print a summary",
+    desc: "Validate an engagement file and print a summary",
     run([file]) {
-      if (!file) die("Usage: fnt lab <file.fnt>");
+      if (!file) die("Usage: fnt engagement <file.fnt>");
       let data;
       try {
         data = JSON.parse(fs.readFileSync(path.resolve(file), "utf8"));
       } catch (e) {
         die(`Not valid JSON: ${e.message}`);
       }
-      if (data.format !== "fluidnettest") die("Not an FluidNettest project (missing format: \"fluidnettest\").");
-      const devices = data.devices ?? [];
-      const kinds = {};
-      for (const d of devices) kinds[d.kind] = (kinds[d.kind] ?? 0) + 1;
+      if (data.format !== "fluidnettest") die('Not a FluidNettest engagement (missing format: "fluidnettest").');
+      const findings = data.findings ?? [];
+      const bySev = {};
+      for (const f of findings) bySev[f.severity] = (bySev[f.severity] ?? 0) + 1;
       console.log(`${bold(data.name ?? path.basename(file))} ${dim(`format v${data.version}`)}`);
-      console.log(`  ${devices.length} devices: ${Object.entries(kinds).map(([k, n]) => `${n} ${k}`).join(", ") || "none"}`);
-      console.log(`  ${(data.links ?? []).length} links, ${(data.notes ?? []).length} notes`);
-      const ids = new Set(devices.map((d) => d.id));
-      const bad = (data.links ?? []).filter((l) => !ids.has(l.a?.device) || !ids.has(l.b?.device));
-      if (bad.length) die(`${bad.length} links point at missing devices.`);
+      console.log(`  scope: ${(data.scope?.include ?? []).join(", ") || "none"}`);
+      console.log(`  ${(data.hosts ?? []).length} hosts, ${findings.length} findings (${Object.entries(bySev).map(([k, n]) => `${n} ${k}`).join(", ") || "none"}), ${(data.notes ?? []).length} notes`);
+      const ids = new Set();
+      for (const r of [...(data.hosts ?? []), ...findings, ...(data.notes ?? [])]) {
+        if (!r.id || ids.has(r.id)) die(`A record has a missing or repeated id: ${r.id ?? "(none)"}`);
+        ids.add(r.id);
+      }
       console.log(green("✓ Looks valid"));
     },
   },

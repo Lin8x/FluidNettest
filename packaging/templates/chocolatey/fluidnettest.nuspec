@@ -9,9 +9,9 @@
     <licenseUrl>https://github.com/Lin8x/FluidNettest/blob/main/LICENSE</licenseUrl>
     <projectSourceUrl>https://github.com/Lin8x/FluidNettest</projectSourceUrl>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
-    <tags>network simulator networking education ccna lab</tags>
-    <summary>Open-source network simulator and teaching lab.</summary>
-    <description>Build networks of routers, switches and hosts, configure them with an IOS-style command line, and watch every packet in simulation mode. No account required.</description>
+    <tags>network scanner security pentest tls dns ssh audit</tags>
+    <summary>Network analysis and pentest toolkit for IT, security and homelabs.</summary>
+    <description>Discover devices, scan ports, check TLS, DNS, web and email security, manage servers over SSH, audit Linux servers and Docker hosts read-only, and track findings with CVSS into reports. Local-first, no account, no telemetry.</description>
   </metadata>
   <files>
     <file src="tools\**" target="tools" />

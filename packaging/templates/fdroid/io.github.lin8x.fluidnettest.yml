@@ -10,11 +10,11 @@ IssueTracker: https://github.com/Lin8x/FluidNettest/issues
 Changelog: https://github.com/Lin8x/FluidNettest/blob/main/CHANGELOG.md
 
 AutoName: FluidNettest
-Summary: Build and simulate computer networks
+Summary: Network analysis and pentest toolkit
 Description: |-
-  A free, open-source network simulator for learning and teaching networking. Build topologies
-  with routers, switches, PCs and servers, configure them through an IOS-style command line or a
-  settings panel, and watch every packet in simulation mode. No account, no tracking.
+  A free, open-source network analysis and security toolkit. Discover devices without root, scan
+  ports, check TLS, DNS, web and email security, manage servers over SSH, audit Linux servers and
+  Docker hosts read-only, and track findings into reports. No account, no tracking.
 
 RepoType: git
 Repo: https://github.com/Lin8x/FluidNettest.git

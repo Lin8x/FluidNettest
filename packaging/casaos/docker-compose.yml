@@ -35,7 +35,7 @@ x-casaos:
   main: fluidnettest
   author: FluidNettest contributors
   category: Developer
-  description: { en_us: "Open-source network simulator and teaching lab. Optional sync between your devices." }
+  description: { en_us: "Network analysis and pentest toolkit with a self-hosted Agent and end-to-end encrypted sync." }
   developer: FluidNettest
   icon: https://raw.githubusercontent.com/Lin8x/FluidNettest/main/public/icons/icon-512.png
   tagline: { en_us: "Build and test networks in your browser" }

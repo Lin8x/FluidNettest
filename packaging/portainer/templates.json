@@ -4,7 +4,7 @@
     {
       "type": 3,
       "title": "FluidNettest",
-      "description": "Open-source network simulator and teaching lab, with optional sync between your devices",
+      "description": "Network analysis and pentest toolkit with a self-hosted Agent and end-to-end encrypted sync",
       "categories": ["Tools", "Education"],
       "platform": "linux",
       "logo": "https://raw.githubusercontent.com/Lin8x/FluidNettest/main/public/icons/icon-512.png",

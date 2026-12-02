@@ -1,6 +1,6 @@
 {
   "version": "0.1.4",
-  "description": "Open-source network simulator and teaching lab. No account required.",
+  "description": "Network analysis and pentest toolkit for IT, security and homelabs. No account required.",
   "homepage": "https://github.com/Lin8x/FluidNettest",
   "license": "Apache-2.0",
   "notes": "Update with: scoop update fluidnettest (the app can run this for you from Settings > About and updates).",

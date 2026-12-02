@@ -58,6 +58,8 @@ else
   fpr="$(gpg --with-colons --list-keys "$EMAIL" | awk -F: '/^fpr/ {print $10; exit}')"
   gpg --armor --export "$fpr" > "$ROOT/docs/release-key.asc"
   echo "$fpr" > "$ROOT/docs/release-key.fingerprint"
+  spaced="$(sed -E 's/(.{4})/\1 /g; s/ $//; s/^((.{4} ){5})/\1 /' <<<"$fpr")"
+  sed -i.bak -e "s/FINGERPRINT-PENDING-NOSPACE/$fpr/g" -e "s/FINGERPRINT-PENDING/$spaced/g" "$ROOT/docs/verify.md" "$ROOT/SECURITY.md" "$ROOT/README.md" && rm -f "$ROOT"/docs/verify.md.bak "$ROOT"/SECURITY.md.bak "$ROOT"/README.md.bak
   gpg --batch --pinentry-mode loopback --passphrase "$gpass" --armor --export-secret-keys "$fpr" > "$backup/release-key-private.asc"
   printf '%s\n' "$gpass" > "$backup/release-key-passphrase.txt"
   cp "$GNUPGHOME/openpgp-revocs.d/$fpr.rev" "$backup/release-key-revocation.rev" || die "No revocation certificate was made"
@@ -139,7 +141,7 @@ fi
 
 step "Done"
 echo "Commit the public halves:"
-echo "  git add docs/release-key.asc docs/release-key.fingerprint docs/android-cert.sha256 src-tauri/updater.pub"
+echo "  git add docs/release-key.asc docs/release-key.fingerprint docs/android-cert.sha256 src-tauri/updater.pub docs/verify.md SECURITY.md"
 echo
 if (( made )); then
   warn "Your encrypted backup is: $out"
