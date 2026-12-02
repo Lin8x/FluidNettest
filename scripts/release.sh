@@ -3,16 +3,20 @@
 #   ./scripts/release.sh            release the version in package.json (or the next patch if it's already out)
 #   ./scripts/release.sh 1.2.0      release a specific version (or: patch, minor, major)
 #
-# It commits any pending changes (such as the public key files keys.sh writes), updates main,
-# installs dependencies, runs every check, sets the version everywhere, dates CHANGELOG.md,
-# commits, tags vX.Y.Z and pushes. It refuses to commit anything that looks like a private key. GitHub Actions then builds the macOS, Windows and
-# Linux installers, the web zip and the multi-arch Docker image, and publishes the GitHub release.
-# If the GitHub CLI (gh) is installed and signed in, this waits for that build and prints the link.
+# It needs a clean checkout of main. It updates main with git pull --ff-only (and stops if that
+# can't be done cleanly: it never merges, resets or forces anything), installs dependencies, runs
+# every check, sets the version everywhere, dates CHANGELOG.md, commits, tags vX.Y.Z and pushes.
+# GitHub Actions then builds the macOS, Windows and Linux installers, the web zip and the
+# multi-arch Docker image, and publishes the GitHub release. If the GitHub CLI (gh) is installed
+# and signed in, this waits for that build and prints the link. It ends with ./scripts/status.sh.
 #
 # Options:  --dry           do everything locally but don't push (prints how to push or undo)
 #           --skip-checks   skip the type check, tests and builds
 #           --no-wait       push and return without waiting for the build
 source "$(dirname "$0")/_lib.sh"
+# Braces make bash read the whole script before running it, so the git pull below can update
+# this file safely.
+{
 
 target=""; dry=0; checks=1; wait=1
 for a in "$@"; do
@@ -27,26 +31,24 @@ for a in "$@"; do
 done
 
 step "Preparing"
-[[ "$(git rev-parse --abbrev-ref HEAD)" == main ]] || die "Switch to main first: git checkout main"
+branch="$(git rev-parse --abbrev-ref HEAD)"
+[[ "$branch" == main ]] || die "You're on $branch. Releases are made from main: git checkout main"
+if [[ -n "$(git status --porcelain)" ]]; then
+  die "You have uncommitted changes, so nothing was released. Commit or stash them first:
+$(git status --short | sed 's/^/  /')
+  (After ./scripts/keys.sh, commit the public key files it wrote: git add docs src-tauri/updater.pub && git commit -m \"Publish the release public keys\")"
+fi
 [[ -s docs/release-key.fingerprint ]] || die "There's no release key yet. Run ./scripts/keys.sh first."
 
-# Commit whatever is pending in one go, unless something looks like a secret.
-if [[ -n "$(git status --porcelain)" ]]; then
-  changed="$(git status --porcelain --untracked-files=all | cut -c4- | sed 's/.* -> //')"
-  secret_re='(\.(jks|keystore|p12|pfx|pem|key|env)$|private|secret|passphrase|password|\.gnupg|gnupg/)'
-  bad="$(grep -Ei "$secret_re" <<<"$changed" | grep -v '^src-tauri/updater\.pub$' || true)"
-  [[ -z "$bad" ]] || die "These look like private keys or secrets, so nothing was committed. Move them out of the repo:
-$bad"
-  echo "Committing your pending changes:"; sed 's/^/  /' <<<"$changed"
-  run git add -A
-  if git diff --cached --name-only | grep -qxE 'docs/release-key\.(asc|fingerprint)|docs/android-cert\.sha256|src-tauri/updater\.pub'; then
-    msg="Publish the release public keys"
-  else
-    msg="Changes before the release"
-  fi
-  run git commit -q -m "$msg"
+echo "${D}\$ git pull --ff-only origin main${N}"
+if ! pull_out="$(git pull --ff-only origin main 2>&1)"; then
+  echo "$pull_out" | sed 's/^/  /' >&2
+  die "Couldn't update main with a fast-forward, so nothing was released or changed.
+  Your main and origin/main have diverged (or the pull hit a conflict or a network error).
+  See how they differ:  git fetch origin && git log --oneline --left-right main...origin/main
+  Then reconcile them yourself, for example with git rebase origin/main, and run this again."
 fi
-run git pull --rebase --quiet origin main
+[[ -n "$pull_out" ]] && echo "$pull_out" | sed 's/^/  /'
 run git fetch --tags --quiet origin
 
 if [[ -z "$target" ]]; then
@@ -66,6 +68,7 @@ if (( dry )); then
   warn "Dry run: v$v is committed and tagged locally only."
   echo "  Push it:  git push origin main v$v"
   echo "  Undo it:  git tag -d v$v && git reset --hard HEAD~1"
+  echo; "$ROOT/scripts/status.sh" --no-fetch || true
   exit 0
 fi
 
@@ -86,9 +89,15 @@ if (( wait )) && have gh && gh auth status >/dev/null 2>&1; then
     ok "Release published: $repo/releases/tag/v$v"
     echo "  Docker:  docker pull ghcr.io/lin8x/fluidnettest:$v"
   else
+    echo; "$ROOT/scripts/status.sh" || true
     die "The release build failed or could not be followed: $repo/actions/workflows/release.yml"
   fi
 else
   echo "  Follow the build: $repo/actions/workflows/release.yml"
   echo "  When it finishes: $repo/releases/tag/v$v"
 fi
+
+echo
+"$ROOT/scripts/status.sh" || true
+exit
+}
