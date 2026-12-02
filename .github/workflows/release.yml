@@ -139,7 +139,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci && npm run build
-      - run: mkdir release && (cd dist && zip -9 -qr ../release/FluidNettest-web.zip .)
+      - name: Web app files (PWA) with a localhost launcher
+        run: |
+          mkdir release
+          cp packaging/pwa/serve.py packaging/pwa/README.txt dist/
+          (cd dist && zip -9 -qr ../release/FluidNettest-web.zip .)
       - uses: actions/upload-artifact@v7
         with:
           name: web

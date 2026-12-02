@@ -23,10 +23,7 @@ pub struct Summary {
 }
 
 pub fn kind_of(q: &str) -> &'static str {
-    let t = q
-        .trim()
-        .trim_start_matches(['A', 'a'])
-        .trim_start_matches(['S', 's']);
+    let t = q.trim().trim_start_matches(['A', 'a']).trim_start_matches(['S', 's']);
     if q.parse::<std::net::IpAddr>().is_ok() || q.parse::<ipnet::IpNet>().is_ok() {
         "ip"
     } else if (q.to_ascii_lowercase().starts_with("as") && t.chars().all(|c| c.is_ascii_digit()) && !t.is_empty())

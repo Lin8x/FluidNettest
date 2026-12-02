@@ -7,3 +7,7 @@ src-tauri/gen
 packaging
 *.log
 server/target
+crates/fnt-core/target
+build
+ios
+release

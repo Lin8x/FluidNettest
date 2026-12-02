@@ -10,13 +10,22 @@ services:
     restart: unless-stopped
     ports:
       - "${FNT_PORT:-8080}:8080"
+    # To discover devices on your LAN (mDNS, SSDP, Wake-on-LAN broadcasts), the Agent needs the
+    # host's network: uncomment this and remove "ports" above. It then listens on port 8080.
+    # network_mode: host
     environment:
-      # Sync labs between your devices through this server. The first account becomes the admin.
+      # End-to-end encrypted sync of engagements between your devices. The first account is the admin.
       FNT_SYNC: "true"
       FNT_SIGNUP: "first" # first | open | closed
       # Updates: off (no outbound requests) | notify (show new releases) | auto (update from the
       # app; also uncomment the Docker socket below).
       FNT_UPDATE: "notify"
+      # The Agent: runs FluidNettest's tools (scans, TLS, discovery, SSH audits) from this server for
+      # signed-in admins. FNT_AGENT_USERS=all lets every account use it; FNT_AGENT_ALLOW limits
+      # which networks it may scan (comma-separated CIDRs). Turn it off with FNT_AGENT=false.
+      FNT_AGENT: "true"
+      # FNT_AGENT_USERS: "admins"
+      # FNT_AGENT_ALLOW: "192.168.1.0/24,10.0.0.0/8"
       # Behind a reverse proxy: its address, so rate limits see real client addresses.
       # FNT_TRUSTED_PROXIES: "172.16.0.0/12"
       # Single sign-on through oauth2-proxy, Authelia or Authentik: the header with the user name.
@@ -35,7 +44,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 128M
+          memory: 256M
 
 volumes:
   fluidnettest-data:

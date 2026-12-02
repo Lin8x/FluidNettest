@@ -18,7 +18,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3-pip && 
 WORKDIR /src
 COPY package.json ./
 COPY server/Cargo.toml server/Cargo.lock server/
-RUN mkdir -p server/src && echo "fn main() {}" > server/src/main.rs && cd server && cargo fetch --locked && rm -rf src
+COPY crates/fnt-core/Cargo.toml crates/fnt-core/
+RUN mkdir -p server/src crates/fnt-core/src && echo "fn main() {}" > server/src/main.rs \
+ && touch crates/fnt-core/src/lib.rs && echo "fn main() {}" > crates/fnt-core/uniffi-bindgen.rs \
+ && cd server && cargo fetch --locked && rm -rf src ../crates/fnt-core/src ../crates/fnt-core/uniffi-bindgen.rs
 
 FROM deps AS cross
 ARG TARGETARCH
@@ -32,6 +35,7 @@ RUN case "$TARGETARCH$TARGETVARIANT" in \
       ppc64le) t=powerpc64le-unknown-linux-musl ;; \
       *) t=none ;; \
     esac && echo "$t" > /target && { [ "$t" = none ] || rustup target add "$t"; }
+COPY crates/fnt-core/ crates/fnt-core/
 COPY server/ server/
 RUN --mount=type=cache,target=/src/server/target,id=fnt-server-$TARGETARCH$TARGETVARIANT \
     t=$(cat /target) && mkdir -p /out && if [ "$t" != none ]; then \
@@ -44,6 +48,7 @@ FROM alpine:edge AS native
 RUN apk add --no-cache cargo musl-dev
 WORKDIR /src
 COPY package.json ./
+COPY crates/fnt-core/ crates/fnt-core/
 COPY server/ server/
 # An explicit --target keeps crt-static off the proc-macros, which must stay dynamic.
 RUN t=$(rustc -vV | sed -n 's/^host: //p') && cd server \
