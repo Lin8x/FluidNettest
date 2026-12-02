@@ -1,0 +1,29 @@
+# Snap (repackages the official .deb). Build with: snapcraft --destructive-mode
+name: fluidnettest
+base: core22
+version: "{{VERSION}}"
+summary: Network analysis and pentest toolkit
+description: |
+  Discover devices, scan ports, check TLS, DNS, web and email security,
+  manage servers over SSH, audit Linux servers and Docker hosts read-only,
+  and track findings into reports. No account, no telemetry.
+  No account required.
+grade: stable
+confinement: strict
+license: Apache-2.0
+architectures:
+  - build-on: amd64
+  - build-on: arm64
+apps:
+  fluidnettest:
+    command: usr/bin/fluidnettest
+    extensions: [gnome]
+    plugs: [home, network, removable-media]
+parts:
+  fluidnettest:
+    plugin: dump
+    source:
+      - on amd64: https://github.com/Lin8x/FluidNettest/releases/download/v{{VERSION}}/FluidNettest-Linux-x86_64.deb
+      - on arm64: https://github.com/Lin8x/FluidNettest/releases/download/v{{VERSION}}/FluidNettest-Linux-aarch64.deb
+    source-type: deb
+    prime: [usr/bin/fluidnettest, usr/share]

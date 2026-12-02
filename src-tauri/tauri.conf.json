@@ -1,0 +1,102 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "FluidNettest",
+  "version": "../package.json",
+  "identifier": "io.github.lin8x.fluidnettest",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "FluidNettest",
+        "width": 1360,
+        "height": 860,
+        "minWidth": 900,
+        "minHeight": 560,
+        "center": true,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "dragDropEnabled": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' ipc: http://ipc.localhost https: http:"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "DeveloperTool",
+    "shortDescription": "Network analysis and pentest toolkit",
+    "longDescription": "FluidNettest is a free, open-source network analysis and security toolkit for IT staff, sysadmins, security analysts, pentesters and homelabbers: discover devices, scan ports, check TLS, DNS, web and email security, manage servers over SSH, audit Linux servers and Docker hosts read-only, and track findings into reports. Local-first, no account, no telemetry.",
+    "copyright": "Copyright 2026 FluidNettest contributors. Apache-2.0.",
+    "license": "Apache-2.0",
+    "licenseFile": "../LICENSE",
+    "homepage": "https://github.com/Lin8x/FluidNettest",
+    "publisher": "FluidNettest",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "fileAssociations": [
+      {
+        "ext": [
+          "fnt"
+        ],
+        "name": "FluidNettest Engagement",
+        "description": "FluidNettest engagement (scope, hosts, findings and notes)",
+        "mimeType": "application/x-fluidnettest",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "fntbackup"
+        ],
+        "name": "FluidNettest Backup",
+        "description": "Compressed or encrypted FluidNettest backup",
+        "mimeType": "application/x-fluidnettest-backup",
+        "role": "Viewer"
+      }
+    ],
+    "linux": {
+      "deb": {
+        "section": "net"
+      },
+      "rpm": {
+        "release": "1"
+      }
+    },
+    "macOS": {
+      "minimumSystemVersion": "10.15",
+      "signingIdentity": "-"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "both"
+      },
+      "wix": {
+        "language": "en-US"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "endpoints": [
+        "https://github.com/Lin8x/FluidNettest/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

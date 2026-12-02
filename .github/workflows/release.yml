@@ -1,0 +1,453 @@
+name: Release
+
+# Push a tag like v1.2.3 (./scripts/release.sh does this) to build, sign and publish everything.
+# Tags with a suffix (v1.3.0-beta.1) are published as pre-releases for the beta update channel.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to (re)build, e.g. v0.2.0"
+        required: true
+
+permissions:
+  contents: write
+  packages: write
+  id-token: write # keyless cosign signatures and build attestations
+  attestations: write
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+  # Optional OAuth apps for one-click cloud backup sign-in (repository variables).
+  VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+  VITE_GOOGLE_CLIENT_SECRET: ${{ vars.GOOGLE_CLIENT_SECRET }}
+  VITE_ONEDRIVE_CLIENT_ID: ${{ vars.ONEDRIVE_CLIENT_ID }}
+  VITE_DROPBOX_CLIENT_ID: ${{ vars.DROPBOX_CLIENT_ID }}
+
+jobs:
+  prepare:
+    name: Check keys and version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - id: v
+        run: |
+          V="${TAG#v}"
+          [[ "$V" == "$(node -p 'require("./package.json").version')" ]] || { echo "::error::Tag $TAG doesn't match package.json"; exit 1; }
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          [[ "$V" == *-* ]] && echo "prerelease=true" >> "$GITHUB_OUTPUT" || echo "prerelease=false" >> "$GITHUB_OUTPUT"
+      - name: Release keys are set up
+        env:
+          GPG: ${{ secrets.RELEASE_GPG_PRIVATE_KEY }}
+          UPDATER: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          ANDROID: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          missing=0
+          [[ -n "$ANDROID" ]] || { echo "::error::ANDROID_KEYSTORE_BASE64 is not set. Run ./scripts/keys.sh"; missing=1; }
+          grep -Eq '^([0-9A-F]{2}:){31}[0-9A-F]{2}$' docs/android-cert.sha256 || { echo "::error::docs/android-cert.sha256 is missing. Commit the files keys.sh wrote."; missing=1; }
+          [[ -n "$GPG" ]] || { echo "::error::RELEASE_GPG_PRIVATE_KEY is not set. Run ./scripts/keys.sh"; missing=1; }
+          [[ -n "$UPDATER" ]] || { echo "::error::TAURI_SIGNING_PRIVATE_KEY is not set. Run ./scripts/keys.sh"; missing=1; }
+          grep -q "BEGIN PGP PUBLIC KEY BLOCK" docs/release-key.asc || { echo "::error::docs/release-key.asc has no key. Commit the files keys.sh wrote."; missing=1; }
+          grep -Eq '^[0-9A-F]{40}$' docs/release-key.fingerprint || { echo "::error::docs/release-key.fingerprint is missing. Commit the files keys.sh wrote."; missing=1; }
+          [[ -s src-tauri/updater.pub ]] || { echo "::error::src-tauri/updater.pub is empty. Commit the files keys.sh wrote."; missing=1; }
+          exit $missing
+
+  desktop:
+    needs: prepare
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macOS universal, os: macos-latest, target: universal-apple-darwin, rust-targets: "aarch64-apple-darwin,x86_64-apple-darwin" }
+          - { name: Linux x86_64, os: ubuntu-22.04 }
+          - { name: Linux aarch64, os: ubuntu-22.04-arm }
+          - { name: Windows x64, os: windows-latest }
+          - { name: Windows arm64, os: windows-latest, target: aarch64-pc-windows-msvc, rust-targets: aarch64-pc-windows-msvc }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - name: Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev patchelf rpm
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust-targets }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: ${{ matrix.target }}
+      - run: npm ci
+      - name: Build, bundle and sign
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # Optional macOS Developer ID signing and notarization. Unset: ad-hoc signed.
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          # Secrets that aren't set arrive as empty strings; Tauri treats any set variable as "sign".
+          for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            [[ -n "${!v}" ]] || unset "$v"
+          done
+          node scripts/release-assets.mjs bundle --out release ${{ matrix.target && format('--target {0}', matrix.target) || '' }}
+      - name: Smoke test (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          tar -tzf release/FluidNettest-Linux-*.tar.gz | grep -q FluidNettest/fluidnettest
+          dpkg-deb -I release/FluidNettest-Linux-*.deb >/dev/null
+          rpm -qip release/FluidNettest-Linux-*.rpm >/dev/null
+          tests/release/installer.test.sh release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-${{ matrix.os }}-${{ matrix.target || 'native' }}
+          path: release/*
+          if-no-files-found: error
+
+  web:
+    needs: prepare
+    name: Web build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci && npm run build
+      - name: Web app files (PWA) with a localhost launcher
+        run: |
+          mkdir release
+          cp packaging/pwa/serve.py packaging/pwa/README.txt dist/
+          (cd dist && zip -9 -qr ../release/FluidNettest-web.zip .)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web
+          path: release/*
+
+  android:
+    needs: prepare
+    name: Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: android
+      - run: npm ci
+      - name: Build and sign with the release keystore
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
+          printf '%s' "$KEYSTORE" | base64 -d > "$ANDROID_KEYSTORE_PATH"
+          NDK_HOME="$ANDROID_NDK_LATEST_HOME" ./scripts/android.sh
+          rm -f "$ANDROID_KEYSTORE_PATH"
+      - name: The APK carries the official certificate
+        run: |
+          bt="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          got="$("$bt/apksigner" verify --print-certs release/FluidNettest.apk | awk '/SHA-256 digest/ {print toupper($NF); exit}')"
+          [[ "$got" == "$(tr -d ':\n' < docs/android-cert.sha256)" ]] || { echo "::error::APK certificate $got doesn't match docs/android-cert.sha256"; exit 1; }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: release/FluidNettest.apk
+
+  ios:
+    needs: prepare
+    name: iOS
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/fnt-core
+          key: ios
+      - run: ./scripts/ios.sh ipa
+      - run: ./scripts/ios.sh xcode
+      - name: The Xcode zip builds cleanly with signing disabled
+        run: ./scripts/ios.sh check-xcode
+      - name: TestFlight (when Apple secrets exist)
+        env:
+          IOS_CERTIFICATE_P12: ${{ secrets.IOS_CERTIFICATE_P12 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
+        run: |
+          if [[ -z "$IOS_CERTIFICATE_P12" || -z "$ASC_KEY" ]]; then
+            echo "::notice::Apple secrets not set: the .ipa is unsigned for AltStore / SideStore. See docs/building.md to enable TestFlight."
+            exit 0
+          fi
+          ./scripts/ios.sh testflight
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ios
+          path: |
+            release/FluidNettest-iOS.ipa
+            release/FluidNettest-iOS-Xcode.zip
+
+  docker:
+    needs: prepare
+    name: Container image
+    runs-on: ubuntu-latest
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/fluidnettest
+          flavor: latest=false
+          tags: |
+            type=semver,pattern={{version}},value=${{ env.TAG }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ env.TAG }},enable=${{ needs.prepare.outputs.prerelease == 'false' }}
+            type=raw,value=latest,enable=${{ needs.prepare.outputs.prerelease == 'false' }}
+            type=raw,value=beta
+      - id: push
+        uses: docker/build-push-action@v7
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: false # keep the build record out of the release assets
+        with:
+          context: .
+          push: true
+          platforms: linux/amd64,linux/arm64,linux/arm/v7,linux/arm/v6,linux/386,linux/ppc64le,linux/s390x
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          sbom: true
+          provenance: mode=max
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - uses: sigstore/cosign-installer@v3
+      - name: Sign the image (keyless, GitHub OIDC)
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: cosign sign --yes "ghcr.io/${OWNER,,}/fluidnettest@${{ steps.push.outputs.digest }}"
+
+  publish:
+    needs: [prepare, desktop, web, android, ios, docker]
+    name: Sign and publish the release
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/download-artifact@v8
+        with:
+          path: assets
+          merge-multiple: true
+      - name: Installers and metadata
+        run: |
+          fpr="$(tr -d ' \n' < docs/release-key.fingerprint)"
+          sed "s/__RELEASE_FINGERPRINT__/$fpr/" scripts/install.sh > assets/install.sh
+          sed "s/__RELEASE_FINGERPRINT__/$fpr/" scripts/install.ps1 > assets/install.ps1
+          cp packaging/linux/io.github.lin8x.fluidnettest.metainfo.xml assets/
+          node scripts/fnt.mjs notes "$VERSION" > notes.md
+      - name: SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: spdx-json
+          output-file: assets/FluidNettest-sbom.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: latest.json, BINARIES.sha256 and SHA256SUMS
+        run: node scripts/release-assets.mjs metadata --version "$VERSION" --dir assets --notes notes.md
+      - name: Sign SHA256SUMS with the release key
+        env:
+          KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY }}
+          PASS: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
+        run: |
+          export GNUPGHOME="$(mktemp -d)"
+          printf '%s' "$KEY" | gpg --batch --import
+          fpr="$(tr -d ' \n' < docs/release-key.fingerprint)"
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$PASS" --local-user "$fpr" --armor --detach-sign -o assets/SHA256SUMS.asc assets/SHA256SUMS
+          gpg --verify assets/SHA256SUMS.asc assets/SHA256SUMS
+          (cd assets && sha256sum -c SHA256SUMS)
+          rm -rf "$GNUPGHOME"
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: assets/*
+      - name: Create the GitHub release
+        run: |
+          pre=""; latest="--latest"
+          [[ "${{ needs.prepare.outputs.prerelease }}" == true ]] && { pre="--prerelease"; latest="--latest=false"; }
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" assets/* --clobber
+            gh release edit "$TAG" --notes-file notes.md --draft=false $pre $latest
+          else
+            gh release create "$TAG" assets/* --title "FluidNettest $TAG" --notes-file notes.md --verify-tag $pre $latest
+          fi
+      - name: Render package manifests
+        run: node scripts/fnt.mjs manifests "$VERSION" --assets assets
+      - name: Commit updated manifests and the AltStore source to main
+        if: needs.prepare.outputs.prerelease == 'false'
+        run: |
+          git fetch origin main && git checkout -B main origin/main
+          node scripts/fnt.mjs manifests "$VERSION" --assets assets
+          node scripts/release-assets.mjs altstore --version "$VERSION" --dir assets --notes notes.md
+          # This repository is also a Scoop bucket (bucket/). Homebrew uses Lin8x/homebrew-tap (below).
+          mkdir -p bucket
+          cp packaging/dist/scoop/fluidnettest.json bucket/fluidnettest.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add packaging bucket
+          git diff --cached --quiet || (git commit -m "Update package manifests for v$VERSION" && git push origin HEAD:main)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-manifests
+          path: packaging/dist
+
+  homebrew:
+    needs: [prepare, publish]
+    if: needs.prepare.outputs.prerelease == 'false'
+    name: Homebrew tap
+    runs-on: ubuntu-latest
+    env:
+      HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: package-manifests
+          path: manifests
+      - name: Push cask to Lin8x/homebrew-tap
+        if: env.HOMEBREW_TAP_TOKEN != ''
+        run: |
+          git clone "https://x-access-token:${HOMEBREW_TAP_TOKEN}@github.com/Lin8x/homebrew-tap.git" tap
+          mkdir -p tap/Casks
+          cp manifests/homebrew/fluidnettest.rb tap/Casks/fluidnettest.rb
+          cd tap
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/fluidnettest.rb
+          git diff --cached --quiet || (git commit -m "fluidnettest ${TAG#v}" && git push)
+      - name: Skipped
+        if: env.HOMEBREW_TAP_TOKEN == ''
+        run: echo "::notice::Set the HOMEBREW_TAP_TOKEN secret to update the Homebrew tap automatically."
+
+  aur:
+    needs: [prepare, publish]
+    if: needs.prepare.outputs.prerelease == 'false'
+    name: AUR (fluidnettest-bin)
+    runs-on: ubuntu-latest
+    env:
+      AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: package-manifests
+          path: manifests
+      - if: env.AUR_SSH_KEY != ''
+        uses: KSXGitHub/github-actions-deploy-aur@v3
+        with:
+          pkgname: fluidnettest-bin
+          pkgbuild: manifests/aur/PKGBUILD
+          commit_username: github-actions[bot]
+          commit_email: 41898282+github-actions[bot]@users.noreply.github.com
+          ssh_private_key: ${{ secrets.AUR_SSH_KEY }}
+          commit_message: Update to ${{ env.TAG }}
+      - if: env.AUR_SSH_KEY == ''
+        run: echo "::notice::Set the AUR_SSH_KEY secret to publish fluidnettest-bin to the AUR."
+
+  winget:
+    needs: [prepare, publish]
+    if: needs.prepare.outputs.prerelease == 'false'
+    name: winget
+    runs-on: windows-latest
+    env:
+      WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+    steps:
+      - if: env.WINGET_TOKEN != ''
+        uses: vedantmgoyal9/winget-releaser@main
+        with:
+          identifier: Lin8x.FluidNettest
+          installers-regex: 'Windows-x64\.msi$|Windows-arm64-setup\.exe$'
+          release-tag: ${{ env.TAG }}
+          token: ${{ secrets.WINGET_TOKEN }}
+      - if: env.WINGET_TOKEN == ''
+        run: echo "::notice::Set the WINGET_TOKEN secret to submit releases to winget-pkgs."
+
+  chocolatey:
+    needs: [prepare, publish]
+    if: needs.prepare.outputs.prerelease == 'false'
+    name: Chocolatey
+    runs-on: windows-latest
+    env:
+      CHOCO_API_KEY: ${{ secrets.CHOCO_API_KEY }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: package-manifests
+          path: manifests
+      - if: env.CHOCO_API_KEY != ''
+        shell: pwsh
+        run: |
+          cd manifests/chocolatey
+          choco pack
+          choco push (Get-ChildItem *.nupkg).FullName --source https://push.chocolatey.org/ --api-key $env:CHOCO_API_KEY
+      - if: env.CHOCO_API_KEY == ''
+        run: echo "::notice::Set the CHOCO_API_KEY secret to publish to Chocolatey."

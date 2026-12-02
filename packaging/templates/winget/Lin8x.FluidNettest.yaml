@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.singleton.1.6.0.schema.json
+# Reference manifest. Releases are submitted to winget-pkgs by the release workflow (WINGET_TOKEN).
+PackageIdentifier: Lin8x.FluidNettest
+PackageVersion: {{VERSION}}
+PackageLocale: en-US
+Publisher: FluidNettest
+PackageName: FluidNettest
+License: Apache-2.0
+LicenseUrl: https://github.com/Lin8x/FluidNettest/blob/main/LICENSE
+PackageUrl: https://github.com/Lin8x/FluidNettest
+ShortDescription: Network analysis and pentest toolkit for IT, security and homelabs. No account required.
+Tags: [network, scanner, security, pentest, ssh]
+Installers:
+  - Architecture: x64
+    InstallerType: wix
+    InstallerUrl: https://github.com/Lin8x/FluidNettest/releases/download/v{{VERSION}}/FluidNettest-Windows-x64.msi
+    InstallerSha256: {{SHA256:FluidNettest-Windows-x64.msi}}
+  - Architecture: arm64
+    InstallerType: nullsoft
+    InstallerUrl: https://github.com/Lin8x/FluidNettest/releases/download/v{{VERSION}}/FluidNettest-Windows-arm64-setup.exe
+    InstallerSha256: {{SHA256:FluidNettest-Windows-arm64-setup.exe}}
+ManifestType: singleton
+ManifestVersion: 1.6.0

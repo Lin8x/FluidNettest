@@ -1,0 +1,29 @@
+{
+  "name": "FluidNettest",
+  "identifier": "io.github.lin8x.fluidnettest.source",
+  "subtitle": "Network analysis and pentest toolkit",
+  "description": "Official source for FluidNettest. Updated by the release workflow on every release.",
+  "iconURL": "https://raw.githubusercontent.com/Lin8x/FluidNettest/main/public/icons/icon-512.png",
+  "website": "https://github.com/Lin8x/FluidNettest",
+  "tintColor": "#17B08F",
+  "apps": [
+    {
+      "name": "FluidNettest",
+      "bundleIdentifier": "io.github.lin8x.fluidnettest",
+      "developerName": "FluidNettest contributors",
+      "subtitle": "Network and security toolkit",
+      "localizedDescription": "A native app for checking networks: discover devices, scan ports, check TLS, DNS, web and email security, look up Whois/RDAP, and keep findings and reports per engagement. Local-first, no account, no telemetry.",
+      "iconURL": "https://raw.githubusercontent.com/Lin8x/FluidNettest/main/public/icons/icon-512.png",
+      "tintColor": "#17B08F",
+      "category": "developer",
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSLocalNetworkUsageDescription": "FluidNettest checks devices and services on your local network when you run Discover, Ping, Ports or TLS against them."
+        }
+      },
+      "versions": []
+    }
+  ],
+  "news": []
+}

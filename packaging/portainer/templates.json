@@ -1,0 +1,17 @@
+{
+  "version": "3",
+  "templates": [
+    {
+      "type": 3,
+      "title": "FluidNettest",
+      "description": "Network analysis and pentest toolkit with a self-hosted Agent and end-to-end encrypted sync",
+      "categories": ["Tools", "Education"],
+      "platform": "linux",
+      "logo": "https://raw.githubusercontent.com/Lin8x/FluidNettest/main/public/icons/icon-512.png",
+      "repository": { "url": "https://github.com/Lin8x/FluidNettest", "stackfile": "compose.yaml" },
+      "env": [
+        { "name": "FNT_PORT", "label": "Port", "default": "8080" }
+      ]
+    }
+  ]
+}

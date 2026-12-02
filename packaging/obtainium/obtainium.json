@@ -1,0 +1,7 @@
+{
+  "id": "io.github.lin8x.fluidnettest",
+  "url": "https://github.com/Lin8x/FluidNettest",
+  "author": "Lin8x",
+  "name": "FluidNettest",
+  "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"apkFilterRegEx\":\"^FluidNettest\\\\.apk$\",\"verifyLatestTag\":true}"
+}

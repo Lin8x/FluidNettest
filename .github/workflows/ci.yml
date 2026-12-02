@@ -1,0 +1,285 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "wip/**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: Type check, tests, web build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+      - name: Bundle size
+        run: |
+          echo "### Web bundle" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          du -ah dist | sort -h | tail -n 10 >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - name: PWA test (offline, background update)
+        run: |
+          npm i --no-save playwright
+          npx playwright install --with-deps chromium
+          node tests/e2e/pwa.mjs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web-dist
+          path: dist
+          retention-days: 7
+
+  engine:
+    name: Engine (crates/fnt-core)
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: crates/fnt-core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/fnt-core
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --features ffi -- -D warnings
+      - run: cargo test
+
+  desktop:
+    name: Desktop shell (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Placeholder frontend
+        shell: bash
+        run: mkdir -p dist && echo '<!doctype html><title>FluidNettest</title>' > dist/index.html
+      - run: cargo fmt --check
+        working-directory: src-tauri
+      - run: cargo clippy --locked --all-targets -- -D warnings
+        working-directory: src-tauri
+      - run: cargo test --locked
+        working-directory: src-tauri
+      - name: Saved-credentials encryption (fnt-vault)
+        run: cargo clippy --locked --all-targets -- -D warnings && cargo test --locked
+        working-directory: src-tauri/crates/fnt-vault
+
+  installers:
+    name: Release files and install.sh
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev patchelf rpm
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - name: Build the Linux release files with a throwaway updater key
+        run: |
+          npx tauri signer generate --ci -p "" -w "$RUNNER_TEMP/ci.key" -f
+          cp "$RUNNER_TEMP/ci.key.pub" src-tauri/updater.pub
+          TAURI_SIGNING_PRIVATE_KEY="$(cat "$RUNNER_TEMP/ci.key")" TAURI_SIGNING_PRIVATE_KEY_PASSWORD="" \
+            node scripts/release-assets.mjs bundle --out release
+          node scripts/release-assets.mjs metadata --version "$(node -p 'require("./package.json").version')" --dir release
+          ls -la release && cat release/BINARIES.sha256
+      - run: tests/release/installer.test.sh release
+      - run: bash -n scripts/*.sh
+
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: android
+      - run: npm ci
+      - name: Build (debug-signed for CI)
+        run: NDK_HOME="$ANDROID_NDK_LATEST_HOME" ./scripts/android.sh
+      - name: Check the APK
+        run: |
+          bt="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$bt/aapt2" dump badging release/FluidNettest.apk | grep -E "package:|native-code|uses-permission"
+          "$bt/apksigner" verify --print-certs release/FluidNettest.apk | head -3
+          ls -la release/FluidNettest.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-apk
+          path: release/FluidNettest.apk
+          retention-days: 7
+
+  ios:
+    name: iOS (.ipa and Xcode project)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/fnt-core
+          key: ios
+      - run: ./scripts/ios.sh ipa
+      - run: ./scripts/ios.sh xcode
+      - name: The Xcode zip builds with Xcode alone (signing disabled)
+        run: ./scripts/ios.sh check-xcode
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ios
+          path: |
+            release/FluidNettest-iOS.ipa
+            release/FluidNettest-iOS-Xcode.zip
+          retention-days: 7
+
+  backup-destinations:
+    name: Backup destinations (S3, WebDAV, SFTP, FTP)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - name: Placeholder frontend
+        run: mkdir -p dist && echo '<!doctype html><title>FluidNettest</title>' > dist/index.html
+      - run: node scripts/fnt.mjs it
+
+  server:
+    name: Sync server
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: server
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Two devices syncing through the server (API and browsers)
+        working-directory: .
+        run: |
+          npm ci
+          npm run build
+          cargo build --release --locked --manifest-path server/Cargo.toml
+          npx vitest run tests/sync-server.test.ts
+          npm i --no-save playwright
+          npx playwright install --with-deps chromium
+          node tests/e2e/sync.mjs
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: fluidnettest:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Smoke test
+        run: |
+          # The settings an older docker-compose.yml used still work.
+          docker run -d --name old -p 8081:8080 --read-only --tmpfs /tmp --tmpfs /var/cache/nginx --memory 64m fluidnettest:ci
+          docker run -d --name fnt -p 8080:8080 --read-only --tmpfs /tmp --cap-drop ALL \
+            --security-opt no-new-privileges:true -e FNT_UPDATE=off -v fnt-data:/data fluidnettest:ci
+          for i in $(seq 1 20); do curl -fsS http://localhost:8080/readyz && break; sleep 1; done
+          curl -fsS http://localhost:8080/ | grep -q FluidNettest
+          curl -fsS http://localhost:8081/healthz
+          curl -fsS -X POST http://localhost:8080/api/v1/auth/signup -H 'content-type: application/json' \
+            -d '{"name":"ci","password":"ci-password","device":"CI"}' | grep -q token
+          docker restart fnt
+          for i in $(seq 1 20); do curl -fsS http://localhost:8080/readyz && break; sleep 1; done
+          docker exec fnt /fluidnettest-server user list | grep -q ci   # data survived the restart
+          docker exec fnt /fluidnettest-server healthcheck
+          curl -fsS http://localhost:8080/metrics | grep -q fluidnettest_users
+          docker image ls fluidnettest:ci
+      - name: Every platform builds
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64,linux/arm/v7,linux/arm/v6,linux/386,linux/ppc64le,linux/s390x
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

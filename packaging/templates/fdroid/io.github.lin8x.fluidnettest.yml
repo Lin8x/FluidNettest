@@ -1,0 +1,48 @@
+# F-Droid metadata (submit to https://gitlab.com/fdroid/fdroiddata as metadata/io.github.lin8x.fluidnettest.yml).
+# F-Droid builds from source with its own key; inside an F-Droid build the app hands updates to
+# F-Droid instead of updating itself.
+Categories:
+  - Science & Education
+License: Apache-2.0
+AuthorName: FluidNettest contributors
+SourceCode: https://github.com/Lin8x/FluidNettest
+IssueTracker: https://github.com/Lin8x/FluidNettest/issues
+Changelog: https://github.com/Lin8x/FluidNettest/blob/main/CHANGELOG.md
+
+AutoName: FluidNettest
+Summary: Network analysis and pentest toolkit
+Description: |-
+  A free, open-source network analysis and security toolkit. Discover devices without root, scan
+  ports, check TLS, DNS, web and email security, manage servers over SSH, audit Linux servers and
+  Docker hosts read-only, and track findings into reports. No account, no tracking.
+
+RepoType: git
+Repo: https://github.com/Lin8x/FluidNettest.git
+
+Builds:
+  - versionName: '{{VERSION}}'
+    versionCode: {{VERSION_CODE}}
+    commit: v{{VERSION}}
+    subdir: src-tauri/gen/android/app
+    sudo:
+      - apt-get update
+      - apt-get install -y npm
+    output: build/outputs/apk/universal/release/app-universal-release-unsigned.apk
+    srclibs:
+      - rustup@1.28.2
+    prebuild:
+      - cd ../../../..
+      - npm ci
+    build:
+      - cd ../../../..
+      - $$rustup$$/rustup-init.sh -y --profile minimal
+      - source $HOME/.cargo/env
+      - rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+      - export NDK_HOME=$$NDK$$
+      - npx tauri android build --apk --target aarch64 armv7 x86_64
+    ndk: r27c
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9.]+$
+CurrentVersion: '{{VERSION}}'
+CurrentVersionCode: {{VERSION_CODE}}

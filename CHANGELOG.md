@@ -1,0 +1,24 @@
+# Changelog
+
+All notable changes to FluidNettest are listed here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
+[Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-02
+
+The first release.
+
+### Added
+- Toolkit: TCP ping, port scans with banners, DNS (system, custom server, DNS over HTTPS and TLS), TLS and certificate review with STARTTLS, website security review with a grade, HTTP requests, domain and email security (SPF, DMARC, DKIM, MTA-STS, TLS-RPT, CAA, DNSSEC), Whois/RDAP, subnet calculator and Wake-on-LAN.
+- Discover: find devices without root through TCP probes, mDNS/Bonjour, SSDP/UPnP, the ARP table, reverse DNS and MAC vendors.
+- Hosts: saved servers with an SSH terminal (desktop and Android) and host-key checks on first use; credentials stay in the system keychain and are never synced.
+- Audits: read-only Linux server and Docker host audits over SSH, with a fix for every issue. Docker secrets are reported by name only.
+- Engagements with a scope (CIDR, ranges, `*.domain`, exclusions) and a record of who authorized the test; active checks outside the scope ask first.
+- Findings with evidence and its SHA-256, statuses, CWE and a CVSS 3.1 calculator; reports in Markdown, HTML, CSV and JSON.
+- The Agent in the Docker image: run the tools from your server, admin-only by default, limited with `FNT_AGENT_ALLOW`, every run logged.
+- End-to-end encrypted sync of engagements (Argon2id, XChaCha20-Poly1305) through your own server.
+- A native SwiftUI app for iPhone and iPad sharing the Rust engine through UniFFI.
+- Apps for Android, Windows, macOS and Linux, the web app files (PWA) with a localhost launcher, and the Docker image.
+- Encrypted backups to many destinations, in-app updates with stable and beta channels, signed releases.

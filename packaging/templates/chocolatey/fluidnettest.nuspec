@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>fluidnettest</id>
+    <version>{{VERSION}}</version>
+    <title>FluidNettest</title>
+    <authors>FluidNettest contributors</authors>
+    <projectUrl>https://github.com/Lin8x/FluidNettest</projectUrl>
+    <licenseUrl>https://github.com/Lin8x/FluidNettest/blob/main/LICENSE</licenseUrl>
+    <projectSourceUrl>https://github.com/Lin8x/FluidNettest</projectSourceUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <tags>network scanner security pentest tls dns ssh audit</tags>
+    <summary>Network analysis and pentest toolkit for IT, security and homelabs.</summary>
+    <description>Discover devices, scan ports, check TLS, DNS, web and email security, manage servers over SSH, audit Linux servers and Docker hosts read-only, and track findings with CVSS into reports. Local-first, no account, no telemetry.</description>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+  </files>
+</package>

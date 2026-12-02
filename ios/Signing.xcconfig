@@ -1,0 +1,9 @@
+// Signing for your own builds. Nothing here is secret.
+//
+// Unsigned builds (AltStore / SideStore sign the .ipa when they install it) need nothing.
+// To run on your own iPhone from Xcode: set DEVELOPMENT_TEAM to your Apple team ID (Xcode >
+// Settings > Accounts shows it; a free Apple ID works), and change the bundle ID if Xcode says
+// it's taken, for example io.github.yourname.fluidnettest.
+DEVELOPMENT_TEAM =
+CODE_SIGN_STYLE = Automatic
+PRODUCT_BUNDLE_IDENTIFIER = io.github.lin8x.fluidnettest

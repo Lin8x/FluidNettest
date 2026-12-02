@@ -1,0 +1,19 @@
+# Maintainer: FluidNettest contributors
+pkgname=fluidnettest-bin
+pkgver={{VERSION}}
+pkgrel=1
+pkgdesc="Network analysis and pentest toolkit for IT, security and homelabs. No account required."
+arch=('x86_64' 'aarch64')
+url="https://github.com/Lin8x/FluidNettest"
+license=('Apache-2.0')
+depends=('webkit2gtk-4.1' 'gtk3')
+provides=('fluidnettest')
+conflicts=('fluidnettest')
+source_x86_64=("https://github.com/Lin8x/FluidNettest/releases/download/v{{VERSION}}/FluidNettest-Linux-x86_64.deb")
+source_aarch64=("https://github.com/Lin8x/FluidNettest/releases/download/v{{VERSION}}/FluidNettest-Linux-aarch64.deb")
+sha256sums_x86_64=('{{SHA256:FluidNettest-Linux-x86_64.deb}}')
+sha256sums_aarch64=('{{SHA256:FluidNettest-Linux-aarch64.deb}}')
+
+package() {
+  bsdtar -xf data.tar.gz -C "$pkgdir" 2>/dev/null || bsdtar -xf data.tar.* -C "$pkgdir"
+}

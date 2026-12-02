@@ -1,0 +1,1 @@
+{"format":"fluidnettest","version":1,"name":"Fixture engagement","created":"2026-12-01T00:00:00.000Z","modified":"2026-12-01T00:00:00.000Z","scope":{"include":["192.168.1.0/24"],"exclude":[]},"authorization":null,"hosts":[{"id":"h1","name":"nas","address":"192.168.1.10","port":22,"user":"admin","auth":"key"}],"findings":[],"notes":[]}

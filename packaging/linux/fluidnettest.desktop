@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=FluidNettest
+GenericName=Network Toolkit
+Comment=Network analysis and pentest toolkit
+Exec=fluidnettest %F
+Icon=fluidnettest
+Terminal=false
+Categories=Network;System;Security;Utility;
+MimeType=application/x-fluidnettest;
+Keywords=network;scanner;port;tls;dns;ssh;security;pentest;audit;
+StartupWMClass=fluidnettest
