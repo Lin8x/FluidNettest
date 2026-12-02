@@ -20,7 +20,7 @@ The signing keys live in GitHub secrets and an offline backup, never in the repo
 release files.
 
 - `SHA256SUMS` is signed with the OpenPGP key **FluidNettest Releases** `<lin8x.github@gmail.com>`.
-  Its fingerprint is `FINGERPRINT-PENDING` (also in [docs/release-key.fingerprint](docs/release-key.fingerprint),
+  Its fingerprint is `5463 1E72 51A0 433E 548A  85B1 4736 D458 AAF5 3B0A` (also in [docs/release-key.fingerprint](docs/release-key.fingerprint),
   [docs/verify.md](docs/verify.md) and keys.openpgp.org).
 - Desktop updates also carry a Tauri updater signature (minisign).
 - The Android app is signed with the certificate in [docs/android-cert.sha256](docs/android-cert.sha256).

@@ -8,7 +8,7 @@ and wasn't changed on the way.
 Releases are signed with this OpenPGP key (Ed25519): **FluidNettest Releases** `<lin8x.github@gmail.com>`
 
 ```
-Fingerprint: FINGERPRINT-PENDING
+Fingerprint: 5463 1E72 51A0 433E 548A  85B1 4736 D458 AAF5 3B0A
 ```
 
 The same fingerprint is in the [README](../README.md), [SECURITY.md](../SECURITY.md), the app
@@ -32,7 +32,7 @@ release, checks the signature against the pinned fingerprint, then the file's SH
 ## By hand
 
 ```sh
-gpg --recv-keys FINGERPRINT-PENDING-NOSPACE        # or: gpg --import release-key.asc
+gpg --recv-keys 54631E7251A0433E548A85B14736D458AAF53B0A        # or: gpg --import release-key.asc
 gpg --verify SHA256SUMS.asc SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS      # macOS: shasum -a 256 --check --ignore-missing SHA256SUMS
 ```
