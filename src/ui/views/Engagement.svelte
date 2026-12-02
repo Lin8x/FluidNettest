@@ -1,0 +1,87 @@
+<script lang="ts">
+  import { app } from "../state.svelte";
+  import { rules, uid } from "../../core/project";
+  import { counts, csv, html, markdown } from "../../core/report";
+  import { exportText, openProjectFile, saveProjectFile } from "../platform";
+  import Icon from "../components/Icon.svelte";
+
+  const p = $derived(app.project);
+  let include = $state("");
+  let exclude = $state("");
+  let lastId = "";
+  $effect(() => {
+    if (app.projectId !== lastId) {
+      lastId = app.projectId;
+      include = (p.scope?.include ?? []).join("\n");
+      exclude = (p.scope?.exclude ?? []).join("\n");
+    }
+  });
+  function saveScope() {
+    p.scope = { include: rules(include), exclude: rules(exclude) };
+    app.touch();
+  }
+  async function authorize() {
+    const by = await app.ask("Who authorized this testing?", "A person, ticket or contract reference. It's recorded in the report.");
+    if (!by) return;
+    p.authorization = { by, note: "", at: Date.now() };
+    app.touch();
+  }
+  function addNote() {
+    p.notes = [{ id: uid(), title: "Note", text: "", time: Date.now() }, ...p.notes];
+    app.touch();
+  }
+  const slug = $derived(p.name.replace(/[^\w-]+/g, "-").replace(/^-|-$/g, "") || "report");
+  const c = $derived(counts(p.findings));
+</script>
+
+<div class="page">
+  <div class="toolbar-row">
+    <h1 class="grow">Engagement</h1>
+    <button class="btn" onclick={async () => { const f = await openProjectFile(); if (f) app.importText(f.text); }}><Icon name="folder" size={15} /> Open file</button>
+    <button class="btn" onclick={() => saveProjectFile(JSON.stringify(app.snapshot(), null, 1), slug, null, true)}><Icon name="save" size={15} /> Save as file</button>
+    <button class="btn plain" title="Delete this engagement" onclick={() => app.deleteEngagement(app.projectId)}><Icon name="trash" size={15} /></button>
+  </div>
+  <div class="card group">
+    <div class="row"><label class="label" for="e-name">Name</label><input id="e-name" class="field" bind:value={p.name} oninput={() => app.touch()} /></div>
+    <div class="row"><label class="label" for="e-client">Client or site</label><input id="e-client" class="field" bind:value={p.client} oninput={() => app.touch()} placeholder="Optional" /></div>
+    <div class="row"><label class="label" for="e-desc">Description</label><textarea id="e-desc" class="field" rows="2" bind:value={p.description} oninput={() => app.touch()}></textarea></div>
+  </div>
+
+  <h2>Scope</h2>
+  <p class="muted">Networks and names you're authorized to test, one per line: <span class="mono">192.168.1.0/24</span>, <span class="mono">10.0.0.5</span>, <span class="mono">*.example.com</span>. Active checks outside the scope ask before they run.</p>
+  <div class="toolbar-row" style="align-items:stretch">
+    <label class="grow">In scope<textarea class="field mono" rows="5" bind:value={include} onblur={saveScope}></textarea></label>
+    <label class="grow">Excluded<textarea class="field mono" rows="5" bind:value={exclude} onblur={saveScope}></textarea></label>
+  </div>
+  <div class="card toolbar-row">
+    {#if p.authorization}
+      <Icon name="check" /> <span>Authorized by <strong>{p.authorization.by}</strong> on {new Date(p.authorization.at).toLocaleDateString()}</span>
+      <span class="grow"></span><button class="btn plain" onclick={() => { p.authorization = null; app.touch(); }}>Clear</button>
+    {:else}
+      <Icon name="warning" /> <span>No authorization recorded.</span><span class="grow"></span><button class="btn" onclick={authorize}>Record authorization</button>
+    {/if}
+  </div>
+
+  <h2>Report</h2>
+  <div class="card toolbar-row">
+    <span>{c.critical} critical · {c.high} high · {c.medium} medium · {c.low} low · {c.info} info</span>
+    <span class="grow"></span>
+    <button class="btn" onclick={() => exportText(markdown(app.snapshot()), `${slug}.md`, "text/markdown")}>Markdown</button>
+    <button class="btn" onclick={() => exportText(html(app.snapshot()), `${slug}.html`, "text/html")}>HTML (print to PDF)</button>
+    <button class="btn" onclick={() => exportText(csv(app.snapshot()), `${slug}-findings.csv`, "text/csv")}>CSV</button>
+    <button class="btn" onclick={() => exportText(JSON.stringify(app.snapshot(), null, 2), `${slug}.fnt`, "application/json")}>Project file</button>
+  </div>
+
+  <div class="toolbar-row"><h2>Notes</h2><span class="grow"></span><button class="btn" onclick={addNote}><Icon name="plus" size={15} /> Add note</button></div>
+  {#each p.notes as n (n.id)}
+    <div class="card" style="display:flex;flex-direction:column;gap:6px">
+      <div class="toolbar-row"><input class="field grow" bind:value={n.title} oninput={() => app.touch()} aria-label="Note title" /><button class="btn plain" aria-label="Delete note" onclick={() => { p.notes = p.notes.filter((x) => x.id !== n.id); app.touch(); }}><Icon name="trash" size={15} /></button></div>
+      <textarea class="field" rows="4" bind:value={n.text} oninput={() => app.touch()} aria-label="Note text"></textarea>
+    </div>
+  {/each}
+
+  <h2>Recent activity</h2>
+  {#if app.history.length}
+    <table class="list"><tbody>{#each app.history.slice(0, 30) as h (h.id)}<tr><td class="muted" style="white-space:nowrap">{new Date(h.time).toLocaleString()}</td><td>{h.tool}</td><td class="mono">{h.target}</td><td>{#if !h.ok}<span class="badge sev-medium">failed</span> {/if}{h.summary}</td></tr>{/each}</tbody></table>
+  {:else}<div class="muted">Nothing run yet.</div>{/if}
+</div>

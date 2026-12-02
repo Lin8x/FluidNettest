@@ -1,0 +1,27 @@
+{
+  "version": "0.1.4",
+  "description": "Open-source network simulator and teaching lab. No account required.",
+  "homepage": "https://github.com/Lin8x/FluidNettest",
+  "license": "Apache-2.0",
+  "notes": "Update with: scoop update fluidnettest (the app can run this for you from Settings > About and updates).",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/Lin8x/FluidNettest/releases/download/v0.1.4/FluidNettest-Windows-x64-portable.zip",
+      "hash": "f771531f720a47ebc1a29d5d671377b00e1131119fdd39d0633430c35f463d6e"
+    },
+    "arm64": {
+      "url": "https://github.com/Lin8x/FluidNettest/releases/download/v0.1.4/FluidNettest-Windows-arm64-portable.zip",
+      "hash": "a65383212fc1dfb948b341e7119e264e2d4b77c5a4dbed15e939f229665afa95"
+    }
+  },
+  "extract_dir": "FluidNettest",
+  "bin": "FluidNettest.exe",
+  "shortcuts": [["FluidNettest.exe", "FluidNettest"]],
+  "checkver": "github",
+  "autoupdate": {
+    "architecture": {
+      "64bit": { "url": "https://github.com/Lin8x/FluidNettest/releases/download/v$version/FluidNettest-Windows-x64-portable.zip" },
+      "arm64": { "url": "https://github.com/Lin8x/FluidNettest/releases/download/v$version/FluidNettest-Windows-arm64-portable.zip" }
+    }
+  }
+}

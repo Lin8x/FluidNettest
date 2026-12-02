@@ -1,0 +1,38 @@
+# Flatpak manifest (repackages the official .deb). Build with:
+#   flatpak-builder --user --install build packaging/dist/flatpak/io.github.lin8x.fluidnettest.yml
+app-id: io.github.lin8x.fluidnettest
+runtime: org.gnome.Platform
+runtime-version: "47"
+sdk: org.gnome.Sdk
+command: fluidnettest
+finish-args:
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  - --device=dri
+  - --filesystem=home
+modules:
+  - name: fluidnettest
+    buildsystem: simple
+    sources:
+      - type: file
+        url: https://github.com/Lin8x/FluidNettest/releases/download/v{{VERSION}}/io.github.lin8x.fluidnettest.metainfo.xml
+        sha256: {{SHA256:io.github.lin8x.fluidnettest.metainfo.xml}}
+      - type: file
+        dest-filename: fluidnettest.deb
+        only-arches: [x86_64]
+        url: https://github.com/Lin8x/FluidNettest/releases/download/v{{VERSION}}/FluidNettest-Linux-x86_64.deb
+        sha256: {{SHA256:FluidNettest-Linux-x86_64.deb}}
+      - type: file
+        dest-filename: fluidnettest.deb
+        only-arches: [aarch64]
+        url: https://github.com/Lin8x/FluidNettest/releases/download/v{{VERSION}}/FluidNettest-Linux-aarch64.deb
+        sha256: {{SHA256:FluidNettest-Linux-aarch64.deb}}
+    build-commands:
+      - ar -x fluidnettest.deb
+      - tar -xf data.tar.gz
+      - install -Dm755 usr/bin/fluidnettest /app/bin/fluidnettest
+      - install -Dm644 usr/share/applications/FluidNettest.desktop /app/share/applications/io.github.lin8x.fluidnettest.desktop
+      - desktop-file-edit --set-icon=io.github.lin8x.fluidnettest /app/share/applications/io.github.lin8x.fluidnettest.desktop
+      - install -Dm644 usr/share/icons/hicolor/128x128/apps/fluidnettest.png /app/share/icons/hicolor/128x128/apps/io.github.lin8x.fluidnettest.png
+      - install -Dm644 io.github.lin8x.fluidnettest.metainfo.xml /app/share/metainfo/io.github.lin8x.fluidnettest.metainfo.xml

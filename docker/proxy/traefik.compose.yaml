@@ -1,0 +1,49 @@
+# Traefik with Let's Encrypt in front of FluidNettest:
+#   docker compose -f traefik.compose.yaml up -d
+services:
+  traefik:
+    image: traefik:v3
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.websecure.address=:443
+      - --certificatesresolvers.le.acme.tlschallenge=true
+      - --certificatesresolvers.le.acme.email=you@example.com
+      - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json
+    ports: ["80:80", "443:443"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - letsencrypt:/letsencrypt
+    networks: [proxy]
+
+  fluidnettest:
+    image: ghcr.io/lin8x/fluidnettest:latest
+    restart: unless-stopped
+    environment:
+      FNT_TRUSTED_PROXIES: "172.30.0.0/24"
+      # With Authelia or Authentik forward auth, add the middleware below and:
+      # FNT_AUTH_HEADER: "Remote-User"
+    volumes: [fluidnettest-data:/data]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.fnt.rule=Host(`lab.example.com`)
+      - traefik.http.routers.fnt.entrypoints=websecure
+      - traefik.http.routers.fnt.tls.certresolver=le
+      - traefik.http.services.fnt.loadbalancer.server.port=8080
+      # - traefik.http.routers.fnt.middlewares=authelia@docker
+    networks: [proxy]
+
+networks:
+  proxy:
+    ipam:
+      config: [{ subnet: 172.30.0.0/24 }]
+
+volumes:
+  letsencrypt:
+  fluidnettest-data:

@@ -1,0 +1,110 @@
+//! The engine's tools, the SSH terminal and the encrypted workspace, called from the web UI.
+
+use serde::Deserialize;
+use std::collections::HashMap;
+use std::sync::Mutex;
+use tauri::{AppHandle, Emitter, State};
+use tokio::sync::mpsc;
+
+type Res<T> = Result<T, String>;
+
+/// Runs one engine tool. The interface checks scope and asks for confirmation before active tools.
+#[tauri::command]
+pub async fn tool(name: String, args: serde_json::Value) -> Res<serde_json::Value> {
+    fnt_core::tools::call(&name, args).await
+}
+
+// ------------------------------------------------------------------ workspace
+
+fn workspace_path() -> Res<std::path::PathBuf> {
+    let dir = dirs::data_dir()
+        .ok_or("No data folder on this system")?
+        .join("io.github.lin8x.fluidnettest");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("Creating the data folder: {e}"))?;
+    Ok(dir.join("workspace.json"))
+}
+
+/// The workspace (engagements, hosts, findings, notes), sealed with its own data key under the
+/// master key in the OS keychain, the same way as saved credentials.
+#[tauri::command]
+pub fn workspace_load() -> Res<Option<String>> {
+    let l = fnt_vault::load(&workspace_path()?, &fnt_vault::OsKeychain)?;
+    Ok(l.secrets.get("workspace").cloned())
+}
+
+#[tauri::command]
+pub fn workspace_save(data: String) -> Res<fnt_vault::Status> {
+    let mut m = HashMap::new();
+    m.insert("workspace".to_string(), data);
+    fnt_vault::save(&workspace_path()?, &fnt_vault::OsKeychain, &m)
+}
+
+// ------------------------------------------------------------------ terminal
+
+enum Cmd {
+    Input(Vec<u8>),
+    Resize(u32, u32),
+    Close,
+}
+
+#[derive(Default)]
+pub struct Terminals(Mutex<HashMap<String, mpsc::UnboundedSender<Cmd>>>);
+
+#[derive(Deserialize)]
+pub struct Size {
+    cols: u32,
+    rows: u32,
+}
+
+/// Opens an SSH shell. Output arrives as `term-data` events ({id, data}); `term-exit` when it ends.
+/// Returns the server's host key fingerprint.
+#[tauri::command]
+pub async fn term_open(app: AppHandle, terms: State<'_, Terminals>, id: String, conn: fnt_core::ssh::Conn, size: Size) -> Res<String> {
+    let (shell, fp) = fnt_core::ssh::shell(&conn, size.cols, size.rows).await?;
+    let (tx, mut rx) = mpsc::unbounded_channel::<Cmd>();
+    terms.0.lock().unwrap().insert(id.clone(), tx);
+    let fnt_core::ssh::Shell { session, mut channel } = shell;
+    tauri::async_runtime::spawn(async move {
+        loop {
+            tokio::select! {
+                msg = channel.wait() => match msg {
+                    Some(russh::ChannelMsg::Data { data }) | Some(russh::ChannelMsg::ExtendedData { data, .. }) => {
+                        let _ = app.emit("term-data", serde_json::json!({ "id": id, "data": String::from_utf8_lossy(&data) }));
+                    }
+                    Some(russh::ChannelMsg::ExitStatus { .. }) | Some(russh::ChannelMsg::Eof) | Some(russh::ChannelMsg::Close) | None => break,
+                    _ => {}
+                },
+                cmd = rx.recv() => match cmd {
+                    Some(Cmd::Input(b)) => { let _ = channel.data(&b[..]).await; }
+                    Some(Cmd::Resize(c, r)) => { let _ = channel.window_change(c, r, 0, 0).await; }
+                    Some(Cmd::Close) | None => break,
+                },
+            }
+        }
+        let _ = channel.close().await;
+        let _ = session.disconnect(russh::Disconnect::ByApplication, "", "en").await;
+        let _ = app.emit("term-exit", serde_json::json!({ "id": id }));
+    });
+    Ok(fp)
+}
+
+fn send(terms: &Terminals, id: &str, c: Cmd) -> Res<()> {
+    terms.0.lock().unwrap().get(id).ok_or("This terminal is closed")?.send(c).map_err(|_| "This terminal is closed".to_string())
+}
+
+#[tauri::command]
+pub fn term_write(terms: State<'_, Terminals>, id: String, data: String) -> Res<()> {
+    send(&terms, &id, Cmd::Input(data.into_bytes()))
+}
+
+#[tauri::command]
+pub fn term_resize(terms: State<'_, Terminals>, id: String, size: Size) -> Res<()> {
+    send(&terms, &id, Cmd::Resize(size.cols, size.rows))
+}
+
+#[tauri::command]
+pub fn term_close(terms: State<'_, Terminals>, id: String) -> Res<()> {
+    let r = send(&terms, &id, Cmd::Close);
+    terms.0.lock().unwrap().remove(&id);
+    r
+}

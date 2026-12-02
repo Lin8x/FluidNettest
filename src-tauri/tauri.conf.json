@@ -1,0 +1,100 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "FluidNettest",
+  "version": "../package.json",
+  "identifier": "io.github.lin8x.fluidnettest",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "FluidNettest",
+        "width": 1360,
+        "height": 860,
+        "minWidth": 900,
+        "minHeight": 560,
+        "center": true,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "dragDropEnabled": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Education",
+    "shortDescription": "Network simulator and teaching lab",
+    "longDescription": "FluidNettest is a free, open-source network simulator for learning and practising networking: build topologies of routers, switches and hosts, configure them with an IOS-style CLI, and watch every packet in simulation mode. No account required.",
+    "copyright": "Copyright 2026 FluidNettest contributors. Apache-2.0.",
+    "license": "Apache-2.0",
+    "licenseFile": "../LICENSE",
+    "homepage": "https://github.com/Lin8x/FluidNettest",
+    "publisher": "FluidNettest",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "fileAssociations": [
+      {
+        "ext": [
+          "fnt"
+        ],
+        "name": "FluidNettest Project",
+        "description": "FluidNettest network project",
+        "mimeType": "application/x-fluidnettest",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "fntbackup"
+        ],
+        "name": "FluidNettest Backup",
+        "description": "Compressed or encrypted FluidNettest backup",
+        "mimeType": "application/x-fluidnettest-backup",
+        "role": "Viewer"
+      }
+    ],
+    "linux": {
+      "deb": {
+        "section": "education"
+      },
+      "rpm": {
+        "release": "1"
+      }
+    },
+    "macOS": {
+      "minimumSystemVersion": "10.15",
+      "signingIdentity": "-"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "both"
+      },
+      "wix": {
+        "language": "en-US"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "endpoints": [],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

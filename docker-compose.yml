@@ -1,0 +1,43 @@
+# Kept for existing Portainer stacks and scripts that point at docker-compose.yml.
+# compose.yaml is the same file; new setups can use either.
+# FluidNettest for Docker Compose, Portainer, TrueNAS and other compose-based hosts.
+#   docker compose up -d        then open http://localhost:8080
+# Portainer: Stacks > Add stack > Repository, URL https://github.com/Lin8x/FluidNettest,
+# compose path compose.yaml (docker-compose.yml still works). Or paste this file into the editor.
+# All settings: docs/self-hosting.md
+services:
+  fluidnettest:
+    image: ghcr.io/lin8x/fluidnettest:latest
+    container_name: fluidnettest
+    restart: unless-stopped
+    ports:
+      - "${FNT_PORT:-8080}:8080"
+    environment:
+      # Sync labs between your devices through this server. The first account becomes the admin.
+      FNT_SYNC: "true"
+      FNT_SIGNUP: "first" # first | open | closed
+      # Updates: off (no outbound requests) | notify (show new releases) | auto (update from the
+      # app; also uncomment the Docker socket below).
+      FNT_UPDATE: "notify"
+      # Behind a reverse proxy: its address, so rate limits see real client addresses.
+      # FNT_TRUSTED_PROXIES: "172.16.0.0/12"
+      # Single sign-on through oauth2-proxy, Authelia or Authentik: the header with the user name.
+      # FNT_AUTH_HEADER: "Remote-User"
+    volumes:
+      - fluidnettest-data:/data
+      # - /var/run/docker.sock:/var/run/docker.sock # only for FNT_UPDATE=auto
+    # group_add: ["${DOCKER_GID:-999}"] # with the socket: the group that owns it (stat -c %g /var/run/docker.sock)
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+
+volumes:
+  fluidnettest-data:

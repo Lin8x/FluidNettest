@@ -1,0 +1,44 @@
+# CasaOS: App Store > Custom install > Import, and paste this file.
+name: fluidnettest
+services:
+  fluidnettest:
+    image: ghcr.io/lin8x/fluidnettest:latest
+    restart: unless-stopped
+    ports:
+      - target: 8080
+        published: "8080"
+        protocol: tcp
+    environment:
+      FNT_SYNC: "true"
+      FNT_SIGNUP: "first"
+      FNT_UPDATE: "notify"
+    volumes:
+      - type: bind
+        source: /DATA/AppData/fluidnettest
+        target: /data
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    x-casaos:
+      envs:
+        - container: FNT_SIGNUP
+          description: { en_us: "Who can create accounts: first, open or closed" }
+      ports:
+        - container: "8080"
+          description: { en_us: "Web UI" }
+      volumes:
+        - container: /data
+          description: { en_us: "Accounts and synced labs" }
+x-casaos:
+  architectures: [amd64, arm64, arm]
+  main: fluidnettest
+  author: FluidNettest contributors
+  category: Developer
+  description: { en_us: "Open-source network simulator and teaching lab. Optional sync between your devices." }
+  developer: FluidNettest
+  icon: https://raw.githubusercontent.com/Lin8x/FluidNettest/main/public/icons/icon-512.png
+  tagline: { en_us: "Build and test networks in your browser" }
+  title: { en_us: FluidNettest }
+  port_map: "8080"
+  index: /
