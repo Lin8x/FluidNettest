@@ -26,8 +26,19 @@ fn with_mobile_network(app: &AppHandle, mut out: serde_json::Value) -> serde_jso
     {
         use tauri_plugin_fnt_native::NativeExt;
         if let Ok(m) = app.native().network_info() {
-            let s = |k: &str| m.get(k).and_then(|v| v.as_str()).filter(|v| !v.is_empty()).map(String::from);
-            for (from, to) in [("gateway", "gateway"), ("privateDns", "private_dns"), ("kind", "kind"), ("ssid", "ssid"), ("interface", "primary")] {
+            let s = |k: &str| {
+                m.get(k)
+                    .and_then(|v| v.as_str())
+                    .filter(|v| !v.is_empty())
+                    .map(String::from)
+            };
+            for (from, to) in [
+                ("gateway", "gateway"),
+                ("privateDns", "private_dns"),
+                ("kind", "kind"),
+                ("ssid", "ssid"),
+                ("interface", "primary"),
+            ] {
                 if let Some(v) = s(from) {
                     out[to] = v.into();
                 }
