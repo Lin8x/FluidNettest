@@ -84,6 +84,16 @@ pub const TOOLS: &[Tool] = &[
         ssh: false,
     },
     Tool {
+        name: "network_info",
+        active: false,
+        ssh: false,
+    },
+    Tool {
+        name: "public_ip",
+        active: false,
+        ssh: false,
+    },
+    Tool {
         name: "wol",
         active: false,
         ssh: false,
@@ -177,6 +187,8 @@ pub async fn call(name: &str, a: Value) -> Res<Value> {
         }
         "discover" => out(crate::discover::discover(args(a)?).await?),
         "local_networks" => out(crate::discover::local_networks()),
+        "network_info" => out(crate::netinfo::info()),
+        "public_ip" => out(crate::netinfo::public_ip().await?),
         "wol" => {
             let w: Wol = args(a)?;
             out(json!({ "message": crate::wol::wake(&w.mac, w.broadcast, w.port).await? }))

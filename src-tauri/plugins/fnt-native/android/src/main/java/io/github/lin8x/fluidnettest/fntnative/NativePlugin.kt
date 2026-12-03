@@ -1,7 +1,13 @@
 package io.github.lin8x.fluidnettest.fntnative
 
+import android.Manifest
 import android.app.Activity
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.wifi.WifiInfo
+import android.net.wifi.WifiManager
+import java.net.Inet4Address
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -20,6 +26,7 @@ import androidx.work.Worker
 import androidx.work.WorkerParameters
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
+import app.tauri.annotation.Permission
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
@@ -40,7 +47,13 @@ class ScheduleArgs {
     var chargingOnly: Boolean = false
 }
 
-@TauriPlugin
+// "location": Android only shares the Wi-Fi network's name with apps that hold location access.
+// It is asked for only when the user taps "Show Wi-Fi name" (checkPermissions/requestPermissions).
+@TauriPlugin(
+    permissions = [
+        Permission(strings = [Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION], alias = "location"),
+    ],
+)
 class NativePlugin(private val activity: Activity) : Plugin(activity) {
     companion object {
         @Volatile var instance: NativePlugin? = null
@@ -123,6 +136,56 @@ class NativePlugin(private val activity: Activity) : Plugin(activity) {
         WorkManager.getInstance(activity.applicationContext)
             .enqueueUniquePeriodicWork("fluidnettest-background", ExistingPeriodicWorkPolicy.UPDATE, request)
         invoke.resolve()
+    }
+
+    /**
+     * The active network as Android sees it: since Android 10 apps can't read the routing table or
+     * resolv.conf, so the gateway and DNS servers come from ConnectivityManager.
+     */
+    @Command
+    fun networkInfo(invoke: Invoke) {
+        val o = JSObject()
+        try {
+            val cm = activity.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val net = if (Build.VERSION.SDK_INT >= 23) cm.activeNetwork else null
+            val lp = net?.let { cm.getLinkProperties(it) }
+            val caps = net?.let { cm.getNetworkCapabilities(it) }
+            if (lp != null) {
+                o.put("interface", lp.interfaceName ?: "")
+                lp.routes.firstOrNull { it.isDefaultRoute && it.gateway is Inet4Address }?.gateway?.hostAddress?.let { o.put("gateway", it) }
+                o.put("dns", org.json.JSONArray(lp.dnsServers.mapNotNull { it.hostAddress }))
+                if (Build.VERSION.SDK_INT >= 28) o.put("privateDns", lp.privateDnsServerName ?: "")
+                lp.linkAddresses.firstOrNull { it.address is Inet4Address }?.let {
+                    o.put("address", it.address.hostAddress)
+                    o.put("prefix", it.prefixLength)
+                }
+            }
+            val kind = when {
+                caps == null -> ""
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "vpn"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
+                else -> "other"
+            }
+            o.put("kind", kind)
+            if (kind == "wifi") o.put("ssid", wifiName(caps))
+        } catch (e: Exception) {
+            o.put("error", e.message ?: "")
+        }
+        invoke.resolve(o)
+    }
+
+    /** The Wi-Fi network's name, or "" when Android hides it (no location access, location off). */
+    private fun wifiName(caps: NetworkCapabilities?): String {
+        val info: WifiInfo? = if (Build.VERSION.SDK_INT >= 29) {
+            caps?.transportInfo as? WifiInfo
+        } else {
+            @Suppress("DEPRECATION")
+            (activity.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager)?.connectionInfo
+        }
+        val ssid = info?.ssid?.trim('"') ?: return ""
+        return if (ssid == WifiManager.UNKNOWN_SSID.trim('"') || ssid == "<unknown ssid>") "" else ssid
     }
 
     fun fireBackground() {
