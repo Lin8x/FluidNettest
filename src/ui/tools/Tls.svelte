@@ -4,8 +4,9 @@
   import Where from "./Where.svelte";
   interface Cert { subject: string; issuer: string; names: string[]; not_before: string; not_after: string; days_left: number; key: string; signature: string; sha256: string; self_signed: boolean }
   interface Report { host: string; port: number; ip: string; protocol: string; cipher: string; alpn: string; tls12: boolean; tls13: boolean; trusted: boolean; trust_error: string; chain: Cert[]; checks: Check[] }
-  let host = $state("");
-  let port = $state(443);
+  const handed = app.take("tls").split(":");
+  let host = $state(handed[0] ?? "");
+  let port = $state(Number(handed[1]) || 443);
   let busy = $state(false);
   let r = $state<Report | null>(null);
   async function go() {

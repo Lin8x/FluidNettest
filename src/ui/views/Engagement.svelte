@@ -36,7 +36,7 @@
 
 <div class="page">
   <div class="toolbar-row">
-    <h1 class="grow">Engagement</h1>
+    <h1 class="grow">Scope and report</h1>
     <button class="btn" onclick={async () => { const f = await openProjectFile(); if (f) app.importText(f.text); }}><Icon name="folder" size={15} /> Open file</button>
     <button class="btn" onclick={() => saveProjectFile(JSON.stringify(app.snapshot(), null, 1), slug, null, true)}><Icon name="save" size={15} /> Save as file</button>
     <button class="btn plain" title="Delete this engagement" onclick={() => app.deleteEngagement(app.projectId)}><Icon name="trash" size={15} /></button>

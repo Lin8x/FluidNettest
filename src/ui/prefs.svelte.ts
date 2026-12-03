@@ -13,6 +13,8 @@ interface Prefs {
   /** Mobile: only run scheduled backups and sync on Wi-Fi / while charging. */
   mobileWifiOnly: boolean;
   mobileChargingOnly: boolean;
+  /** Look up this network's public address (asks Cloudflare) on the Network screen. */
+  publicIpLookup: boolean;
 }
 
 const defaults: Prefs = {
@@ -23,6 +25,7 @@ const defaults: Prefs = {
   updates: { ...UPDATE_DEFAULTS },
   mobileWifiOnly: false,
   mobileChargingOnly: false,
+  publicIpLookup: true,
 };
 
 function load(): Prefs {

@@ -3,7 +3,7 @@
   import Checks from "../components/Checks.svelte";
   import Where from "./Where.svelte";
   interface Review { url: string; final_url: string; status: number; hops: { url: string; status: number }[]; headers: [string, string][]; tech: string[]; score: number; grade: string; checks: Check[] }
-  let url = $state("");
+  let url = $state(app.take("web"));
   let busy = $state(false);
   let r = $state<Review | null>(null);
   async function go() {

@@ -42,6 +42,9 @@
   --r-md: 8px;
   --r-sm: 6px;
   --toolbar-h: 52px;
+  /* Status colours dark enough for small text on white (4.5:1). */
+  --green-text: #1b7a3a;
+  --orange-text: #a8480b;
   color-scheme: light;
 }
 
@@ -76,6 +79,8 @@
   --shadow-sm: 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 1px 3px rgba(0, 0, 0, 0.4);
   --terminal-bg: #1c1c1e;
   --terminal-fg: #e5e5ea;
+  --green-text: #30d158;
+  --orange-text: #ffb340;
   color-scheme: dark;
 }
 
@@ -99,6 +104,9 @@ body {
   -moz-osx-font-smoothing: grayscale;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 input,
@@ -136,8 +144,10 @@ button {
   white-space: nowrap;
   font-weight: 500;
 }
-.btn:hover {
-  background: color-mix(in srgb, var(--control) 92%, var(--label));
+@media (hover: hover) {
+  .btn:hover {
+    background: color-mix(in srgb, var(--control) 92%, var(--label));
+  }
 }
 .btn:active {
   filter: brightness(0.95);
@@ -151,8 +161,10 @@ button {
   color: #fff;
   box-shadow: none;
 }
-.btn.primary:hover {
-  background: var(--accent-hover);
+@media (hover: hover) {
+  .btn.primary:hover {
+    background: var(--accent-hover);
+  }
 }
 .btn.danger {
   color: var(--red);
@@ -161,12 +173,19 @@ button {
   background: transparent;
   box-shadow: none;
 }
-.btn.plain:hover {
-  background: var(--fill);
+@media (hover: hover) {
+  .btn.plain:hover {
+    background: var(--fill);
+  }
 }
 .btn.icon {
   width: 32px;
   padding: 0;
+}
+.btn.sm {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
 }
 .btn.lg {
   height: 34px;
@@ -224,8 +243,10 @@ select.field {
   background: var(--control);
   box-shadow: var(--shadow-sm);
 }
-.segmented button:not(.on):hover {
-  background: var(--fill);
+@media (hover: hover) {
+  .segmented button:not(.on):hover {
+    background: var(--fill);
+  }
 }
 
 .switch {
@@ -422,3 +443,104 @@ button.link {
 label.grow { display: flex; flex-direction: column; gap: 4px; }
 label.grow > textarea, label.grow > input { width: 100%; box-sizing: border-box; }
 .group > .row > textarea.field { flex: 1; max-width: 60%; }
+
+/* Mono values (addresses, ports) can be selected and copied. */
+.mono {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* Phones and narrow windows: bigger text and touch targets, one column, nothing wider than the
+   screen. The tab bar and top bar live in App.svelte. */
+@media (max-width: 760px) {
+  body {
+    font-size: 15px;
+  }
+  .btn {
+    min-height: 40px;
+    padding: 0 14px;
+    border-radius: 10px;
+  }
+  .btn.sm {
+    min-height: 36px;
+    height: 36px;
+    font-size: 13px;
+  }
+  .btn.icon {
+    width: 40px;
+  }
+  .field {
+    height: 42px;
+    font-size: 16px;
+    border-radius: 10px;
+    padding: 0 10px;
+  }
+  textarea.field {
+    font-size: 15px;
+  }
+  .page {
+    padding: 14px 14px 32px;
+    gap: 14px;
+  }
+  /* The top bar shows the screen's title. */
+  .page h1 {
+    display: none;
+  }
+  .page h2 {
+    font-size: 17px;
+  }
+  .toolbar-row .grow {
+    min-width: 100%;
+  }
+  .tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin: 0 -14px;
+    padding: 0 14px;
+  }
+  .tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .tabs button {
+    flex: none;
+    min-height: 36px;
+  }
+  .card {
+    border-radius: 14px;
+  }
+  .group > .row {
+    min-height: 48px;
+    flex-wrap: wrap;
+  }
+  .group > .row > textarea.field {
+    max-width: 100%;
+  }
+  .switch {
+    width: 44px;
+    height: 26px;
+    border-radius: 13px;
+  }
+  .switch::after {
+    width: 22px;
+    height: 22px;
+  }
+  .switch:checked::after {
+    transform: translateX(18px);
+  }
+  /* Wide tables scroll sideways inside themselves instead of pushing the page wider. */
+  table.list {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  table.list td {
+    max-width: 70vw;
+  }
+  .kv {
+    grid-template-columns: minmax(90px, max-content) 1fr;
+  }
+  pre.out {
+    max-height: 60vh;
+  }
+}

@@ -2,30 +2,31 @@
   import { app, type View } from "../state.svelte";
   import { mod } from "../platform";
   import Icon from "./Icon.svelte";
+  import { TOOLS } from "../nav";
 
   interface Item { id: string; title: string; group: string; icon?: string; shortcut?: string; run: () => void }
   let q = $state("");
   let idx = $state(0);
-  const view = (v: View, tab?: string) => () => { if (tab) app.toolkitTab = tab; app.view = v; };
+  const view = (v: View, tool?: string) => () => app.go(v, { tool });
   const all: Item[] = [
-    { id: "v-dash", title: "Overview", group: "Go to", icon: "layers", run: view("dashboard") },
-    { id: "v-disc", title: "Discover devices", group: "Go to", icon: "network", run: view("discover") },
+    { id: "v-net", title: "My network", group: "Go to", icon: "wifi", run: view("network") },
+    { id: "v-dev", title: "Devices on my network", group: "Go to", icon: "network", run: view("devices") },
+    { id: "v-scan", title: "Port scan", group: "Go to", icon: "radar", run: view("scan") },
+    { id: "v-tools", title: "Tools", group: "Go to", icon: "grid", run: view("tools") },
     { id: "v-hosts", title: "Hosts and SSH", group: "Go to", icon: "terminal", run: view("hosts") },
     { id: "v-audit", title: "Audit a server or Docker host", group: "Go to", icon: "server", run: view("audit") },
     { id: "v-find", title: "Findings", group: "Go to", icon: "warning", run: view("findings") },
-    { id: "v-eng", title: "Engagement, scope and report", group: "Go to", icon: "doc", run: view("engagement") },
+    { id: "v-eng", title: "Scope and report", group: "Go to", icon: "doc", run: view("engagement") },
     { id: "v-set", title: "Settings", group: "Go to", icon: "gear", shortcut: ",", run: view("settings") },
-    ...([["ping", "Ping (TCP)"], ["ports", "Port scan"], ["dns", "DNS lookup"], ["tls", "TLS and certificate check"], ["web", "Website security review"], ["http", "HTTP request"], ["domain", "Domain and email security"], ["rdap", "Whois / RDAP"], ["subnet", "Subnet calculator"], ["wol", "Wake-on-LAN"]] as const).map(
-      ([t, title]) => ({ id: "t-" + t, title, group: "Tool", icon: "bolt", run: view("toolkit", t) }),
-    ),
-    { id: "a-new", title: "New engagement", group: "Action", icon: "plus", run: async () => { const n = await app.ask("New engagement", "A name for this engagement."); if (n?.trim()) app.newEngagement(n.trim()); } },
+    ...TOOLS.map((t) => ({ id: "t-" + t.id, title: t.title, group: "Tool", icon: t.icon, run: view("tools", t.id) })),
+    { id: "a-new", title: "New project", group: "Action", icon: "plus", run: async () => { const n = await app.ask("New project", "A name for this project, such as a client, site or your homelab."); if (n?.trim()) app.newEngagement(n.trim()); } },
     { id: "a-backup", title: "Back up now", group: "Action", icon: "save", run: () => app.backupNow("Manual").then(() => app.toast("Backed up", "success")) },
   ];
   const items = $derived.by(() => {
     const s = q.toLowerCase().trim();
     const engs: Item[] = app.projects
       .filter((p) => s && p.name.toLowerCase().includes(s))
-      .map((p) => ({ id: "e-" + app.idOf(p), title: `Switch to ${p.name}`, group: "Engagement", icon: "chevronRight", run: () => { app.currentId = app.idOf(p); app.touch(); } }));
+      .map((p) => ({ id: "e-" + app.idOf(p), title: `Switch to ${p.name}`, group: "Project", icon: "chevronRight", run: () => { app.currentId = app.idOf(p); app.touch(); } }));
     const hosts: Item[] = app.project.hosts
       .filter((h) => s && `${h.name} ${h.address}`.toLowerCase().includes(s))
       .map((h) => ({ id: "h-" + h.id, title: `${h.name || h.address}`, group: "Host", icon: "server", run: view("hosts") }));
@@ -60,7 +61,7 @@
     <div class="in">
       <Icon name="search" size={17} />
       <!-- svelte-ignore a11y_autofocus -->
-      <input autofocus placeholder="Search tools, hosts and engagements" bind:value={q} oninput={() => (idx = 0)} onkeydown={key} />
+      <input autofocus placeholder="Search screens, tools, hosts and projects" bind:value={q} oninput={() => (idx = 0)} onkeydown={key} />
     </div>
     <div class="res scroll">
       {#each items as it, i (it.id)}

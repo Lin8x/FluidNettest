@@ -1,0 +1,258 @@
+<script lang="ts">
+  import { onDestroy } from "svelte";
+  import { app, type PortResult, type ScanRun } from "../state.svelte";
+  import { PRESETS, RISKY } from "../nav";
+  import { exportText } from "../platform";
+  import { openExternal } from "../../backup/env";
+  import { uid } from "../../core/project";
+  import Where from "../tools/Where.svelte";
+  import Icon from "../components/Icon.svelte";
+
+  let target = $state(app.take("scan") || app.take("ports"));
+  let preset = $state("quick");
+  let custom = $state("22,80,443,1000-2000");
+  let banners = $state(true);
+  let busy = $state(false);
+  let elapsed = $state(0);
+  let shownIndex = $state(0);
+  let resultsEl = $state<HTMLElement>();
+  let runStart = 0;
+  $effect(() => {
+    if (busy && !app.confirmBox && !runStart) runStart = Date.now();
+  });
+  let timer: ReturnType<typeof setInterval> | undefined;
+  onDestroy(() => clearInterval(timer));
+
+  const list = $derived(target.split(/[\s,]+/).filter(Boolean));
+  const chosen = $derived(PRESETS.find((p) => p.id === preset));
+  const run = $derived<ScanRun | undefined>(app.scans[shownIndex]);
+
+  // One-tap targets: the gateway, this device, its network, saved hosts and recent targets.
+  const suggestions = $derived.by(() => {
+    const s: { label: string; value: string }[] = [];
+    const n = app.net;
+    if (n?.gateway) s.push({ label: `Router · ${n.gateway}`, value: n.gateway });
+    if (n?.local_ip) s.push({ label: "This device", value: n.local_ip });
+    if (n?.cidr) s.push({ label: `Whole network · ${n.cidr}`, value: n.cidr });
+    for (const h of app.project.hosts.slice(0, 3)) s.push({ label: h.name || h.address, value: h.address });
+    for (const r of app.scans) {
+      const v = r.targets.join(", ");
+      if (!s.some((x) => x.value === v)) s.push({ label: v, value: v });
+      if (s.length >= 8) break;
+    }
+    return s;
+  });
+
+  async function go() {
+    if (!list.length || busy) return;
+    busy = true;
+    elapsed = 0;
+    runStart = 0;
+    const started = Date.now();
+    // The clock starts once the scope question (if any) is answered.
+    timer = setInterval(() => (elapsed = runStart ? Math.round((Date.now() - runStart) / 1000) : 0), 1000);
+    const ports = chosen ? chosen.ports : custom.trim();
+    const rows = await app.run<PortResult[]>(
+      "ports",
+      { targets: list, ports, banners, timeout_ms: chosen?.timeout ?? 800, parallel: chosen?.parallel ?? 256 },
+      list,
+      (r) => `${r.length} open port${r.length === 1 ? "" : "s"}`,
+    );
+    clearInterval(timer);
+    busy = false;
+    if (rows) {
+      app.scans = [{ targets: list, preset: chosen?.title ?? "Custom", ports, started, ms: Date.now() - (runStart || started), rows }, ...app.scans].slice(0, 20);
+      shownIndex = 0;
+      requestAnimationFrame(() => resultsEl?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    }
+  }
+
+  // Results, grouped by host.
+  const groups = $derived.by(() => {
+    const m = new Map<string, PortResult[]>();
+    for (const r of run?.rows ?? []) {
+      const k = r.host === r.ip ? r.ip : `${r.host} (${r.ip})`;
+      m.set(k, [...(m.get(k) ?? []), r]);
+    }
+    return [...m.entries()];
+  });
+  const riskyRows = $derived((run?.rows ?? []).filter((r) => RISKY[r.port]));
+  const hostCount = $derived(groups.length);
+
+  const serviceOf = (r: PortResult) =>
+    r.service || (r.banner.startsWith("HTTP/") ? "HTTP" : r.banner.startsWith("SSH-") ? "SSH" : /^220[ -]/.test(r.banner) ? "FTP or mail" : "Unknown service");
+  const isWeb = (r: PortResult) => /http/i.test(r.service) || r.banner.startsWith("HTTP/") || [80, 443, 8080, 8443, 8000, 8008, 8888, 5000, 5001, 9443].includes(r.port);
+  const isTls = (r: PortResult) => [443, 8443, 9443, 4443, 993, 995, 465, 636, 5001, 5986, 6443].includes(r.port) || /https|tls|ssl/i.test(r.service);
+  const url = (r: PortResult) => `${isTls(r) ? "https" : "http"}://${r.host.includes(":") ? `[${r.host}]` : r.host}${(isTls(r) ? r.port === 443 : r.port === 80) ? "" : `:${r.port}`}`;
+
+  async function addFindings() {
+    if (!run) return;
+    const checks = riskyRows.map((r) => ({ id: `port.${r.port}`, title: `${r.service || "Port " + r.port} open on ${r.host}`, severity: RISKY[r.port][1], detail: `${r.ip}:${r.port}${r.banner ? " · " + r.banner : ""}`, fix: RISKY[r.port][0] + " Close it, or limit it to trusted addresses." }));
+    const evidence = run.rows.map((r) => `${r.host} ${r.port}/tcp open ${r.service} ${r.banner}`).join("\n");
+    await app.addFindings(checks as never, run.targets.join(", "), "ports", evidence);
+  }
+  function csv() {
+    if (!run) return;
+    exportText("host,ip,port,service,ms,banner\n" + run.rows.map((r) => [r.host, r.ip, r.port, r.service, r.ms, JSON.stringify(r.banner)].join(",")).join("\n"), "ports.csv", "text/csv");
+  }
+  function saveHost(host: string, ip: string) {
+    const p = app.project;
+    if (p.hosts.some((h) => h.address === ip || h.address === host)) return app.toast(`${host} is already saved`);
+    p.hosts.push({ id: uid(), name: host, address: ip, port: 22, user: "", auth: "password", tags: [], notes: "" });
+    app.touch();
+    app.toast(`Saved ${host} to Hosts`, "success");
+  }
+  const secs = (ms: number) => (ms < 10000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms / 1000)} s`);
+</script>
+
+<div class="page">
+  <h1>Port scan</h1>
+
+  <form class="setup" onsubmit={(e) => { e.preventDefault(); go(); }}>
+    <label class="lbl" for="scan-target">Target</label>
+    <input id="scan-target" class="field big mono" placeholder="IP, name or range" bind:value={target} autocapitalize="off" autocomplete="off" spellcheck="false" />
+    {#if suggestions.length}
+      <div class="chips" role="group" aria-label="Suggested targets">
+        {#each suggestions as s (s.value)}
+          <button type="button" class="chip" class:on={target.trim() === s.value} onclick={() => (target = s.value)}>{s.label}</button>
+        {/each}
+      </div>
+    {/if}
+
+    <span class="lbl">What to scan</span>
+    <div class="presets" role="radiogroup" aria-label="Ports to scan">
+      {#each PRESETS as p (p.id)}
+        <button type="button" role="radio" aria-checked={preset === p.id} class="preset" class:on={preset === p.id} onclick={() => (preset = p.id)}>
+          <strong>{p.title}</strong><span>{p.text}</span>
+        </button>
+      {/each}
+      <button type="button" role="radio" aria-checked={preset === "custom"} class="preset" class:on={preset === "custom"} onclick={() => (preset = "custom")}>
+        <strong>Custom</strong><span>Your own list or range</span>
+      </button>
+    </div>
+    {#if preset === "custom"}
+      <input class="field big mono" bind:value={custom} aria-label="Ports" placeholder="22,80,443 or 1-1024" autocomplete="off" spellcheck="false" />
+    {/if}
+    <label class="opt"><span>Identify services <span class="muted">(read what each port says)</span></span><input type="checkbox" class="switch" bind:checked={banners} /></label>
+
+    <button class="btn primary start" disabled={busy || !list.length}>
+      {#if busy}<span class="spinner light"></span> Scanning… {elapsed} s{:else}<Icon name="radar" /> Start scan{/if}
+    </button>
+    <div class="hint">
+      <Where tool="ports" />
+      {#if chosen && !busy}<span class="muted">· {chosen.time} per host</span>{/if}
+      {#if list.some((t) => t.includes("/")) && preset === "full"}<span class="warn">· A full scan of a whole network takes a long time. Use Quick first.</span>{/if}
+    </div>
+  </form>
+
+  {#if run}
+    <section class="results" aria-label="Results" bind:this={resultsEl}>
+      <div class="res-head">
+        <div class="res-title">
+          <h2 class="mono">{run.targets.join(", ")}</h2>
+          <span class="muted">{run.preset} scan · {secs(run.ms)} · {new Date(run.started).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+        </div>
+      </div>
+      <div class="tiles">
+        <div class="tile"><strong>{run.rows.length}</strong><span>open port{run.rows.length === 1 ? "" : "s"}</span></div>
+        <div class="tile" class:bad={riskyRows.length}><strong>{riskyRows.length}</strong><span>risky</span></div>
+        <div class="tile"><strong>{hostCount}</strong><span>host{hostCount === 1 ? "" : "s"} with open ports</span></div>
+      </div>
+
+      {#each riskyRows as r (r.host + r.port)}
+        <div class="card risk">
+          <div class="risk-head"><span class="badge sev-{RISKY[r.port][1]}">{RISKY[r.port][1]}</span><strong>{r.service || "Port " + r.port} is open on {r.host} (port {r.port})</strong></div>
+          <span>{RISKY[r.port][0]} Close it, or limit it to trusted addresses.</span>
+        </div>
+      {/each}
+      {#if riskyRows.length}<button class="btn add" onclick={addFindings}><Icon name="warning" size={15} /> Add {riskyRows.length === 1 ? "this" : `these ${riskyRows.length}`} to findings</button>{/if}
+
+      {#if !run.rows.length}
+        <div class="card empty">No open ports found. The host may be off, behind a firewall, or not listening on these ports.</div>
+      {/if}
+      {#each groups as [host, rows] (host)}
+        <div class="host-head">
+          <h3 class="mono">{host}</h3>
+          <button class="btn sm plain" onclick={() => saveHost(rows[0].host, rows[0].ip)}>Save host</button>
+        </div>
+        <div class="card flush">
+          {#each rows as r (r.port)}
+            <div class="port">
+              <span class="num mono">{r.port}</span>
+              <span class="svc">
+                <strong>{serviceOf(r)}</strong>
+                {#if r.banner}<span class="banner mono">{r.banner}</span>{/if}
+              </span>
+              {#if RISKY[r.port]}<span class="badge sev-{RISKY[r.port][1]}">{RISKY[r.port][1]}</span>{/if}
+              <span class="port-actions">
+                {#if isWeb(r)}<button class="btn sm" onclick={() => openExternal(url(r))}>Open</button>{/if}
+                {#if isTls(r)}<button class="btn sm" onclick={() => app.go("tools", { tool: "tls", target: `${r.host}:${r.port}` })}>Check TLS</button>
+                {:else if isWeb(r)}<button class="btn sm" onclick={() => app.go("tools", { tool: "web", target: url(r) })}>Review</button>{/if}
+              </span>
+            </div>
+          {/each}
+        </div>
+      {/each}
+      <div class="toolbar-row">
+        <button class="btn" onclick={go} disabled={busy}>Scan again</button>
+        <button class="btn" onclick={csv} disabled={!run.rows.length}>Export CSV</button>
+      </div>
+    </section>
+  {/if}
+
+  {#if app.scans.length > 1}
+    <h2>Recent scans</h2>
+    <div class="card flush">
+      {#each app.scans as s, i (s.started)}
+        <button class="recent" class:on={i === shownIndex} onclick={() => (shownIndex = i)}>
+          <span class="mono">{s.targets.join(", ")}</span><span class="muted">{s.preset} · {s.rows.length} open</span>
+        </button>
+      {/each}
+    </div>
+  {/if}
+</div>
+
+<style>
+  .setup { display: flex; flex-direction: column; gap: 10px; }
+  .lbl { font-size: 13px; font-weight: 600; color: var(--secondary); margin-top: 4px; }
+  .big { height: 44px; font-size: 16px; padding: 0 12px; border-radius: 10px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { min-height: 34px; padding: 0 12px; border-radius: 17px; border: 1px solid var(--separator); background: var(--elevated); color: var(--label); font: inherit; font-size: 13px; cursor: pointer; }
+  .chip.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .preset { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; text-align: left; padding: 10px 12px; border-radius: 12px; border: 2px solid transparent; background: var(--elevated); box-shadow: var(--shadow-sm); color: var(--label); font: inherit; cursor: pointer; }
+  .preset strong { font-size: 15px; }
+  .preset span { font-size: 12px; color: var(--secondary); }
+  .preset.on { border-color: var(--accent); }
+  .preset.on strong { color: var(--accent); }
+  .opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 12px; background: var(--elevated); box-shadow: var(--shadow-sm); font-size: 14px; }
+  .start { height: 50px; font-size: 16px; font-weight: 600; border-radius: 12px; }
+  .hint { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; }
+  .warn { color: var(--orange-text); }
+  .results { display: flex; flex-direction: column; gap: 12px; }
+  .res-head { display: flex; align-items: flex-end; gap: 10px; }
+  .res-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .res-title h2 { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
+  .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .tile { background: var(--elevated); border-radius: 12px; box-shadow: var(--shadow-sm); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+  .tile strong { font-size: 24px; font-family: var(--font-display); }
+  .tile span { font-size: 12px; color: var(--secondary); }
+  .tile.bad { background: color-mix(in srgb, var(--orange) 16%, var(--elevated)); }
+  .tile.bad strong { color: var(--orange-text); }
+  .risk { display: flex; flex-direction: column; gap: 6px; line-height: 1.4; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--orange) 55%, transparent); }
+  .risk-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .add { align-self: flex-start; }
+  .results { scroll-margin-top: 12px; }
+  .host-head { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+  .host-head h3 { flex: 1; margin: 0; font-size: 15px; overflow-wrap: anywhere; }
+  .flush { padding: 0; overflow: hidden; }
+  .port { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 10px 16px; border-bottom: 0.5px solid var(--separator); }
+  .num { width: 56px; font-size: 17px; font-weight: 600; flex: none; }
+  .svc { flex: 1 1 160px; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .svc strong { font-size: 15px; }
+  .banner { font-size: 12px; color: var(--secondary); overflow-wrap: anywhere; }
+  .port-actions { display: flex; gap: 4px; margin-left: auto; }
+  .recent { display: flex; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: 8px 16px; border: 0; border-bottom: 0.5px solid var(--separator); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .recent.on { background: var(--accent-soft); }
+  .spinner.light { border-color: rgb(255 255 255 / 35%); border-top-color: #fff; }
+</style>

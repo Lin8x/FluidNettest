@@ -67,7 +67,7 @@
 </script>
 
 <div class="page">
-  <div class="toolbar-row"><h1>Hosts</h1><span class="grow"></span><button class="btn primary" onclick={add}><Icon name="plus" size={15} /> Add host</button></div>
+  <div class="toolbar-row"><h1>Hosts and SSH</h1><span class="grow"></span><button class="btn primary" onclick={add}><Icon name="plus" size={15} /> Add host</button></div>
   <p class="lead">Servers and devices you manage in "{app.project.name}". Passwords and keys are stored encrypted on this device and never synced.</p>
 
   {#if terminal}<Terminal host={terminal} onclose={() => (terminal = null)} />{/if}
@@ -121,7 +121,7 @@
       </tbody>
     </table>
   {:else if !editing}
-    <div class="empty">No hosts yet. Add one, or save devices from Discover.</div>
+    <div class="empty">No hosts yet. Add one, or save devices from Network › Devices.</div>
   {/if}
 
   {#if cmdHost}

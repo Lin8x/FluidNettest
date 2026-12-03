@@ -60,7 +60,7 @@
           <span class="t"><strong>{x.title}</strong><span class="muted">{x.target}</span></span>
         </button>
       {:else}
-        <div class="empty">No findings here. Run a check in the Toolkit or Audit and choose "Add to findings", or add one by hand.</div>
+        <div class="empty">No findings here. Run a port scan, a tool or a server audit and choose "Add to findings", or add one by hand.</div>
       {/each}
     </div>
     {#if f}

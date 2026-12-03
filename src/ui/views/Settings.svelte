@@ -15,7 +15,7 @@
 
 <div class="page">
   <h1>Settings</h1>
-  <div class="tabs" role="tablist">
+  <div class="tabs" role="tablist" aria-label="Settings sections">
     {#each [["general", "General"], ["agent", "Agent and sync"], ["backups", "Backups"], ["security", "Security"], ["about", "About and updates"]] as [id, label]}
       <button role="tab" aria-selected={tab === id} class:on={tab === id} onclick={() => (tab = id as typeof tab)}>{label}</button>
     {/each}
@@ -30,9 +30,9 @@
       </div>
       <div class="row"><label class="label" for="s-font">Terminal font size</label><input id="s-font" class="field" type="number" min="9" max="24" bind:value={prefs.terminalFontSize} onchange={savePrefs} style="width:80px" /></div>
       <div class="row"><label class="label" for="s-keep">Local backups to keep</label><input id="s-keep" class="field" type="number" min="1" max="500" bind:value={prefs.backupCount} onchange={savePrefs} style="width:80px" /></div>
-      <div class="row"><span class="label">Mobile background work</span>
-        <div><label><input type="checkbox" class="switch" bind:checked={prefs.mobileWifiOnly} onchange={savePrefs} /> Only on Wi-Fi</label> <label><input type="checkbox" class="switch" bind:checked={prefs.mobileChargingOnly} onchange={savePrefs} /> Only while charging</label></div>
-      </div>
+      <div class="row"><label class="label" for="s-pub">Show my public IP address<span class="muted sub">Asks Cloudflare (1.1.1.1) which address your traffic comes from.</span></label><input id="s-pub" type="checkbox" class="switch" bind:checked={prefs.publicIpLookup} onchange={savePrefs} /></div>
+      <div class="row"><label class="label" for="s-wifi">Background backups and sync only on Wi‑Fi<span class="muted sub">Phones and tablets</span></label><input id="s-wifi" type="checkbox" class="switch" bind:checked={prefs.mobileWifiOnly} onchange={savePrefs} /></div>
+      <div class="row"><label class="label" for="s-charge">Background backups and sync only while charging<span class="muted sub">Phones and tablets</span></label><input id="s-charge" type="checkbox" class="switch" bind:checked={prefs.mobileChargingOnly} onchange={savePrefs} /></div>
     </div>
     <p class="muted">Language: English. More languages can be added through the translation files in <span class="mono">src/i18n</span>.</p>
   {:else if tab === "agent"}
@@ -54,3 +54,7 @@
     <AboutUpdates />
   {/if}
 </div>
+
+<style>
+  .sub { display: block; font-size: 12px; }
+</style>
