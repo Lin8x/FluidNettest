@@ -6,6 +6,31 @@ All notable changes to FluidNettest are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- A new layout. Phones get a bottom tab bar (Network, Scan, Tools, Project, Settings) instead of
+  a hidden menu; wider screens get a sidebar grouped the same way. Tools are a searchable list
+  instead of a row of tab buttons, and Android's back button goes to the previous screen.
+- Port scans have their own screen: pick a target in one tap (your router, this device, your
+  whole network, saved hosts, recent targets) and a preset (Quick, Web, Remote access,
+  Databases, IoT and cameras, Full, Custom). Results are grouped by host, explain risky ports in
+  plain words, and link straight to the TLS check, website review or the service in a browser.
+- Ranges like 192.168.1.0/24 and 10.0.0.1-20 now work as port scan targets.
+- The first scan in a project with no scope asks once and adds your network to the scope,
+  instead of asking before every scan.
+- Bigger text and touch targets on phones; wide tables scroll inside themselves.
+
+### Added
+- The Network screen opens first and shows your network: local and public IP, gateway, DNS
+  servers, Wi-Fi or Ethernet, network range and all interfaces, with copy buttons, plus the
+  devices found on it. On Android the Wi-Fi name needs location access, asked for only when
+  you tap "Show Wi-Fi name". The public IP comes from Cloudflare and can be turned off in
+  Settings.
+
+### Fixed
+- Android: the menu opened as a see-through panel over the page, with its text on top of the
+  page's text.
+- Android: buttons stayed highlighted after being tapped.
+
 ## [0.1.1] - 2026-12-02
 
 ### Fixed

@@ -36,7 +36,7 @@ try {
   a.on("pageerror", (e) => errors.push(e.message));
   await a.goto(url);
   const labName = "Office audit";
-  await a.getByRole("button", { name: "Engagement", exact: true }).click();
+  await a.getByRole("button", { name: "Scope and report", exact: true }).click();
   await a.locator("#e-name").fill(labName);
   await a.locator("#e-client").fill("Secret client name");
   await signIn(a, "Create account");

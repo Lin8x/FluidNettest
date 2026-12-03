@@ -52,6 +52,14 @@ impl<R: Runtime> Native<R> {
     }
 }
 
+impl<R: Runtime> Native<R> {
+    /// Android: the active network's interface, gateway, DNS servers, private DNS, kind and
+    /// Wi-Fi name, from ConnectivityManager (the kernel tables are hidden from apps).
+    pub fn network_info(&self) -> Result<serde_json::Value, String> {
+        self.call::<serde_json::Value, _>("networkInfo", ())
+    }
+}
+
 pub trait NativeExt<R: Runtime> {
     fn native(&self) -> &Native<R>;
 }

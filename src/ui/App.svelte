@@ -13,28 +13,23 @@
   import Palette from "./components/Palette.svelte";
   import Toasts from "./components/Toasts.svelte";
   import WelcomeUpdate from "./components/WelcomeUpdate.svelte";
-  import Dashboard from "./views/Dashboard.svelte";
-  import Toolkit from "./views/Toolkit.svelte";
-  import Discover from "./views/Discover.svelte";
+  import Network from "./views/Network.svelte";
+  import Devices from "./views/Devices.svelte";
+  import Scan from "./views/Scan.svelte";
+  import Tools from "./views/Tools.svelte";
+  import Project from "./views/Project.svelte";
   import Hosts from "./views/Hosts.svelte";
   import Audit from "./views/Audit.svelte";
   import Findings from "./views/Findings.svelte";
   import Engagement from "./views/Engagement.svelte";
   import Settings from "./views/Settings.svelte";
   import { t } from "../i18n";
+  import { PARENT, SECTION_OF, SIDEBAR, TABS, TITLES, toolById } from "./nav";
 
-  const NAV: { view: View; icon: string; label: string }[] = [
-    { view: "dashboard", icon: "layers", label: t("nav.dashboard") },
-    { view: "toolkit", icon: "bolt", label: t("nav.toolkit") },
-    { view: "discover", icon: "network", label: t("nav.discover") },
-    { view: "hosts", icon: "terminal", label: t("nav.hosts") },
-    { view: "audit", icon: "server", label: t("nav.audit") },
-    { view: "findings", icon: "warning", label: t("nav.findings") },
-    { view: "engagement", icon: "doc", label: t("nav.engagement") },
-    { view: "settings", icon: "gear", label: t("nav.settings") },
-  ];
+  const VIEWS = Object.keys(TITLES) as View[];
+  // Addresses from before 0.2 keep working.
+  const OLD: Record<string, View> = { dashboard: "network", toolkit: "tools", discover: "devices" };
 
-  let navOpen = $state(false);
   let promptValue = $state("");
   const openCount = $derived(app.project.findings.filter((f) => f.status === "open").length);
 
@@ -61,20 +56,50 @@
     if (app.promptBox) promptValue = "";
   });
 
-  // Deep links: #/findings opens Findings; the view is kept in the address so reload keeps it.
+  // Deep links: #/findings opens Findings, #/tools/dns the DNS tool. Each screen is a history
+  // entry, so Android's back button and the browser's back go to the previous screen.
+  let pushed = 0;
   const fromHash = () => {
+    pushed = Math.max(0, pushed - 1);
     const v = location.hash.replace(/^#\/?/, "").split("/");
-    if (NAV.some((n) => n.view === v[0])) app.view = v[0] as View;
-    if (v[0] === "toolkit" && v[1]) app.toolkitTab = v[1];
+    let view = (OLD[v[0]] ?? v[0]) as View;
+    if (v[0] === "toolkit" && v[1] === "ports") view = "scan";
+    if (!VIEWS.includes(view)) return;
+    app.view = view;
+    app.tool = view === "tools" && v[1] && toolById(v[1]) ? v[1] : null;
   };
   fromHash();
+  pushed = 0;
+  let first = true;
   $effect(() => {
-    const h = `#/${app.view}${app.view === "toolkit" ? `/${app.toolkitTab}` : ""}`;
-    if (location.hash !== h) history.replaceState(null, "", h);
+    const h = `#/${app.view}${app.view === "tools" && app.tool ? `/${app.tool}` : ""}`;
+    if (location.hash === h) return;
+    if (first) history.replaceState(null, "", h);
+    else {
+      history.pushState(null, "", h);
+      pushed++;
+    }
+    first = false;
   });
+  $effect(() => {
+    // A new screen starts at the top.
+    void app.view;
+    void app.tool;
+    scroller?.scrollTo(0, 0);
+  });
+  let scroller = $state<HTMLElement>();
+
+  const section = $derived(SECTION_OF[app.view]);
+  const title = $derived(app.view === "tools" && app.tool ? toolById(app.tool)?.title ?? "Tools" : TITLES[app.view]);
+  const parent = $derived(app.view === "tools" && app.tool ? "tools" : PARENT[app.view]);
+  function back() {
+    if (pushed > 0) history.back();
+    else if (app.view === "tools") app.tool = null;
+    else if (parent) app.view = parent;
+  }
 
   onMount(() => {
-    window.addEventListener("hashchange", fromHash);
+    window.addEventListener("popstate", fromHash);
     void app.load();
 
     const timer = setInterval(() => {
@@ -133,7 +158,7 @@
       backupManager.stop();
       clearInterval(timer);
       window.removeEventListener("beforeunload", beforeUnload);
-      window.removeEventListener("hashchange", fromHash);
+      window.removeEventListener("popstate", fromHash);
     };
   });
 
@@ -149,13 +174,11 @@
       if (app.confirmBox) answerConfirm(false);
       else if (app.promptBox) answerPrompt(null);
       else if (app.palette) app.palette = false;
-      else navOpen = false;
     }
   }
 
   function go(v: View) {
-    app.view = v;
-    navOpen = false;
+    app.go(v);
   }
 
   async function newEngagement() {
@@ -175,54 +198,75 @@
 
 <svelte:window onkeydown={onKey} />
 
-<div class="shell" class:nav-open={navOpen}>
-  <aside class="side">
+<div class="shell">
+  <aside class="side" aria-label="Sidebar">
     <div class="brand">
       <img src="/icon.svg" alt="" width="26" height="26" />
       <span>FluidNettest</span>
     </div>
     <label class="eng">
-      <span class="sr">Engagement</span>
-      <select class="field" value={app.currentId} onchange={(e) => { app.currentId = (e.currentTarget as HTMLSelectElement).value; app.touch(); }}>
-        {#each app.projects as p (app.idOf(p))}<option value={app.idOf(p)}>{p.name}</option>{/each}
-      </select>
-      <button class="btn sm plain" title="New engagement" aria-label="New engagement" onclick={newEngagement}><Icon name="plus" size={15} /></button>
+      <span class="eng-label">Project</span>
+      <span class="eng-row">
+        <select class="field" value={app.currentId} onchange={(e) => { app.currentId = (e.currentTarget as HTMLSelectElement).value; app.touch(); }}>
+          {#each app.projects as p (app.idOf(p))}<option value={app.idOf(p)}>{p.name}</option>{/each}
+        </select>
+        <button class="btn sm plain icon" title="New project" aria-label="New project" onclick={newEngagement}><Icon name="plus" size={15} /></button>
+      </span>
     </label>
-    <nav>
-      {#each NAV as n (n.view)}
-        <button class:on={app.view === n.view} onclick={() => go(n.view)} aria-current={app.view === n.view ? "page" : undefined}>
-          <Icon name={n.icon} size={17} />
-          <span>{n.label}</span>
-          {#if n.view === "findings" && openCount}<span class="count">{openCount}</span>{/if}
-        </button>
+    <nav class="groups" aria-label="Main">
+      {#each SIDEBAR as g (g.title)}
+        <div class="group-nav">
+          <span class="group-title">{g.title}</span>
+          {#each g.items as n (n.view)}
+            <button class="nav-item" class:on={app.view === n.view} onclick={() => go(n.view)} aria-current={app.view === n.view ? "page" : undefined}>
+              <Icon name={n.icon} size={17} />
+              <span>{n.label}</span>
+              {#if n.view === "findings" && openCount}<span class="count">{openCount}</span>{/if}
+            </button>
+          {/each}
+        </div>
       {/each}
     </nav>
     <div class="foot">
-      <button class="btn sm plain" onclick={() => (app.palette = true)}><Icon name="search" size={14} /> Search <kbd>{mod}K</kbd></button>
+      <button class="nav-item" onclick={() => (app.palette = true)}><Icon name="search" size={17} /> <span>Search</span> <kbd>{mod}K</kbd></button>
+      <button class="nav-item" class:on={app.view === "settings"} onclick={() => go("settings")} aria-current={app.view === "settings" ? "page" : undefined}><Icon name="gear" size={17} /> <span>{t("nav.settings")}</span></button>
       <WelcomeUpdate />
     </div>
   </aside>
-  <!-- svelte-ignore a11y_click_events_have_key_events -->
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="scrim-nav" onclick={() => (navOpen = false)}></div>
 
-  <main class="content scroll">
+  <div class="main">
     <header class="mobile-bar">
-      <button class="btn sm plain" aria-label="Menu" onclick={() => (navOpen = !navOpen)}><Icon name="sidebar" size={18} /></button>
-      <span>{NAV.find((n) => n.view === app.view)?.label}</span>
-      <button class="btn sm plain" aria-label="Search" onclick={() => (app.palette = true)}><Icon name="search" size={18} /></button>
+      {#if parent}
+        <button class="bar-btn" aria-label="Back" onclick={back}><Icon name="chevronLeft" size={22} /></button>
+      {:else}
+        <span class="bar-btn" aria-hidden="true"></span>
+      {/if}
+      <span class="bar-title">{title}</span>
+      <button class="bar-btn" aria-label="Search" onclick={() => (app.palette = true)}><Icon name="search" size={20} /></button>
     </header>
-    {#if !app.loaded}
-      <p class="muted pad">{t("app.opening")}</p>
-    {:else if app.view === "dashboard"}<Dashboard />
-    {:else if app.view === "toolkit"}<Toolkit />
-    {:else if app.view === "discover"}<Discover />
-    {:else if app.view === "hosts"}<Hosts />
-    {:else if app.view === "audit"}<Audit />
-    {:else if app.view === "findings"}<Findings />
-    {:else if app.view === "engagement"}<Engagement />
-    {:else}<Settings />{/if}
-  </main>
+    <main class="content scroll" bind:this={scroller}>
+      {#if !app.loaded}
+        <p class="muted pad">{t("app.opening")}</p>
+      {:else if app.view === "network"}<Network />
+      {:else if app.view === "devices"}<Devices />
+      {:else if app.view === "scan"}<Scan />
+      {:else if app.view === "tools"}<Tools />
+      {:else if app.view === "project"}<Project />
+      {:else if app.view === "hosts"}<Hosts />
+      {:else if app.view === "audit"}<Audit />
+      {:else if app.view === "findings"}<Findings />
+      {:else if app.view === "engagement"}<Engagement />
+      {:else}<Settings />{/if}
+    </main>
+    <nav class="tabbar" aria-label="Sections">
+      {#each TABS as tab (tab.section)}
+        <button class="tab" class:on={section === tab.section} aria-current={section === tab.section ? "page" : undefined} onclick={() => go(tab.view)}>
+          <span class="tab-icon"><Icon name={tab.icon} size={24} stroke={section === tab.section ? 2.1 : 1.7} />{#if tab.section === "project" && openCount}<span class="dot-count">{openCount}</span>{/if}</span>
+          <span>{tab.label}</span>
+        </button>
+      {/each}
+    </nav>
+  </div>
 </div>
 
 {#if app.palette}<Palette />{/if}
@@ -263,14 +307,15 @@
     height: 100%;
   }
   .side {
-    width: 232px;
+    width: 236px;
     flex: none;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 14px;
     padding: 14px 10px;
-    border-right: 1px solid var(--border);
-    background: var(--panel);
+    border-right: 1px solid var(--separator);
+    background: var(--surface-solid);
+    overflow-y: auto;
   }
   .brand {
     display: flex;
@@ -278,9 +323,19 @@
     gap: 9px;
     font-weight: 650;
     font-size: 15px;
-    padding: 0 6px 4px;
+    padding: 0 6px;
   }
   .eng {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 0 4px;
+  }
+  .eng-label {
+    font-size: 11px;
+    color: var(--secondary);
+  }
+  .eng-row {
     display: flex;
     gap: 4px;
     align-items: center;
@@ -289,31 +344,49 @@
     flex: 1;
     min-width: 0;
   }
-  nav {
+  .groups {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 14px;
     flex: 1;
   }
-  nav button {
+  .group-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .group-title {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--secondary);
+    padding: 0 10px 4px;
+  }
+  .nav-item {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 8px 10px;
+    min-height: 32px;
+    padding: 0 10px;
     border: 0;
     border-radius: 8px;
     background: transparent;
     color: inherit;
     font: inherit;
+    font-size: 13.5px;
     text-align: left;
     cursor: pointer;
   }
-  nav button:hover {
-    background: color-mix(in srgb, var(--accent) 8%, transparent);
-  }
-  nav button.on {
-    background: color-mix(in srgb, var(--accent) 15%, transparent);
+  .nav-item.on {
+    background: var(--accent-soft);
     color: var(--accent);
+    font-weight: 600;
+  }
+  @media (hover: hover) {
+    .nav-item:not(.on):hover {
+      background: var(--fill);
+    }
   }
   .count {
     margin-left: auto;
@@ -326,31 +399,31 @@
   .foot {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 1px;
   }
   kbd {
     margin-left: auto;
     font-size: 11px;
     opacity: 0.7;
   }
-  .content {
+  .main {
     flex: 1;
     min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .content {
+    flex: 1;
+    min-height: 0;
     overflow: auto;
+    overscroll-behavior: contain;
   }
   .pad {
     padding: 24px;
   }
   .mobile-bar,
-  .scrim-nav {
+  .tabbar {
     display: none;
-  }
-  .sr {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
   }
   .modal-scrim {
     position: fixed;
@@ -382,35 +455,82 @@
   }
   @media (max-width: 760px) {
     .side {
-      position: fixed;
-      inset: 0 auto 0 0;
-      z-index: 1200;
-      transform: translateX(-100%);
-      transition: transform 0.18s;
-      padding-top: calc(14px + env(safe-area-inset-top));
-    }
-    .nav-open .side {
-      transform: none;
-    }
-    .nav-open .scrim-nav {
-      display: block;
-      position: fixed;
-      inset: 0;
-      z-index: 1100;
-      background: rgb(0 0 0 / 30%);
+      display: none;
     }
     .mobile-bar {
       display: flex;
+      flex: none;
       align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: calc(6px + env(safe-area-inset-top)) 8px 6px;
-      border-bottom: 1px solid var(--border);
-      position: sticky;
-      top: 0;
-      background: var(--panel);
-      z-index: 5;
+      gap: 4px;
+      height: 52px;
+      padding: env(safe-area-inset-top) 4px 0;
+      border-bottom: 0.5px solid var(--separator);
+      background: var(--surface-solid);
+    }
+    .bar-title {
+      flex: 1;
+      text-align: center;
       font-weight: 600;
+      font-size: 17px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .bar-btn {
+      width: 44px;
+      height: 44px;
+      flex: none;
+      display: grid;
+      place-items: center;
+      border: 0;
+      border-radius: 22px;
+      background: transparent;
+      color: var(--accent);
+    }
+    .tabbar {
+      display: grid;
+      flex: none;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      padding: 4px 2px calc(4px + env(safe-area-inset-bottom));
+      border-top: 0.5px solid var(--separator);
+      background: var(--surface-solid);
+    }
+    .tab {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      min-height: 52px;
+      border: 0;
+      background: transparent;
+      color: var(--secondary);
+      font: inherit;
+      font-size: 11px;
+      font-weight: 500;
+    }
+    .tab.on {
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .tab-icon {
+      position: relative;
+      display: grid;
+    }
+    .dot-count {
+      position: absolute;
+      top: -4px;
+      right: -10px;
+      min-width: 16px;
+      height: 16px;
+      padding: 0 4px;
+      border-radius: 8px;
+      background: var(--red);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
     }
   }
 </style>

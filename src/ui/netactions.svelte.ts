@@ -1,0 +1,68 @@
+// Actions shared by the Network, Devices and Scan screens.
+import { app, type Device } from "./state.svelte";
+import { prefs } from "./prefs.svelte";
+import { isMobileApp, isIOS } from "./mobile";
+
+const finding = $state({ busy: false });
+export const discoverState = finding;
+
+/** Finds the devices on a range, or on this device's own network when none is given. */
+export async function findDevices(range = ""): Promise<void> {
+  if (finding.busy) return;
+  finding.busy = true;
+  try {
+    let targets = range.trim();
+    if (!targets) {
+      if (app.net?.cidr) targets = app.net.cidr;
+      else {
+        const nets = await app.run<{ cidr: string }[]>("local_networks", {}, []);
+        targets = (nets ?? []).map((n) => n.cidr).join(", ");
+      }
+      if (!targets) {
+        app.toast("This device isn't on a local network. Enter a range, like 192.168.1.0/24.", "error");
+        return;
+      }
+    }
+    const scope = targets.split(/[\s,]+/).filter(Boolean);
+    const r = await app.run<{ targets: string; scanned: number; devices: Device[] }>("discover", { targets }, scope, (x) => `${x.devices.length} devices in ${x.targets}`);
+    if (r) app.devices = { range: r.targets, scanned: r.scanned, time: Date.now(), list: sortDevices(r.devices) };
+  } finally {
+    finding.busy = false;
+  }
+}
+
+const ipNum = (ip: string) => ip.split(".").reduce((n, p) => n * 256 + (Number(p) || 0), 0);
+export function sortDevices(list: Device[]): Device[] {
+  return [...list].sort((a, b) => ipNum(a.ip) - ipNum(b.ip));
+}
+
+export async function copy(text: string, what = "Copied") {
+  try {
+    await navigator.clipboard.writeText(text);
+    app.toast(`${what}: ${text}`, "success");
+  } catch {
+    app.toast("Couldn't copy. Select the text and copy it instead.", "error");
+  }
+}
+
+/** Android only shares the Wi-Fi name with apps that have location access. */
+export const canAskWifiName = isMobileApp && !isIOS;
+
+export async function askWifiName() {
+  try {
+    const { invoke } = await import("@tauri-apps/api/core");
+    const r = await invoke<Record<string, string>>("plugin:fnt-native|request_permissions", { permissions: ["location"] });
+    if (r?.location !== "granted") {
+      app.toast("Android only shows the Wi-Fi name to apps with location access. You can allow it later in the app's settings.");
+      return;
+    }
+    await app.refreshNetwork(prefs.publicIpLookup);
+    if (!app.net?.ssid) app.toast("Android didn't share the Wi-Fi name. Location may be turned off on this phone.");
+  } catch (e) {
+    app.toast(String(e), "error");
+  }
+}
+
+export function scanTarget(target: string) {
+  app.go("scan", { target });
+}

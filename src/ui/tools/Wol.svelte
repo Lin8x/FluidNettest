@@ -1,7 +1,7 @@
 <script lang="ts">
   import { app } from "../state.svelte";
   import Where from "./Where.svelte";
-  let mac = $state("");
+  let mac = $state(app.take("wol"));
   let broadcast = $state("");
   let busy = $state(false);
   async function go() {

@@ -2,7 +2,7 @@
   import { app } from "../state.svelte";
   import Where from "./Where.svelte";
   interface Summary { query: string; kind: string; name: string; handle: string; status: string[]; events: [string, string][]; entities: [string, string][]; nameservers: string[]; country: string; range: string; raw: unknown }
-  let q = $state("");
+  let q = $state(app.take("rdap"));
   let busy = $state(false);
   let r = $state<Summary | null>(null);
   async function go() {

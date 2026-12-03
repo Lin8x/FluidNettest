@@ -17,6 +17,7 @@ pub mod domain;
 #[cfg(feature = "ffi")]
 pub mod ffi;
 pub mod http;
+pub mod netinfo;
 pub mod oui;
 pub mod ports;
 pub mod rdap;

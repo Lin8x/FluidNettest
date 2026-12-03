@@ -10,8 +10,54 @@ type Res<T> = Result<T, String>;
 
 /// Runs one engine tool. The interface checks scope and asks for confirmation before active tools.
 #[tauri::command]
-pub async fn tool(name: String, args: serde_json::Value) -> Res<serde_json::Value> {
-    fnt_core::tools::call(&name, args).await
+pub async fn tool(app: AppHandle, name: String, args: serde_json::Value) -> Res<serde_json::Value> {
+    let out = fnt_core::tools::call(&name, args).await?;
+    if name == "network_info" {
+        return Ok(with_mobile_network(&app, out));
+    }
+    Ok(out)
+}
+
+/// Android hides the routing table and resolv.conf from apps: fills in the gateway, DNS servers,
+/// network kind and Wi-Fi name from ConnectivityManager.
+#[allow(unused_variables, unused_mut)]
+fn with_mobile_network(app: &AppHandle, mut out: serde_json::Value) -> serde_json::Value {
+    #[cfg(target_os = "android")]
+    {
+        use tauri_plugin_fnt_native::NativeExt;
+        if let Ok(m) = app.native().network_info() {
+            let s = |k: &str| {
+                m.get(k)
+                    .and_then(|v| v.as_str())
+                    .filter(|v| !v.is_empty())
+                    .map(String::from)
+            };
+            for (from, to) in [
+                ("gateway", "gateway"),
+                ("privateDns", "private_dns"),
+                ("kind", "kind"),
+                ("ssid", "ssid"),
+                ("interface", "primary"),
+            ] {
+                if let Some(v) = s(from) {
+                    out[to] = v.into();
+                }
+            }
+            if let Some(a) = s("address") {
+                out["local_ip"] = a.clone().into();
+                if let Some(p) = m.get("prefix").and_then(|p| p.as_u64()) {
+                    if let Ok(ip) = a.parse::<std::net::Ipv4Addr>() {
+                        let mask = if p == 0 { 0 } else { u32::MAX << (32 - p.min(32)) };
+                        out["cidr"] = format!("{}/{p}", std::net::Ipv4Addr::from(u32::from(ip) & mask)).into();
+                    }
+                }
+            }
+            if let Some(d) = m.get("dns").and_then(|d| d.as_array()).filter(|d| !d.is_empty()) {
+                out["dns"] = serde_json::Value::Array(d.clone());
+            }
+        }
+    }
+    out
 }
 
 // ------------------------------------------------------------------ workspace

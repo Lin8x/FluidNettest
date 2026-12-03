@@ -39,7 +39,7 @@
 </script>
 
 <div class="page">
-  <h1>Audit</h1>
+  <h1>Server audit</h1>
   <p class="lead">A read-only review of a Linux server or its Docker containers over SSH. Nothing is installed or changed on the server. Connect as root for the most complete results.</p>
   <form class="toolbar-row" onsubmit={(e) => { e.preventDefault(); go(); }}>
     <div class="segmented">

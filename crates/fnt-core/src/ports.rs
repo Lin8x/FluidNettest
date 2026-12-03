@@ -228,6 +228,7 @@ pub fn clean_banner(raw: &[u8]) -> String {
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct ScanOptions {
+    /// Host names, addresses, CIDR ranges or IPv4 ranges.
     pub targets: Vec<String>,
     pub ports: String,
     #[serde(default = "default_timeout")]
@@ -252,9 +253,28 @@ fn yes() -> bool {
 
 pub const MAX_PROBES: usize = 70_000;
 
+/// A CIDR range (192.168.1.0/24) or IPv4 range (10.0.0.1-20) becomes its addresses; host names
+/// (which may contain dashes) and single addresses stay as they are.
+pub fn expand_target(t: &str) -> Res<Vec<String>> {
+    let t = t.trim();
+    let ip_range = t
+        .split_once('-')
+        .is_some_and(|(a, _)| a.parse::<std::net::Ipv4Addr>().is_ok());
+    if t.contains('/') || ip_range {
+        crate::calc::expand_targets(t, 4096)
+    } else {
+        Ok(vec![t.to_string()])
+    }
+}
+
 /// Checks every port on every target. Results are sorted by host and port.
 pub async fn scan(o: ScanOptions) -> Res<Vec<PortResult>> {
     let ports = parse_ports(&o.ports)?;
+    let mut targets = Vec::new();
+    for t in &o.targets {
+        targets.extend(expand_target(t)?);
+    }
+    let o = ScanOptions { targets, ..o };
     if o.targets.is_empty() {
         return Err("Add a target to check.".into());
     }
@@ -367,6 +387,13 @@ pub async fn grab(host: &str, port: u16) -> Res<String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn expands_ranges_not_names() {
+        assert_eq!(super::expand_target("my-nas.lan").unwrap(), vec!["my-nas.lan"]);
+        assert_eq!(super::expand_target("10.0.0.1-3").unwrap().len(), 3);
+        assert_eq!(super::expand_target("192.168.1.0/30").unwrap().len(), 2);
+    }
+
     use super::*;
 
     #[test]

@@ -3,7 +3,7 @@
   import Where from "./Where.svelte";
   interface Answer { name: string; type: string; ms: number; error?: string; records: { name: string; type: string; ttl: number; data: string }[] }
   const TYPES = ["A", "AAAA", "CNAME", "MX", "NS", "TXT", "SOA", "CAA", "SRV", "PTR", "DS", "DNSKEY", "HTTPS"];
-  let name = $state("");
+  let name = $state(app.take("dns"));
   let types = $state<string[]>(["A", "AAAA", "MX", "TXT", "NS"]);
   let server = $state("system");
   let custom = $state("");

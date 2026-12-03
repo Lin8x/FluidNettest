@@ -8,6 +8,9 @@ Everything FluidNettest's own native code offers.
 - `allow-signing-cert`
 - `allow-install-apk`
 - `allow-schedule-background`
+- `allow-network-info`
+- `allow-check-permissions`
+- `allow-request-permissions`
 - `allow-register-listener`
 - `allow-remove-listener`
 
@@ -19,6 +22,32 @@ Everything FluidNettest's own native code offers.
 <th>Description</th>
 </tr>
 
+
+<tr>
+<td>
+
+`fnt-native:allow-check-permissions`
+
+</td>
+<td>
+
+Enables the check_permissions command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`fnt-native:deny-check-permissions`
+
+</td>
+<td>
+
+Denies the check_permissions command without any pre-configured scope.
+
+</td>
+</tr>
 
 <tr>
 <td>
@@ -75,6 +104,32 @@ Denies the install_source command without any pre-configured scope.
 <tr>
 <td>
 
+`fnt-native:allow-network-info`
+
+</td>
+<td>
+
+Enables the network_info command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`fnt-native:deny-network-info`
+
+</td>
+<td>
+
+Denies the network_info command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `fnt-native:allow-register-listener`
 
 </td>
@@ -120,6 +175,32 @@ Enables the remove_listener command without any pre-configured scope.
 <td>
 
 Denies the remove_listener command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`fnt-native:allow-request-permissions`
+
+</td>
+<td>
+
+Enables the request_permissions command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`fnt-native:deny-request-permissions`
+
+</td>
+<td>
+
+Denies the request_permissions command without any pre-configured scope.
 
 </td>
 </tr>

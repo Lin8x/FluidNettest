@@ -2,7 +2,7 @@
   import { app } from "../state.svelte";
   import Where from "./Where.svelte";
   interface Ping { host: string; ip: string; port: number; times: (number | null)[]; sent: number; received: number; min: number | null; avg: number | null; max: number | null }
-  let host = $state(app.handoff?.tool === "ping" ? app.handoff.target : "");
+  let host = $state(app.take("ping"));
   let port = $state(443);
   let count = $state(5);
   let busy = $state(false);
