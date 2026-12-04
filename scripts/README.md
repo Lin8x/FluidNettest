@@ -14,7 +14,7 @@ Plain bash scripts for testing and releasing. Run them from anywhere.
 | `./scripts/check.sh [--fast]` | Everything CI checks (types, tests, build, Rust fmt/clippy/tests) |
 | `./scripts/build.sh [web\|app\|deb\|rpm\|appimage\|dmg\|msi\|nsis\|release\|server\|docker\|android\|ios\|ios-xcode]` | Build the web app, installers, the server, the image or the phone apps |
 | `./scripts/android.sh`, `./scripts/ios.sh` | Set up and build the Android and iOS projects |
-| `./scripts/android-test.sh [--no-build] [--avd NAME] [--window] [--keep]` | Build the APK and launch-test it in an Android emulator (boots one headless if no device is connected), like the CI Android launch test; results in `release/android-test/` |
+| `./scripts/android-test.sh [--no-build] [--full] [--avd NAME] [--headless] [--stop]` | Open the Android emulator in a window, build the app for it (just its CPU type) while it boots, install and open it, then run the CI launch check; results in `release/android-test/` |
 | `./scripts/size.sh` | Show the web bundle size |
 | `./scripts/docker.sh [up\|pull\|down\|logs\|test]` | Run or smoke-test the container |
 | `./scripts/backup-it.sh [--keep]` | Test S3, WebDAV, SFTP and FTP backups against servers in Docker |
