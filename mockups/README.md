@@ -11,7 +11,7 @@ stale, trust the real app instead, then update the mockup or mark it superseded.
 
 | Mockup | What it covers | Status | Approved | Link |
 | --- | --- | --- | --- | --- |
-| _None yet_ | | | | |
+| [app-overview](app-overview/) | The whole app: current screens plus planned features | draft | | [Open](https://claude.ai/artifact/6mjoPLTpGwkeGvSrxfWGuA) |
 
 ## How it works
 

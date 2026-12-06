@@ -1,0 +1,31 @@
+{
+  "name": "app-overview",
+  "title": "Whole app: current screens plus the planned roadmap",
+  "artifact": "https://claude.ai/artifact/6mjoPLTpGwkeGvSrxfWGuA",
+  "status": "draft",
+  "approved": null,
+  "app_version": "0.1.1",
+  "commit": "efec0207e245d81b2d07e14e113699b851a096cc",
+  "sources": [
+    "src/ui/App.svelte",
+    "src/ui/nav.ts",
+    "src/ui/styles.css",
+    "src/ui/views/**",
+    "src/ui/tools/**",
+    "src/ui/components/**"
+  ],
+  "screens": [
+    "Network (my network, devices, network map)",
+    "Port scan (targets, presets, scope question, progress, results)",
+    "Tools (current: ping, Wake-on-LAN, TLS, website security, HTTP request, DNS, domain and email, RDAP, subnet; planned: traceroute, speed test, passive recon, Wi-Fi survey, Bluetooth, cellular, NFC, app traffic, pcap viewer, VPN/DNS leak test, breach check, default credentials, vulnerability feed)",
+    "Project (switcher, findings and finding detail with CVSS and evidence, hosts and SSH terminal, server and Docker audit, monitoring, scope and report, imports)",
+    "Settings (general, Agent and sync, backups, security and privacy, integrations, about and updates)",
+    "Command palette, sheets, toasts; loading, empty and error states; Android, iPhone, desktop and browser variants"
+  ],
+  "superseded_by": null,
+  "notes": [
+    "Draft 1: covers what the app has at 0.1.1 plus the v0.1.x to v0.4 roadmap from the product plan; planned items carry a purple 'Planned vX' tag",
+    "Keeps the 5 bottom tabs on phones and the grouped sidebar on desktop from the redesign",
+    "Settings becomes a list that opens sub-pages, instead of a row of pill tabs"
+  ]
+}
