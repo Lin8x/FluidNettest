@@ -399,3 +399,19 @@ button.list-row:hover { background: var(--fill); }
 .term-full .keybar { padding: 8px; background: var(--canvas); }
 .mk-help ul { margin: 0 0 4px; padding-left: 18px; }
 .mk-help li { margin: 3px 0; }
+.quick { display: flex; align-items: center; gap: 12px; border: 0; cursor: pointer; text-align: left; color: inherit; background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 14%, var(--elevated)), var(--elevated)); }
+.quick .ticon { background: var(--accent); color: #fff; }
+.quick .txt { display: flex; flex-direction: column; gap: 2px; }
+.quick .txt strong { font-size: 16px; }
+.quick .txt .sub { font-size: 12px; color: var(--secondary); }
+.quick > svg.i:last-child { color: var(--tertiary); width: 16px; }
+.pin { width: 36px; height: 36px; color: var(--tertiary); }
+.pin.on { color: var(--accent); }
+.pin svg.i { width: 17px; height: 17px; }
+.temp-bar { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 16px; background: color-mix(in srgb, var(--orange) 18%, var(--canvas)); color: var(--orange-text); font-size: 13px; font-weight: 600; flex: none; }
+.temp-bar svg.i { width: 16px; height: 16px; }
+.chips.scroll-x { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.chips.scroll-x .chip { flex: none; }
+.sort { border: 0; background: var(--fill); border-radius: 8px; min-height: 30px; padding: 0 8px; font-size: 13px; color: var(--label); }
+.quick-btn { min-height: 40px; }
+.here { align-items: center; }

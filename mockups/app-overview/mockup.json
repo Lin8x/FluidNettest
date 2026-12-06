@@ -15,7 +15,7 @@
     "src/ui/components/**"
   ],
   "screens": [
-    "Projects (start screen: project cards, new project from a template)",
+    "Projects (start screen: search by name, client, IP or range; filters, sort, pins, show all; quick test; new project from a template)",
     "Overview tab (scope, your network, find devices, devices and saved logins in one list, alerts, recent activity)",
     "Device (ports, login, findings, terminal, audit of server/Docker/updates, watching)",
     "Scan tab (targets, presets, scope question, progress, results)",
@@ -33,6 +33,8 @@
     "Devices and saved hosts are one list; terminal, audit and monitoring live on each device",
     "Packet capture and inspection are built in, Wireshark-style; Wireshark is never needed (Android: VPN slot, no root)",
     "Every feature has to work on Android; each tool says how it works there",
-    "Settings is one page instead of nested sub-pages"
+    "Settings is one page instead of nested sub-pages",
+    "Draft 3 (Dan, 6 Dec): Projects screen built for 40+ projects with search, filter chips, sort and pins; the project switcher searches too",
+    "Quick test: an empty scratch project that isn't saved; leaving it asks to discard it or keep it as a project"
   ]
 }

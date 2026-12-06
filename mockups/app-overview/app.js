@@ -17,6 +17,7 @@ Object.assign(ICONS, {
   user: "M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4.5 20.5c1-3.6 4-5.5 7.5-5.5s6.5 1.9 7.5 5.5",
   packet: "M4 7l8-3.5L20 7v10l-8 3.5L4 17zM4 7l8 3.5L20 7M12 10.5v10",
   battery: "M3.5 8h15v8h-15zM20.5 10.5v3M6 10.5h5v3H6z",
+  pin: "M9 4h6l-1 5 3 3v1.5H7V12l3-3zM12 13.5V20",
 });
 
 const ic = (n, cls = "") => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n] || ICONS.info}"/></svg>`;
@@ -240,14 +241,20 @@ const S = {
     { id: 2, name: "Nextcloud", kind: "WebDAV", where: "cloud.maplehouse.example", sched: "Every 6 hours", last: "Failed 2 times: 401 Unauthorized", ok: false, on: true },
   ],
   bdraft: null,
+  projQ: "",
+  projFilter: "all",
+  projSort: "recent",
+  projMore: false,
+  scratchFindings: [],
+  scratchFound: false,
   scopeAsked: false,
   watch: { "192.168.50.10": true },
 };
 
 const proj = () => PROJECTS.find((p) => p.id === S.project);
-const projFindings = () => (S.project === "homelab" ? FINDINGS : []);
+const projFindings = () => (S.project === "homelab" ? FINDINGS : S.project === "scratch" ? S.scratchFindings : []);
 const openFindings = () => projFindings().filter((f) => f.status === "open");
-const projDevices = () => (S.project === "homelab" ? DEVICES : []);
+const projDevices = () => (S.project === "homelab" || (S.project === "scratch" && S.scratchFound) ? DEVICES : []);
 const wide = () => window.innerWidth >= 760;
 const layout = () => (S.frame === "desktop" && wide() ? "desktop" : "phone");
 const usesAgent = () => S.platform === "ios" || S.platform === "browser";
@@ -266,9 +273,9 @@ function back() {
   if (S.palette) { S.palette = null; return render(); }
   if (S.sheet) { S.sheet = null; return render(); }
   if (S.term.open) { S.term.open = false; return render(); }
-  if (S.stack.length) S.route = S.stack.pop();
+  if (S.stack.length) { if (S.project === "scratch" && S.stack.at(-1).v === "projects") return ACT.allProjects(); S.route = S.stack.pop(); }
   else if (VIEWS[S.route.v].parent) S.route = { v: VIEWS[S.route.v].parent, a: null };
-  else if (S.route.v !== "projects") S.route = { v: "projects", a: null };
+  else if (S.route.v !== "projects") { if (S.project === "scratch") return ACT.allProjects(); S.route = { v: "projects", a: null }; }
   else { toast("Back on the Projects screen closes the app"); return; }
   syncHash();
   render();
@@ -280,7 +287,7 @@ function syncHash() {
 }
 function toast(text, kind = "") {
   const t = { id: Math.random(), text, kind };
-  S.toasts.push(t);
+  S.toasts = [...S.toasts.slice(-1), t];
   render();
   setTimeout(() => { S.toasts = S.toasts.filter((x) => x !== t); render(); }, 2600);
 }
@@ -304,20 +311,57 @@ const PRESET_TIME = { quick: "~5 s", full: "1 to 4 min" };
 
 /* ------------------------------------------------------------------ Projects */
 
+// 40 made-up projects, so search, filters and sorting can be tried at a realistic size.
+(() => {
+  const clients = ["Alder & Finch Law", "Brightwater Clinic", "Cobalt Bakery", "Dunmore Logistics", "Elmstead School", "Fernhill Vets", "Granite Peak Hotel", "Harbor Lane Dental", "Ironwood Gym", "Juniper Accounting", "Kestrel Architects", "Lumen Print Shop", "Marigold Florist", "Northgate Library", "Oakridge Pharmacy", "Pebble Creek Farm", "Quarry Street Cafe", "Redwood Realty", "Saltmarsh Brewery", "Tidewater Marina", "Upland Insurance", "Vantage Car Repair", "Willow Spa"];
+  const servers = ["Web servers (prod)", "Staging VMs", "Proxmox cluster", "Backup NAS", "Mail relay", "Game servers"];
+  const homes = ["Parents' house", "Cabin network", "Guest Wi‑Fi", "IoT VLAN", "Lab VLAN 30", "Garage cameras", "Old router teardown", "CTF practice"];
+  let i = 0;
+  const add = (name, kind, extra) => { i++; PROJECTS.push({ id: "g" + i, name, kind, client: kind === "Client engagement" ? name : "", scope: [`10.${20 + i}.0.0/24`], exclude: [], devices: 3 + ((i * 7) % 60), age: 1 + ((i * 5) % 120), findings: i % 3 ? { [["high", "medium", "low"][i % 3]]: 1 + (i % 4) } : {}, ...extra }); };
+  clients.forEach((c, n) => add(c, "Client engagement", { archived: n % 6 === 5 }));
+  servers.forEach((s) => add(s, "Servers"));
+  homes.forEach((h, n) => add(h, "Home network", { archived: n === 6 }));
+  Object.assign(PROJECTS[0], { age: 0, pinned: true });
+  Object.assign(PROJECTS[1], { age: 1, pinned: true });
+  Object.assign(PROJECTS[2], { age: 3, kind: "Servers" });
+})();
+const ago = (d) => (d === 0 ? "4 min ago" : d === 1 ? "yesterday" : d < 7 ? `${d} days ago` : d < 60 ? `${Math.round(d / 7)} weeks ago` : `${Math.round(d / 30)} months ago`);
+const projScope = (p) => (p.id === "homelab" && S.scopeAsked ? [NET.cidr] : p.scope);
+const findCount = (p) => (p.id === "homelab" ? openFindings().length : Object.values(p.findings || {}).reduce((a, b) => a + b, 0));
+function worstSev(p) {
+  const f = p.id === "homelab" ? openFindings().map((x) => x.sev) : Object.keys(p.findings || {});
+  return ["critical", "high", "medium", "low"].find((k) => f.includes(k)) || "info";
+}
+function projSev(p) {
+  return p.id === "homelab" ? countSev(openFindings()) : Object.entries(p.findings || {}).map(([k, n]) => `<span class="badge sev-${k}">${n} ${k}</span>`).join("");
+}
+function projRow(p) {
+  return `<div class="list-row" role="button" tabindex="0" data-act="openProject" data-id="${p.id}"><span class="ticon">${ic(p.kind === "Client engagement" ? "doc" : p.kind === "Servers" || p.kind === "Office network" ? "server" : "wifi")}</span><span class="txt"><strong>${esc(p.name)}${p.archived ? ' <span class="muted" style="font-weight:500">· archived</span>' : ""}</strong><span class="sub">${esc(p.kind || "Project")} · ${ago(p.age)} · <span class="mono">${esc(projScope(p)[0] || "no scope")}${projScope(p).length > 1 ? " +" + (projScope(p).length - 1) : ""}</span></span></span>${findCount(p) ? `<span class="badge sev-${worstSev(p)}" title="Open findings">${findCount(p)}</span>` : ""}<button class="icon-btn pin ${p.pinned ? "on" : ""}" data-act="pin" data-id="${p.id}" aria-label="${p.pinned ? "Unpin" : "Pin"} ${esc(p.name)}" title="${p.pinned ? "Unpin" : "Pin"}">${ic("pin")}</button></div>`;
+}
 function scrProjects() {
-  let out = `<div class="head"><div class="titles"><h1>Projects</h1><span class="muted">Each project keeps its own scope, devices, captures, findings and reports.</span></div></div>`;
-  if (S.force === "loading") return out + skeleton(3);
+  let out = `<div class="head"><div class="titles"><h1>Projects</h1><span class="muted">${PROJECTS.filter((p) => !p.archived).length} projects · each keeps its own scope, devices, captures and findings</span></div></div>`;
+  out += `<div class="inline"><div class="searchbox grow">${ic("search")}<input id="proj-q" data-bind="projQ" data-live="1" value="${esc(S.projQ)}" placeholder="Search name, client, IP or range" autocomplete="off"></div><button class="btn primary quick-btn" data-act="quickTest" title="An empty project that isn't saved">${ic("bolt")} Quick test</button></div>`;
+  if (S.force === "loading") return out + skeleton(4);
   if (S.force === "error") return out + errorCard("Couldn't open your projects: the vault is locked. Unlock FluidNettest and try again.", "retry");
-  if (S.force === "empty") return out + `<div class="card"><div class="empty"><span class="big">${ic("layers")}</span><strong>Start your first project</strong><span>Pick what you're testing. You can add more later.</span></div>${templates()}</div>`;
-  out += `<div class="proj-grid">${PROJECTS.map((p) => {
-    const f = p.id === "homelab" ? countSev(openFindings()) : Object.entries(p.findings || {}).map(([k, n]) => `<span class="badge sev-${k}">${n} ${k}</span>`).join("");
-    return `<button class="card proj" data-act="openProject" data-id="${p.id}"><span class="inline"><span class="ticon">${ic(p.kind === "Client engagement" ? "doc" : p.kind === "Office network" ? "server" : "wifi")}</span><span class="txt grow"><strong>${esc(p.name)}</strong><span class="sub">${p.kind || "Project"} · updated ${p.updated || "just now"}</span></span>${ic("chevronRight")}</span>
-      <span class="mono small muted">${esc((p.id === "homelab" && S.scopeAsked ? [NET.cidr] : p.scope).join(", ") || "No scope yet")}</span>
-      <span class="sev-row">${p.devices ? `<span class="badge" style="background:var(--fill);color:var(--label)">${p.devices} devices</span>` : ""}${f}</span>
-      ${p.net ? `<span class="ok small">You're on this project's network now</span>` : ""}</button>`;
-  }).join("")}
-  <button class="card proj add" data-act="newProject">${ic("plus")}<strong>New project</strong><span class="muted small">Home network, client, servers…</span></button></div>`;
-  out += `<p class="muted small" style="margin:0">Tip: FluidNettest opens the project for the network you're on. Long-press a project to rename, duplicate, export or delete it.</p>`;
+  if (S.force === "empty") return out + `<div class="card"><div class="empty"><span class="big">${ic("layers")}</span><strong>No projects yet</strong><span>Start a quick test, or make a project for something you'll come back to.</span></div>${templates()}</div>`;
+  const here = PROJECTS.find((p) => p.net);
+  const sortSel = `<select class="sort" aria-label="Sort projects" data-bind="projSort" data-live="1">${[["recent", "Recent"], ["name", "A–Z"], ["findings", "Most findings"]].map(([v, l]) => `<option value="${v}" ${S.projSort === v ? "selected" : ""}>${l}</option>`).join("")}</select>`;
+  if (here && !S.projQ) out += `<div class="card note info here">${ic("wifi")}<span class="grow">You're on <strong>${NET.ssid}</strong>, which belongs to <strong>${esc(here.name)}</strong>.</span><button class="btn sm primary" data-act="openProject" data-id="${here.id}">Open</button></div>`;
+  const q = S.projQ.trim().toLowerCase();
+  const F = S.projFilter;
+  let list = PROJECTS.filter((p) => (F === "archived" ? p.archived : !p.archived) && (F === "all" || F === "archived" || (F === "pinned" ? p.pinned : p.kind === F || (F === "Home network" && p.kind === "Office network"))));
+  if (q) list = PROJECTS.filter((p) => !p.temp && [p.name, p.kind, p.client, ...projScope(p), ...p.exclude].join(" ").toLowerCase().includes(q) || projScope(p).some((s) => s.endsWith("/24") && q.startsWith(s.split(".").slice(0, 3).join(".") + ".")));
+  const sorters = { recent: (a, b) => a.age - b.age, name: (a, b) => a.name.localeCompare(b.name), findings: (a, b) => findCount(b) - findCount(a) };
+  list.sort(sorters[S.projSort]);
+  out += `<div class="chips scroll-x">${[["all", "All"], ["pinned", "Pinned"], ["Client engagement", "Clients"], ["Home network", "Home"], ["Servers", "Servers"], ["archived", "Archived"]].map(([k, l]) => `<button class="chip ${F === k && !q ? "on" : ""}" data-act="projFilter" data-t="${k}">${l}</button>`).join("")}</div>`;
+  if (!list.length) return out + emptyState("search", "No projects match", q ? `Nothing matches “${esc(S.projQ)}”. Search also finds the project whose scope holds an IP, like 10.25.0.14.` : "Nothing here yet.");
+  const pinned = !q && F === "all" ? list.filter((p) => p.pinned) : [];
+  const rest = list.filter((p) => !pinned.includes(p));
+  if (pinned.length) out += `<h2>Pinned</h2><div class="card flush">${pinned.map(projRow).join("")}</div>`;
+  out += `<div class="sec-head"><h2>${q ? `${list.length} result${list.length === 1 ? "" : "s"}` : pinned.length ? "Everything else" : `${list.length} projects`}</h2><span class="inline">${sortSel}${q ? "" : `<button class="btn sm plain" data-act="newProject">${ic("plus")} New</button>`}</span></div>`;
+  const shown = S.projMore || q ? rest : rest.slice(0, 12);
+  out += `<div class="card flush">${shown.map(projRow).join("")}${rest.length > shown.length ? `<button class="more" data-act="projMore">Show all ${rest.length}</button>` : ""}</div>`;
+  out += `<p class="muted small" style="margin:0">Ctrl+K also finds projects from anywhere. Swipe a project left (or right-click) to rename, duplicate, archive, export or delete it.</p>`;
   return out;
 }
 function templates() {
@@ -828,9 +872,10 @@ function findDevices() {
   if (usesAgent() && !S.agent.connected) return toast("Connect an Agent to find devices from here", "error");
   S.discovering = true; S.discT0 = Date.now(); render();
   const iv = setInterval(render, 300);
-  setTimeout(() => { clearInterval(iv); S.discovering = false; S.devicesFound = true; toast("Found 9 devices · 1 new since last time", "success"); }, 2800);
+  setTimeout(() => { clearInterval(iv); S.discovering = false; S.devicesFound = true; if (S.project === "scratch") S.scratchFound = true; toast("Found 9 devices · 1 new since last time", "success"); }, 2800);
 }
 function inScope(t) {
+  if (S.project === "scratch") return S.scratchOk;
   if (S.project !== "homelab") return true;
   return S.scopeAsked && (t.startsWith("192.168.50.") || t === "nas" || t === "nas.home.arpa");
 }
@@ -867,6 +912,8 @@ function openTerm(id) {
   setTimeout(() => document.getElementById("term-in")?.focus(), 30);
 }
 function openProject(id) {
+  if (S.project === "scratch" && id !== "scratch" && !S.leaving) { S.sheet = { kind: "discard", next: id }; return render(); }
+  S.leaving = false;
   S.project = id;
   S.sheet = null;
   S.stack = [{ v: "projects", a: null }];
@@ -932,7 +979,9 @@ function sheetHtml() {
   if (s.kind === "scopeEdit") body = `<h2>Scope of ${esc(p.name)}</h2><p>What you're allowed to test, one per line. Active tools ask before touching anything outside it.</p><div class="grid2"><div class="form"><label class="lbl">In scope</label><textarea class="field mono" rows="4">${esc((S.project === "homelab" && S.scopeAsked ? [NET.cidr] : p.scope).join("\n"))}</textarea></div><div class="form"><label class="lbl">Excluded</label><textarea class="field mono" rows="4">${esc(p.exclude.join("\n"))}</textarea></div></div>
     ${S.project !== "homelab" || S.scopeAsked ? `<div class="card note info">${ic("check")}<span>Authorized by <strong>${S.project === "homelab" ? "you (your own network)" : "R. Okafor, practice manager"}</strong> on 5 Dec 2026</span></div>` : `<div class="card note warn">${ic("warning")}<span class="grow">No authorization recorded.</span><button class="btn sm" data-act="authorize">Record it</button></div>`}
     <label class="lbl">Client or site</label><input class="field" value="${esc(p.client)}" placeholder="Optional"><div class="actions"><button class="btn primary" data-act="closeSheetSaved">Done</button></div>`;
-  if (s.kind === "switch") body = `<h2>Switch project</h2><div class="card flush">${PROJECTS.map((x) => `<button class="list-row" data-act="openProject" data-id="${x.id}"><span class="txt"><strong>${esc(x.name)}</strong><span class="sub">${x.kind || "Project"}</span></span>${x.id === S.project ? ic("check") : ""}</button>`).join("")}</div><div class="actions"><button class="btn" data-act="allProjects">All projects</button><button class="btn primary" data-act="newProject">${ic("plus")} New project</button></div>`;
+  if (s.kind === "discard") body = `<h2>Keep this quick test?</h2><p>Quick tests aren't saved. ${S.scratchFound ? "The devices found, " : ""}${S.cap.n ? "the capture, " : ""}${S.scan.run ? "the scan results, " : ""}and anything else from it will be gone.</p><div class="actions"><button class="btn danger" data-act="discardYes" data-id="${s.next || ""}">Discard</button><button class="btn primary" data-act="keepSheet" data-id="${s.next || ""}">Keep as a project</button></div>`;
+  if (s.kind === "keep") body = `<h2>Keep as a project</h2><p>Everything from this quick test moves into a new saved project. Add a scope so active tools stay inside it.</p><label class="lbl" for="keep-name">Name</label><input class="field" id="keep-name" value="Test ${new Date().toLocaleDateString([], { month: "short", day: "numeric" })}"><label class="lbl">Type</label><div class="chips">${["Home network", "Client engagement", "Servers"].map((k, n) => `<button class="chip ${n === 0 ? "on" : ""}">${k}</button>`).join("")}</div><div class="actions"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" data-act="keepYes" data-id="${s.next || ""}">Save project</button></div>`;
+  if (s.kind === "switch") body = `<h2>Switch project</h2><div class="card flush"><div class="searchbox">${ic("search")}<input id="sw-q" data-bind="sheet.q" data-live="1" value="${esc(s.q || "")}" placeholder="Search projects"></div>${PROJECTS.filter((x) => !x.archived && x.name.toLowerCase().includes((s.q || "").toLowerCase())).sort((a, b) => a.age - b.age).slice(0, 8).map((x) => `<button class="list-row" data-act="openProject" data-id="${x.id}"><span class="txt"><strong>${esc(x.name)}</strong><span class="sub">${x.kind || "Project"}</span></span>${x.id === S.project ? ic("check") : ""}</button>`).join("")}</div><div class="actions"><button class="btn" data-act="allProjects">All projects</button><button class="btn" data-act="quickTest">${ic("bolt")} Quick test</button><button class="btn primary" data-act="newProject">${ic("plus")} New</button></div>`;
   if (s.kind === "newProject") body = `<h2>New project</h2><p>Pick a starting point. Everything can be changed later.</p>${templates()}<div class="actions"><button class="btn" data-act="closeSheet">Cancel</button></div>`;
   if (s.kind === "report") body = `<h2>Report for ${esc(p.name)}</h2><p>Scope, findings with CVSS and evidence hashes, and your notes. Export it, or save it to the project.</p><div class="presets">${[["Markdown", "md"], ["PDF", "pdf"], ["HTML", "html"], ["CSV of findings", "csv"], ["Project file", "fnt"]].map(([l, e]) => `<button class="preset" data-act="toast" data-t="Saved ${p.id}.${e}"><strong>${l}</strong><span>.${e}</span></button>`).join("")}<button class="preset" data-act="toast" data-t="Report templates are planned for v0.2"><strong>Templates</strong><span>${soon("v0.2")}</span></button></div><div class="actions"><button class="btn" data-act="closeSheet">Close</button></div>`;
   if (s.kind === "wifi") body = `<h2>Show the Wi‑Fi name?</h2><p>Android only gives apps the Wi‑Fi name when they have location permission. FluidNettest uses it for nothing else, and never sends it anywhere.</p><div class="actions"><button class="btn" data-act="closeSheet">Not now</button><button class="btn primary" data-act="wifiYes">Allow location</button></div>`;
@@ -999,6 +1048,10 @@ function screen() {
   }
   return "";
 }
+function tempBar() {
+  if (S.project !== "scratch" || !inProject()) return "";
+  return `<div class="temp-bar">${ic("bolt")}<span class="grow">Quick test · nothing is saved</span><button class="btn sm" data-act="keepSheet">Keep it</button></div>`;
+}
 function appHtml() {
   const L = layout();
   const sec = VIEWS[S.route.v].section;
@@ -1015,7 +1068,7 @@ function appHtml() {
         <div class="side-foot"><button class="nav-item" data-act="palette">${ic("search")}<span>Search</span><span class="kbd" style="margin-left:auto">Ctrl K</span></button><button class="nav-item ${S.route.v === "settings" ? "on" : ""}" data-act="go" data-v="settings">${ic("gear")}<span>Settings</span></button></div></aside>`
       : "";
     const bar = `<div class="dtoolbar">${parent ? `<button class="icon-btn" style="width:32px;height:32px" aria-label="Back" data-act="back">${ic("chevronLeft")}</button><span class="crumbs"><button data-act="back">${VIEWS[parent].title}</button>${ic("chevronRight").replace('class="i ', 'style="width:12px;height:12px" class="i ')}<strong>${esc(titleOf())}</strong></span>` : side ? `<span class="crumbs"><strong>${esc(titleOf())}</strong></span>` : `<span class="brand grow"><span class="logo">${ic("radar")}</span>FluidNettest</span>`}<button class="search-pill" data-act="palette">${ic("search")} Search <span class="kbd">Ctrl K</span></button>${side ? "" : `<button class="icon-btn" aria-label="Settings" data-act="go" data-v="settings">${ic("gear")}</button>`}</div>`;
-    return `<div class="app">${side}<div class="main">${bar}${content}</div>${overlays}</div>`;
+    return `<div class="app">${side}<div class="main">${bar}${tempBar()}${content}</div>${overlays}</div>`;
   }
   let left, title;
   if (parent || S.route.v === "settings") { left = `<button class="icon-btn" aria-label="Back" data-act="back">${ic("chevronLeft")}</button>`; title = `<span class="ttl">${esc(titleOf())}</span>`; }
@@ -1024,18 +1077,23 @@ function appHtml() {
   const right = S.route.v === "projects" ? `<button class="icon-btn" aria-label="Settings" data-act="go" data-v="settings">${ic("gear")}</button>` : `<button class="icon-btn" aria-label="Search" data-act="palette">${ic("search")}</button>`;
   return `<div class="app"><div class="main">
     <header class="appbar ${S.scrolled ? "scrolled" : ""}">${left}${title}${right}</header>
-    ${content}
+    ${tempBar()}${content}
     ${inProject() ? `<nav class="tabbar" aria-label="Project sections">${TABS.map(([v, i, l]) => `<button class="tab ${sec === v ? "on" : ""}" ${sec === v ? 'aria-current="page"' : ""} data-act="tab" data-v="${v}"><span class="pill">${ic(i)}${v === "findings" && nOpen ? `<span class="dot-count">${nOpen}</span>` : ""}</span><span>${l}</span></button>`).join("")}</nav>` : ""}
   </div>${overlays}</div>`;
 }
 function helpHtml() {
-  return `<aside class="mk-help"><h3>Draft 2: what changed</h3><ul>
+  return `<aside class="mk-help"><h3>Draft 3: new</h3><ul>
+  <li><b>Search projects</b> by name, client, IP or range. Filters, sort, pins, and only 12 shown until you ask for all 40.</li>
+  <li><b>Quick test</b>: an empty project that isn't saved. Leaving asks whether to keep it.</li></ul>
+  <h3 style="margin-top:10px">Draft 2</h3><ul>
   <li>Opens on <b>Projects</b>. Everything lives inside a project.</li>
   <li>Inside a project: 5 tabs, and nothing is more than one tap below a tab.</li>
   <li>Devices and saved logins are one list. Terminal, audit and watching are on each device.</li>
   <li><b>Capture</b> is built in, like Wireshark: filters, decoded layers, hex, follow stream.</li>
   <li>Report, import and notes are in <b>Findings</b>. Settings is one page.</li></ul>
   <h3 style="margin-top:10px">What to try</h3><ol>
+  <li>Search projects for <span class="kbd">dental</span> or an IP like <span class="kbd">10.25.0.14</span>. Pin one.</li>
+  <li>Start a <b>Quick test</b>, find devices, then go back and keep or discard it.</li>
   <li>Open <b>Homelab</b>. Tap the project name at the top to switch.</li>
   <li><b>Find devices</b>, then tap <b>nas</b>: Terminal, Run audit, Watch.</li>
   <li><b>Scan</b> the router and answer the one-time scope question.</li>
@@ -1090,7 +1148,7 @@ const ACT = {
   preset: (d) => { S.scan.preset = d.t; render(); },
   startScan: () => { if (S.force !== "live") S.force = "live"; S.scan.status = "idle"; startScan(); },
   stopScan: () => { clearInterval(S.scan.iv); S.scan.status = "idle"; toast("Scan stopped"); },
-  scopeYes: () => { S.scopeAsked = true; PROJECTS[0].scope = [NET.cidr]; S.sheet = null; toast(`Added ${NET.cidr} to Homelab's scope`, "success"); startScan(); },
+  scopeYes: () => { if (S.project === "scratch") { S.scratchOk = true; S.sheet = null; return startScan(); } S.scopeAsked = true; PROJECTS[0].scope = [NET.cidr]; S.sheet = null; toast(`Added ${NET.cidr} to Homelab's scope`, "success"); startScan(); },
   showRecent: (d) => { S.scan.run = S.scan.recent[+d.i]; render(); },
   addFindings: () => { toast("Added 2 findings to Homelab", "success"); },
   importSheet: () => { S.sheet = { kind: "import" }; render(); },
@@ -1114,7 +1172,26 @@ const ACT = {
     toast(home ? `Created with ${NET.cidr} in scope` : "Project created", "success");
   },
   openProject: (d) => openProject(d.id),
-  allProjects: () => { S.sheet = null; S.stack = []; S.route = { v: "projects", a: null }; syncHash(); render(); },
+  quickTest: () => {
+    if (!PROJECTS.some((p) => p.id === "scratch")) PROJECTS.push({ id: "scratch", name: "Quick test", kind: "Not saved", client: "", scope: [], exclude: [], temp: true, archived: true, age: 0 });
+    Object.assign(S, { scratchFindings: [], scratchFound: false, scratchOk: false, sheet: null });
+    S.leaving = true; openProject("scratch");
+    toast("Quick test started. Nothing is saved unless you keep it");
+  },
+  discardYes: (d) => { PROJECTS.splice(PROJECTS.findIndex((p) => p.id === "scratch"), 1); S.leaving = true; S.sheet = null; S.cap.n = 0; S.scan.run = null; S.project = "homelab"; if (d.id) openProject(d.id); else ACT.allProjects(); toast("Quick test discarded"); },
+  keepSheet: (d) => { S.sheet = { kind: "keep", next: d.id }; render(); setTimeout(() => document.getElementById("keep-name")?.select(), 20); },
+  keepYes: (d) => {
+    const p = PROJECTS.find((x) => x.id === "scratch");
+    const name = document.getElementById("keep-name")?.value.trim() || "Saved test";
+    Object.assign(p, { id: "kept" + Date.now(), name, kind: "Home network", temp: false, archived: false, scope: S.scratchOk ? [NET.cidr] : [], pinned: false });
+    S.project = p.id; S.leaving = true; S.sheet = null;
+    if (d.id) openProject(d.id); else render();
+    toast(`Saved as “${name}”`, "success");
+  },
+  pin: (d) => { const p = PROJECTS.find((x) => x.id === d.id); p.pinned = !p.pinned; toast(p.pinned ? `Pinned ${p.name}` : `Unpinned ${p.name}`); },
+  projFilter: (d) => { S.projFilter = d.t; S.projQ = ""; S.projMore = false; render(); },
+  projMore: () => { S.projMore = true; render(); },
+  allProjects: () => { if (S.project === "scratch" && !S.leaving) { S.sheet = { kind: "discard" }; return render(); } S.leaving = false; S.sheet = null; S.stack = []; S.route = { v: "projects", a: null }; syncHash(); render(); },
   switchSheet: () => { S.sheet = { kind: "switch" }; render(); },
   scopeSheet: () => { S.sheet = { kind: "scopeEdit" }; render(); },
   closeSheetSaved: () => { S.sheet = null; toast("Scope saved", "success"); },
@@ -1188,6 +1265,7 @@ function onKey(e) {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); S.palette.idx = (S.palette.idx + (e.key === "ArrowDown" ? 1 : -1) + S.palette.list.length) % Math.max(1, S.palette.list.length); return render(); }
     if (e.key === "Enter" && S.palette.list[S.palette.idx]) { e.preventDefault(); return ACT.palPick({ i: S.palette.idx }); }
   }
+  if (e.key === "Enter" && e.target.getAttribute?.("role") === "button" && e.target.dataset.act) { e.preventDefault(); return onClick({ target: e.target, preventDefault() {} }); }
   if (e.key === "Escape") { e.preventDefault(); return back(); }
   if (e.altKey && e.key === "ArrowLeft") { e.preventDefault(); return back(); }
   if (e.altKey && /^[1-5]$/.test(e.key) && inProject()) { e.preventDefault(); return go(TABS[+e.key - 1][0], null, { tab: 1 }); }
