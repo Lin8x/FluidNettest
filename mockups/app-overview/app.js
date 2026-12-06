@@ -103,6 +103,8 @@ const HISTORY = [
 /* ------------------------------------------------------------------ Navigation */
 // Projects first. Inside a project, five tabs; every other screen is one step from a tab.
 
+[0, 1, 2, 4, 5, 7].forEach((i) => (DEVICES[i].known = true));
+Object.assign(DEVICES[7], { links: [{ t: "IP", v: "192.168.50.57", note: "Its old IP, until 2 Dec (the router gave it a new one)" }, { t: "MAC", v: "18:C0:4D:7A:3B:61", note: "Its Ethernet adapter" }] });
 Object.assign(DEVICES[1], { label: "Basement NAS", note: "Plex and nightly backups. Don't reboot on Sunday nights, the backup runs then." });
 DEVICES.push({ ip: "198.51.100.20", name: "vps-web", kind: "Server (internet)", vendor: "Example Hosting", mac: "", ports: [80, 443, 2222], svc: ["SSH", "HTTPS"], remote: true });
 SERVICES[2222] = "SSH (alt port)";
@@ -123,18 +125,39 @@ const VIEWS = {
   tool: { title: "Tool", section: "tools", parent: "tools" },
   finding: { title: "Finding", section: "findings", parent: "findings" },
   device: { title: "Device", section: "overview", parent: "overview" },
+  monitor: { title: "Monitor", section: "overview", parent: "device" },
   settings: { title: "Settings" },
 };
 const TABS = [["overview", "layers", "Overview"], ["scan", "radar", "Scan"], ["capture", "packet", "Capture"], ["tools", "grid", "Tools"], ["findings", "warning", "Findings"]];
 const inProject = () => !!VIEWS[S.route.v].section;
 
-const SETTINGS_SECTIONS = [["general", "General"], ["agent", "Agent and sync"], ["backups", "Backups"], ["security", "Security"], ["integrations", "Integrations"], ["about", "About and updates"]];
+// Settings are grouped: a short list of categories, each its own page, plus search across all of them.
+const SETTINGS_SECTIONS = [
+  ["project", "This project", "layers", "Name, scope, client, archive"],
+  ["general", "General", "gear", "Appearance, public IP"],
+  ["alerts", "Notifications and background", "pulse", "Alerts, quiet hours, battery and data"],
+  ["agent", "Agent and sync", "cloud", "Your Agent, linked devices, sync"],
+  ["backups", "Backups", "save", "Where and when, restore"],
+  ["security", "Security and privacy", "lock", "App lock, passphrase, crash reports"],
+  ["integrations", "Integrations", "plug", "Cloudflare, Tailscale, Proxmox, UniFi…"],
+  ["about", "About and updates", "info", "Version, updates, licenses"],
+];
+const SETTINGS_INDEX = [
+  ["project", "Project name"], ["project", "Scope"], ["project", "Client or site"], ["project", "Archive project"], ["project", "Export project"],
+  ["general", "Appearance"], ["general", "Dark mode"], ["general", "Theme"], ["general", "Show my public IP address"],
+  ["alerts", "Notifications"], ["alerts", "Quiet hours"], ["alerts", "Background work only on Wi‑Fi"], ["alerts", "Background work only while charging"], ["alerts", "UnifiedPush"],
+  ["agent", "Connect an Agent"], ["agent", "Linked devices"], ["agent", "Sync now"], ["agent", "Sign out"],
+  ["backups", "Back up now"], ["backups", "Restore"], ["backups", "Backup schedule"], ["backups", "Backup destination"],
+  ["security", "Lock FluidNettest"], ["security", "Fingerprint or face unlock"], ["security", "App passphrase"], ["security", "Crash reports"], ["security", "Copy diagnostics"], ["security", "Encryption"],
+  ["integrations", "Cloudflare"], ["integrations", "Tailscale"], ["integrations", "WireGuard"], ["integrations", "Proxmox VE"], ["integrations", "TrueNAS"], ["integrations", "Unraid"], ["integrations", "Pi‑hole"], ["integrations", "UniFi"], ["integrations", "Router"],
+  ["about", "Version"], ["about", "Check for updates"], ["about", "Licenses"], ["about", "Source code"],
+];
 
 /* ------------------------------------------------------------------ Tools */
 
 const PLAT = { android: "Android", ios: "iPhone / iPad", desktop: "Desktop", browser: "Browser (PWA)" };
 const ALL = ["android", "ios", "desktop", "browser"];
-const NOT_WEB = ["android", "desktop"];
+const NOT_WEB = ["android", "ios", "desktop"];
 
 // `android` says how it works on Android, so nothing is left to guess.
 const TOOLS = [
@@ -249,6 +272,7 @@ const S = {
   ],
   bdraft: null,
   projQ: "",
+  setQ: "",
   projFilter: "all",
   projSort: "recent",
   projMore: false,
@@ -256,6 +280,7 @@ const S = {
   scratchFound: false,
   scopeAsked: false,
   watch: { "192.168.50.10": true },
+  mon: {},
 };
 
 const proj = () => PROJECTS.find((p) => p.id === S.project);
@@ -264,7 +289,9 @@ const openFindings = () => projFindings().filter((f) => f.status === "open");
 const projDevices = () => (S.project === "homelab" || (S.project === "scratch" && S.scratchFound) ? DEVICES : []);
 const wide = () => window.innerWidth >= 760;
 const layout = () => (S.frame === "desktop" && wide() ? "desktop" : "phone");
-const usesAgent = () => S.platform === "ios" || S.platform === "browser";
+// A browser can't open network connections of its own; iPhone can scan (Local Network permission) but can't capture.
+const usesAgent = () => S.platform === "browser";
+const capViaAgent = () => S.platform === "ios" || S.platform === "browser";
 
 /* ------------------------------------------------------------------ Helpers */
 
@@ -300,7 +327,9 @@ function toast(text, kind = "") {
 }
 function titleOf(r = S.route) {
   if (r.v === "tool") return toolById(r.a)?.title || "Tool";
+  if (r.v === "settings" && r.a) { const c = SETTINGS_SECTIONS.find(([id]) => id === r.a); return c ? (c[0] === "project" ? proj().name : c[1]) : "Settings"; }
   if (r.v === "device") { const d = DEVICES.find((x) => x.ip === r.a); return d ? dn(d) : "Device"; }
+  if (r.v === "monitor") { const d = DEVICES.find((x) => x.ip === r.a); return d ? `Monitor: ${dn(d)}` : "Monitor"; }
   return VIEWS[r.v].title;
 }
 // Tab screens show a large title on every layout. Detail screens put the title in the top bar on phones.
@@ -311,7 +340,8 @@ function head(title, sub = "", actions = "") {
   return `<div class="head"><div class="titles">${big ? `<h1>${title}</h1>` : ""}${sub ? `<span class="muted">${sub}</span>` : ""}</div>${actions}</div>`;
 }
 function where(t) {
-  const note = S.platform === "android" && t.android ? ` · ${t.android}` : "";
+  const pn = t[S.platform] || (S.platform === "android" ? t.android : "");
+  const note = pn ? ` · ${pn}` : "";
   if (t.runs.includes(S.platform)) return `<span class="muted small">${ic("check")} Runs on this device${note}</span>`;
   if (S.agent.connected) return `<span class="muted small">${ic("cloud")} Runs on your Agent (lab.home.arpa)</span>`;
   return `<span class="small" style="color:var(--orange-text)">${ic("info")} ${PLAT[S.platform]} can't run this. <button class="link" data-act="settingsAt" data-t="agent">Connect an Agent</button></span>`;
@@ -397,7 +427,7 @@ function scrOverview() {
   return out;
 }
 function netCard() {
-  if (usesAgent() && !S.agent.connected) return `<div class="card note info">${ic("info")}<div><strong>${S.platform === "ios" ? "iOS doesn't let apps read or scan the network" : "A browser can't read your network or scan it"}</strong><div class="muted">Connect your own FluidNettest Agent (the Docker image), and its network shows up here. Everything else in the project works now.</div><div style="margin-top:10px"><button class="btn primary sm" data-act="settingsAt" data-t="agent">${ic("cloud")} Connect an Agent</button></div></div></div>`;
+  if (usesAgent() && !S.agent.connected) return `<div class="card note info">${ic("info")}<div><strong>A browser can't read your network or scan it</strong><div class="muted">Connect your own FluidNettest Agent (the Docker image), and its network shows up here. Everything else in the project works now.</div><div style="margin-top:10px"><button class="btn primary sm" data-act="settingsAt" data-t="agent">${ic("cloud")} Connect an Agent</button></div></div></div>`;
   if (S.force === "empty") return emptyState("wifi", "Not connected", "This device isn't on a network. Turn on Wi‑Fi or plug in a cable.");
   const ssid = S.platform === "android" && !S.wifiName ? "Wi‑Fi network" : NET.ssid;
   return `<section class="card flush" aria-label="Your network">
@@ -453,17 +483,67 @@ function scrDevice(ip) {
   out += d.note ? `<button class="card note-card" data-act="labelSheet" data-ip="${d.ip}" data-focus="note">${ic("note")}<span class="grow"><span class="lbl" style="margin:0">Your notes</span><span class="note-text">${esc(d.note)}</span></span>${ic("edit")}</button>` : (d.self ? "" : `<button class="btn plain sm add-note" data-act="labelSheet" data-ip="${d.ip}" data-focus="note">${ic("plus")} Add a note</button>`);
   out += `<div class="actions3">
     <button class="btn primary" data-act="scanTarget" data-t="${d.ip}">${ic("radar")} Scan</button>
-    <button class="btn" data-act="${login ? "openTerm" : "addHost"}" data-id="${login?.id || ""}">${ic("terminal")} ${login ? "Terminal" : "Add login"}</button>
+    <button class="btn" data-act="${login ? "openTerm" : "addHost"}" data-id="${login?.id || ""}" data-ip="${d.ip}">${ic("terminal")} ${login ? "Terminal" : "Add login"}</button>
     <button class="btn" data-act="capDevice" data-t="${d.ip}">${ic("packet")} Capture</button>
   </div>`;
-  out += rowsCard([["IP", `<span class="mono">${d.ip}</span>`], ["MAC", d.mac ? `<span class="mono">${d.mac}</span>` : `<span class="muted">${d.remote ? "Not on this network" : "Hidden by Android"}</span>`, !d.mac && !d.remote ? "Android 10+ hides other devices' MACs. The Agent or desktop app shows them." : ""], ["Open ports", d.ports.length ? `<span class="chips" style="gap:4px">${d.ports.map((p) => `<span class="mini ${RISKY[p] ? "risk" : ""}">${p} ${SERVICES[p] || ""}</span>`).join("")}</span>` : "None found yet"], ["Login", login ? `<span class="mono">${login.user}@${login.address}${login.port !== 22 ? ":" + login.port : ""}</span>` : `<span class="muted">None saved</span>`, login ? `${login.auth === "key" ? "SSH key" : "Password"} · encrypted on this device, never synced` : ""]]);
-  if (d.isNew) out += `<div class="card note info">${ic("info")}<span class="grow">First seen yesterday at 21:10.</span><button class="btn sm" data-act="labelSheet" data-ip="${d.ip}" data-known="1">Name it and mark as known</button><button class="btn sm" data-act="markKnown" data-ip="${d.ip}">Mark as known</button></div>`;
+  out += identitySection(d, login);
+  if (d.isNew) out += `<div class="card note info">${ic("info")}<div class="grow"><strong>New on this network.</strong> First seen yesterday at 21:10.<div class="row-btns" style="margin-top:8px"><button class="btn sm primary" data-act="labelSheet" data-ip="${d.ip}" data-known="1">Name it and mark as known</button><button class="btn sm" data-act="markKnown" data-ip="${d.ip}">It's mine</button></div></div></div>`;
+  else if (!d.self && !d.remote) out += d.known ? `<div class="inline small muted known-row">${ic("check")}<span class="grow">Known device. You marked it as yours.</span><button class="btn sm plain" data-act="markUnknown" data-ip="${d.ip}">Mark as unknown</button></div>` : `<div class="inline small muted known-row">${ic("info")}<span class="grow">Not marked as yours yet.</span><button class="btn sm plain" data-act="markKnown" data-ip="${d.ip}">Mark as known</button></div>`;
   if (fs.length) out += `<h2>Findings</h2><div class="card flush">${fs.map((f) => `<button class="list-row" data-act="go" data-v="finding" data-a="${f.id}"><span class="badge sev-${f.sev}">${f.sev}</span><span class="txt"><strong>${esc(f.title)}</strong></span>${ic("chevronRight")}</button>`).join("")}</div>`;
   out += `<h2>More actions</h2><div class="chips">${d.mac ? `<button class="chip" data-act="toast" data-t="Magic packet sent to ${d.mac}">${ic("power")} Wake</button>` : ""}<button class="chip" data-act="goTool" data-t="ping" data-x="${d.ip}">${ic("bolt")} Ping</button>${d.ports.includes(443) ? `<button class="chip" data-act="goTool" data-t="tls" data-x="${d.ip}:443">${ic("lock")} Check TLS</button>` : ""}${login ? `<button class="chip" data-act="runCmd" data-id="${login.id}">Run a command</button><button class="chip" data-act="toast" data-t="SFTP file browser is planned for v0.2">${ic("folder")} Files ${soon("v0.2")}</button>` : ""}${d.ports.includes(3389) ? `<button class="chip" data-act="toast" data-t="Opens your RDP app (planned v0.2)">Remote desktop ${soon("v0.2")}</button>` : ""}<button class="chip" data-act="addHost" data-id="${login?.id || "new"}">Edit</button></div>`;
-  out += `<div class="card flush">${optRow(`Watch this device ${soon("v0.3")}`, S.agent.connected ? "Your Agent checks it every minute and alerts you" : S.platform === "android" ? "Checked every 15 minutes in the background, or every minute by an Agent" : "Checked by your Agent once it's connected", sw(`watch.${d.ip}`, !!S.watch[d.ip]), true)}
-  ${S.watch[d.ip] ? `<div class="kv"><span class="k">Last 24 h</span><span class="v"><span class="bars" style="height:24px">${Array.from({ length: 24 }, (_, i) => `<span style="height:${i === 17 ? 24 : 8 + (i % 3) * 3}px" class="${i === 17 ? "bad" : ""}"></span>`).join("")}</span><span class="sub">99.3% up · 1 outage at 17:00 · 1.2 ms</span></span></div>` : ""}</div>`;
+  out += monitorCard(d);
   if (login) out += auditSection(d, login, a);
-  else if (!d.self) out += `<div class="card note">${ic("server")}<span class="grow">Add a login to open a terminal and audit this device's settings.</span><button class="btn sm" data-act="addHost" data-id="new">Add login</button></div>`;
+  else if (!d.self) out += `<div class="card note">${ic("server")}<span class="grow">Add a login to open a terminal and audit this device's settings.</span><button class="btn sm" data-act="addHost" data-ip="${d.ip}">Add login</button></div>`;
+  if (!d.self) out += `<div class="forget"><button class="btn danger" data-act="forgetSheet" data-ip="${d.ip}">${ic("trash")} Forget this device</button><span class="muted small">Clears your name, notes, linked addresses, login and monitoring history. Findings stay.</span></div>`;
+  return out;
+}
+// Who a device is: its IP now, its MAC(s), hostname, and any address you've linked to it.
+function identitySection(d, login) {
+  const macNote = d.remote ? "Not on this network" : S.platform === "android" ? "Hidden by Android" : S.platform === "ios" ? "Hidden by iOS" : "Not seen yet";
+  const macSub = !d.mac && !d.remote && (S.platform === "android" || S.platform === "ios") ? `${PLAT[S.platform]} hides other devices' MACs. Your Agent or the desktop app shows them.` : "";
+  const follow = d.follow !== false;
+  const links = d.links || [];
+  let out = `<div class="sec-head"><h2>Identity</h2><button class="btn sm plain" data-act="linkSheet" data-ip="${d.ip}">${ic("plus")} Link an address</button></div><div class="card flush">`;
+  out += `<div class="kv"><span class="k">IP now</span><span class="v"><span class="mono">${d.ip}</span></span></div>`;
+  out += `<div class="kv"><span class="k">MAC</span><span class="v">${d.mac ? `<span class="mono">${d.mac}</span>` : `<span class="muted">${macNote}</span>`}${macSub ? `<span class="sub">${macSub}</span>` : ""}</span></div>`;
+  if (d.name) out += `<div class="kv"><span class="k">Hostname</span><span class="v"><span class="mono">${d.name}</span></span></div>`;
+  links.forEach((l, n) => { out += `<div class="kv"><span class="k">${l.t}</span><span class="v"><span class="mono">${esc(l.v)}</span>${l.note ? `<span class="sub">${esc(l.note)}</span>` : ""}</span><button class="icon-btn" aria-label="Unlink ${esc(l.v)}" data-act="unlink" data-ip="${d.ip}" data-t="${n}">${ic("close")}</button></div>`; });
+  out += `<div class="kv"><span class="k">Open ports</span><span class="v">${d.ports.length ? `<span class="chips" style="gap:4px">${d.ports.map((p) => `<span class="mini ${RISKY[p] ? "risk" : ""}">${p} ${SERVICES[p] || ""}</span>`).join("")}</span>` : "None found yet"}</span></div>`;
+  out += `<div class="kv"><span class="k">Login</span><span class="v">${login ? `<span class="mono">${login.user}@${login.address}${login.port !== 22 ? ":" + login.port : ""}</span><span class="sub">${login.auth === "key" ? "SSH key" : "Password"} · encrypted on this device, never synced</span>` : `<span class="muted">None saved</span>`}</span>${login ? `<button class="btn sm plain" data-act="addHost" data-id="${login.id}" data-ip="${d.ip}">Edit</button>` : `<button class="btn sm plain" data-act="addHost" data-ip="${d.ip}">Add</button>`}</div>`;
+  out += `</div>`;
+  if (!d.self && !d.remote) out += `<div class="card flush">${optRow("Follow it when its address changes", follow ? `Matched by ${d.mac || links.some((l) => l.t === "MAC") ? "MAC" : "hostname"}${links.length ? " and " + links.length + " linked address" + (links.length > 1 ? "es" : "") : ""}. If it gets a new IP, your name, notes and history move with it.` : "Off: a new IP shows up as a new device.", sw(`follow.${d.ip}`, follow), true)}</div>`;
+  return out;
+}
+// Short summary on the device page; the full view is one tap away.
+function monitorCard(d) {
+  const on = !!S.watch[d.ip];
+  const how = S.agent.connected ? "Your Agent checks it every minute" : S.platform === "android" ? "Checked every 15 minutes in the background, or every minute by an Agent" : S.platform === "browser" ? "Runs on your Agent once it's connected" : "Checked while the app is open, or every minute by an Agent";
+  return `<div class="card flush">${optRow(`Monitor this device ${soon("v0.3")}`, how, sw(`watch.${d.ip}`, on), true)}
+  ${on ? `<button class="list-row" data-act="go" data-v="monitor" data-a="${d.ip}"><span class="txt"><span class="bars" style="height:24px">${uptimeBars(d.ip, 24)}</span><span class="sub">99.3% up · 1 outage at 17:00 · 1.2 ms · 23 connections today</span></span><span class="small" style="color:var(--accent);white-space:nowrap">In depth</span>${ic("chevronRight")}</button>` : `<button class="list-row" data-act="monitorOn" data-ip="${d.ip}"><span class="txt"><strong style="font-weight:500">Monitor in depth</strong><span class="sub">Uptime, latency, open ports, who it talks to and DNS, with alerts</span></span>${ic("chevronRight")}</button>`}</div>`;
+}
+function uptimeBars(ip, n) {
+  return Array.from({ length: n }, (_, i) => `<span style="height:${i === 17 ? 24 : 8 + ((i + ip.length) % 3) * 3}px" class="${i === 17 ? "bad" : ""}"></span>`).join("");
+}
+function scrMonitor(ip) {
+  const d = DEVICES.find((x) => x.ip === ip);
+  if (!d) return emptyState("network", "Device not found", "It may have been forgotten.");
+  const m = (S.mon[ip] = S.mon[ip] || { tab: "activity" });
+  const on = !!S.watch[ip];
+  let out = head(`Monitoring ${esc(dn(d))}`, `${S.agent.connected ? "Your Agent checks it every minute" : S.platform === "android" ? "Every 15 minutes in the background on this phone" : "While the app is open"}${S.agent.connected ? "" : ` · <button class="link" data-act="settingsAt" data-t="agent">every minute with an Agent</button>`}`, `<label class="inline small">${on ? "On" : "Off"} ${sw(`watch.${ip}`, on)}</label>`);
+  if (!on) return out + emptyState("pulse", "Monitoring is off", "Turn it on to start collecting uptime, latency, ports and traffic for this device.");
+  if (S.force === "loading") return out + skeleton(4);
+  if (S.force === "error") return out + errorCard(`Couldn't reach ${d.ip} for the last 3 checks. It may be off, or on another network.`, "monCheck");
+  out += `<div class="stat-grid">${[["99.3%", "up, last 24 h"], ["1.2 ms", "latency, avg"], [S.agent.connected ? "1.4 GB" : "—", "data today"], [S.agent.connected ? "23" : "—", "connections"]].map(([v, l]) => `<div class="card stat"><strong>${v}</strong><span>${l}</span></div>`).join("")}</div>`;
+  const pts = Array.from({ length: 48 }, (_, i) => 30 - (i === 34 ? 26 : (Math.sin(i / 3) + 1) * 4 + (i % 5)));
+  out += `<div class="card"><div class="inline small"><strong class="grow">Uptime and latency, 24 h</strong><button class="btn sm" data-act="monCheck">Check now</button></div><div class="bars" style="height:28px;margin:10px 0 6px">${uptimeBars(ip, 48)}</div><svg class="spark" viewBox="0 0 470 34" preserveAspectRatio="none"><polyline points="${pts.map((y, i) => `${i * 10},${y}`).join(" ")}"/></svg><div class="inline small muted"><span class="grow">00:00</span><span>Down 17:00–17:04 · peak 14 ms at 17:05</span></div></div>`;
+  out += `<div class="seg-tabs">${[["activity", "Activity"], ["talks", "Who it talks to"], ["ports", "Ports"], ["dns", "DNS"]].map(([k, l]) => `<button class="${m.tab === k ? "on" : ""}" data-act="monTab" data-ip="${ip}" data-t="${k}">${l}</button>`).join("")}</div>`;
+  const needsPath = !S.agent.connected && (m.tab === "talks" || m.tab === "dns") && !d.self;
+  if (needsPath) out += `<div class="card note info">${ic("cloud")}<div class="grow"><strong>Its traffic doesn't pass through this ${S.platform === "desktop" ? "computer" : "phone"}</strong><div class="muted small">To see who another device talks to, FluidNettest needs to sit on its path: your Agent as the network's DNS or gateway, a router integration (UniFi, OpenWrt), or a mirrored switch port. Uptime, latency and ports work without it.</div><div class="row-btns" style="margin-top:8px"><button class="btn sm primary" data-act="settingsAt" data-t="agent">Connect an Agent</button><button class="btn sm" data-act="settingsAt" data-t="integrations">Router integrations</button></div></div></div>`;
+  else if (m.tab === "activity") out += `<div class="card flush">${[["warning", "Went offline for 4 minutes", "Today 17:00 · back at 17:04"], ["radar", "New open port: 8080 (HTTP)", "Today 09:12 · daily port check", "Scan it"], ["network", "Got a new IP: 192.168.50.10 (was .57)", "2 Dec · followed by its MAC, nothing lost"], ["globe", "First connection to a new country (NL)", "1 Dec · 185.199.110.4:443", "Show"], ["check", "Monitoring started", "28 Nov"]].map(([i, t, sub, a]) => `<div class="list-row" style="cursor:default"><span class="ticon">${ic(i)}</span><span class="txt"><strong>${t}</strong><span class="sub">${sub}</span></span>${a ? `<button class="btn sm" data-act="${a === "Scan it" ? "scanTarget" : "monTab"}" data-t="${a === "Scan it" ? d.ip : "talks"}" data-ip="${ip}">${a}</button>` : ""}</div>`).join("")}</div>`;
+  else if (m.tab === "talks") out += `<div class="card flush">${[["backup.example.net", "203.0.113.200 · HTTPS · 1.1 GB out", ""], ["plex.example", "Media · 240 MB in", ""], ["185.199.110.4", "HTTPS · NL · 3 MB · first seen 1 Dec", "New"], ["ads.tracker.example", "198.51.100.66 · 40 KB", "Tracker"], ["192.168.50.60", "SMB · Guest laptop · 12 MB", ""]].map(([h, sub, b]) => `<div class="list-row" style="cursor:default"><span class="txt"><strong class="mono" style="font-size:14px">${h}</strong><span class="sub">${sub}</span></span>${b ? `<span class="badge ${b === "Tracker" ? "sev-high" : "sev-info"}">${b}</span>` : ""}<button class="btn sm" data-act="capDevice" data-t="${d.ip}">Capture</button></div>`).join("")}</div>`;
+  else if (m.tab === "ports") out += `<div class="card flush">${[...d.ports, 8080].map((p) => `<div class="port"><span class="num">${p}</span><span class="svc"><strong>${SERVICES[p] || "HTTP (alt)"}</strong><span class="banner">${p === 8080 ? "New today at 09:12" : "Open since monitoring started"}</span></span>${p === 8080 ? `<span class="badge sev-medium">new</span>` : ""}</div>`).join("")}</div><p class="muted small" style="margin:0">Checked once a day with the Quick preset. You'll get an alert when a port opens or closes.</p>`;
+  else if (m.tab === "dns") out += `<div class="card flush">${[["backup.example.net", 412], ["plex.example", 260], ["time.example.org", 96], ["ads.tracker.example", 31], ["updates.larkspur.example", 4]].map(([h, n]) => `<div class="list-row" style="cursor:default;min-height:44px"><span class="txt"><strong class="mono" style="font-size:14px">${h}</strong></span><span class="muted small">${n} lookups</span></div>`).join("")}</div>`;
+  out += `<h2>Alert me when</h2><div class="card flush">${[["mon.down", "It goes offline for more than 2 minutes", true], ["mon.lat", "Latency stays above 50 ms", false], ["mon.ports", "A port opens or closes", true], ["mon.addr", "Its IP or MAC changes", true], ["mon.new", "It talks to a new country or a tracker", !!S.agent.connected], ["mon.data", "Data use is 3× its usual", false]].map(([b, t, v], n) => optRow(t, "", sw(b, v), n === 0)).join("")}</div>`;
   return out;
 }
 function auditSection(d, login, a) {
@@ -499,7 +579,7 @@ function scrScan() {
     ${sc.status === "running"
       ? `<div class="card" style="display:flex;flex-direction:column;gap:8px"><div class="inline"><span class="spinner"></span><strong class="grow">Scanning ${esc(sc.target)}… ${Math.floor((Date.now() - sc.t0) / 1000)} s</strong><button class="btn sm danger" data-act="stopScan">Stop</button></div><div class="progress"><span style="width:${sc.pct}%"></span></div><span class="muted small">${sc.live.length} open so far${sc.live.length ? ": " + sc.live.slice(-4).map((r) => `<span class="mono">${r.host}:${r.port}</span>`).join(", ") : ""}</span>${S.platform === "android" ? `<span class="muted small">Keeps going if you leave the app (a notification shows progress).</span>` : ""}</div>`
       : `<button class="btn primary lg" data-act="startScan">${ic("radar")} Start scan</button>`}
-    <div class="inline small" style="flex-wrap:wrap">${usesAgent() ? `<span class="muted">${ic("cloud")} Runs on your Agent</span>` : `<span class="muted">${ic("check")} Runs on this device${S.platform === "android" ? " · plain TCP connects, no root" : ""}</span>`}<span class="muted">· ${PRESETS.find((p) => p.id === sc.preset).time || "depends on the list"} per host</span></div>
+    <div class="inline small" style="flex-wrap:wrap">${usesAgent() ? `<span class="muted">${ic("cloud")} Runs on your Agent</span>` : `<span class="muted">${ic("check")} Runs on this device${S.platform === "android" ? " · plain TCP connects, no root" : S.platform === "ios" ? " · asks once for Local Network access" : ""}</span>`}<span class="muted">· ${PRESETS.find((p) => p.id === sc.preset).time || "depends on the list"} per host</span></div>
   </div>`;
   if (S.force === "error" || sc.status === "error") return out + errorCard(`Couldn't reach ${esc(sc.target)}: no route to host.`, "startScan");
   if (S.force === "loading") return out + skeleton(3);
@@ -512,14 +592,14 @@ function scrScan() {
 /* ------------------------------------------------------------------ Capture (built-in, Wireshark-style) */
 
 function capSourceText() {
-  return { android: "This phone's apps, through Android's VPN slot. No root needed.", ios: "Runs on your Agent's network interface (iOS can't capture).", desktop: "Your Wi‑Fi or Ethernet adapter (Linux: one-time capture permission; Windows: Npcap).", browser: "Runs on your Agent's network interface." }[S.platform];
+  return { android: "This phone's apps, through Android's VPN slot. No root needed.", ios: "iOS doesn't let apps capture packets, so this runs on your Agent's network interface.", desktop: "Your Wi‑Fi or Ethernet adapter, captured by FluidNettest itself. The first time, it asks for permission once. Nothing else to install.", browser: "A browser can't capture packets, so this runs on your Agent's network interface." }[S.platform];
 }
 function scrCapture() {
   const c = S.cap;
   let out = head("Capture", "See every packet, decoded, without installing anything else.");
   const sources = S.platform === "android" ? [["phone", "All apps"], ["app", "One app…"], ["agent", "Agent: eth0"]] : S.platform === "desktop" ? [["phone", "Wi‑Fi (wlan0)"], ["eth", "Ethernet"], ["agent", "Agent: eth0"]] : [["agent", "Agent: eth0"]];
   out += `<div class="form"><span class="lbl">Capture from</span><div class="chips">${sources.map(([k, l]) => `<button class="chip ${c.source === k || (sources.length === 1) ? "on" : ""}" data-act="capSource" data-t="${k}">${l}</button>`).join("")}</div><span class="muted small">${capSourceText()}</span>`;
-  if (usesAgent() && !S.agent.connected) return out + `</div><div class="card note info">${ic("cloud")}<span>Connect an Agent to capture here. You can still open .pcap and .pcapng files below. <button class="link" data-act="settingsAt" data-t="agent">Connect an Agent</button></span></div><button class="btn" style="align-self:flex-start" data-act="capOpen">${ic("folder")} Open a capture file</button>`;
+  if (capViaAgent() && !S.agent.connected) return out + `</div><div class="card note info">${ic("cloud")}<span>Connect an Agent to capture here. You can still open .pcap and .pcapng files below. <button class="link" data-act="settingsAt" data-t="agent">Connect an Agent</button></span></div><button class="btn" style="align-self:flex-start" data-act="capOpen">${ic("folder")} Open a capture file</button>`;
   out += c.status === "running"
     ? `<div class="card inline"><span class="rec"></span><strong class="grow">Capturing… ${c.n} packets · ${(c.n * 0.31).toFixed(1)} KB</strong><button class="btn sm danger" data-act="capStop">Stop</button></div>`
     : `<div class="row-btns"><button class="btn primary lg grow" data-act="capStart">${ic("play")} ${c.n ? "New capture" : "Start capture"}</button><button class="btn lg" data-act="capOpen">${ic("folder")} Open file</button></div>`;
@@ -578,28 +658,59 @@ function scrFindings() {
 
 /* ------------------------------------------------------------------ Settings: one page */
 
-function scrSettings() {
+function settingsCats() { return SETTINGS_SECTIONS.filter(([id]) => id !== "project" || (S.project && S.project !== "scratch")); }
+function settingsSection(id) {
   const P = S.prefs;
-  const h = (id, t, pl) => `<h2 id="set-${id}" class="set-h">${t} ${soon(pl)}</h2>`;
-  return `${head("Settings", "For the whole app. Project settings are on each project's Overview.")}
-  <div class="chips">${SETTINGS_SECTIONS.map(([id, t]) => `<button class="chip" data-act="jump" data-t="${id}">${t}</button>`).join("")}</div>
-  ${h("general", "General")}<div class="card flush">
-    <div class="opt"><span class="txt"><span>Appearance</span></span><div class="seg">${["system", "light", "dark"].map((t) => `<button class="${S.appearance === t ? "on" : ""}" data-act="appearance" data-t="${t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join("")}</div></div>
-    ${optRow("Show my public IP address", "Asks a lookup service which address your traffic comes from", sw("prefs.publicIp", P.publicIp))}
-    ${optRow("Background work only on Wi‑Fi", "Backups, sync and checks on phones and tablets", sw("prefs.wifiOnly", P.wifiOnly))}
-    ${optRow("Background work only while charging", "Phones and tablets", sw("prefs.charging", P.charging))}
-    ${optRow(`Notifications ${soon("v0.3")}`, S.platform === "android" ? "UnifiedPush, so no Google services needed" : "Alerts from your Agent and finished scans", sw("x", false, true))}
-  </div>
-  ${h("agent", "Agent and sync")}${scrAgent()}
-  ${h("backups", "Backups")}${scrBackups()}
-  ${h("security", "Security")}<div class="card flush">
-    ${optRow("Lock FluidNettest", "Ask for your fingerprint, face or passphrase when the app opens", sw("prefs.appLock", P.appLock), true)}
-    ${optRow("Send crash reports", "Off by default. Reports leave out addresses, hosts and findings", sw("prefs.crash", P.crash))}
-  </div>
-  <div class="card note info">${ic("lock")}<span>Logins, keys and projects are encrypted with XChaCha20‑Poly1305. The master key is held by ${S.platform === "android" ? "Android Keystore (StrongBox where the phone has it)" : S.platform === "ios" ? "the Secure Enclave" : S.platform === "desktop" ? "your system keychain" : "the browser, wrapped by your passphrase"}.</span></div>
-  <div class="row-btns"><button class="btn" data-act="passSheet">Set an app passphrase</button><button class="btn" data-act="toast" data-t="Diagnostics copied, with no addresses or names">Copy diagnostics</button></div>
-  ${h("integrations", "Integrations", "v0.3")}<div class="card flush">${[["Cloudflare", "Tunnels, Access, DNS and Zero Trust review"], ["Tailscale", "Your tailnet's devices and ACLs"], ["WireGuard", "Peers, handshakes, config check"], ["Proxmox VE", "Nodes, VMs and containers"], ["TrueNAS", "Pools, shares, alerts"], ["Unraid", "Array, Docker, VMs"], ["Pi‑hole", "Blocked queries per device"], ["UniFi", "Clients, APs and firewall rules"]].map(([n, d]) => `<div class="list-row" style="cursor:default;min-height:50px"><span class="txt"><strong>${n}</strong><span class="sub">${d}</span></span><button class="btn sm" disabled>Connect</button></div>`).join("")}</div>
-  ${h("about", "About and updates")}${scrAbout()}`;
+  const p = proj();
+  switch (id) {
+    case "project": return `<div class="card flush">
+      <button class="list-row" data-act="scopeSheet"><span class="txt"><strong>Name, scope and client</strong><span class="sub">${esc(p.name)} · ${(p.scope || []).length ? esc(p.scope.join(", ")) : "no scope yet"}</span></span>${ic("chevronRight")}</button>
+      <button class="list-row" data-act="toast" data-t="Exported ${esc(p.name)}.fnt, encrypted"><span class="txt"><strong>Export project</strong><span class="sub">One encrypted file, to move or archive it</span></span>${ic("chevronRight")}</button>
+      <button class="list-row" data-act="toast" data-t="Archived. Find it under Archived on the Projects screen."><span class="txt"><strong style="color:var(--red-text)">Archive project</strong><span class="sub">Hidden from the list, nothing is deleted</span></span></button></div>
+      <p class="muted small" style="margin:0">These apply to ${esc(p.name)} only. Everything else here is for the whole app.</p>`;
+    case "general": return `<div class="card flush">
+      <div class="opt"><span class="txt"><span>Appearance</span></span><div class="seg">${["system", "light", "dark"].map((t) => `<button class="${S.appearance === t ? "on" : ""}" data-act="appearance" data-t="${t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join("")}</div></div>
+      ${optRow("Show my public IP address", "Asks a lookup service which address your traffic comes from", sw("prefs.publicIp", P.publicIp))}</div>`;
+    case "alerts": return `<div class="card flush">
+      ${optRow(`Notifications ${soon("v0.3")}`, S.platform === "android" ? "UnifiedPush, so no Google services needed" : "Alerts from your Agent and finished scans", sw("x", false, true), true)}
+      ${optRow(`Quiet hours ${soon("v0.3")}`, "22:00 to 07:00. Only “offline” alerts come through", sw("x", false, true))}</div>
+      <h3 class="set-sub">Background work</h3><div class="card flush">
+      ${optRow("Only on Wi‑Fi", "Backups, sync and checks on phones and tablets", sw("prefs.wifiOnly", P.wifiOnly), true)}
+      ${optRow("Only while charging", "Phones and tablets", sw("prefs.charging", P.charging))}</div>`;
+    case "agent": return scrAgent();
+    case "backups": return scrBackups();
+    case "security": return `<div class="card flush">
+      ${optRow("Lock FluidNettest", "Ask for your fingerprint, face or passphrase when the app opens", sw("prefs.appLock", P.appLock), true)}
+      ${optRow("Send crash reports", "Off by default. Reports leave out addresses, hosts and findings", sw("prefs.crash", P.crash))}</div>
+      <div class="card note info">${ic("lock")}<span>Logins, keys and projects are encrypted with XChaCha20‑Poly1305. The master key is held by ${S.platform === "android" ? "Android Keystore (StrongBox where the phone has it)" : S.platform === "ios" ? "the Secure Enclave" : "your system's keychain"}.</span></div>
+      <div class="row-btns"><button class="btn" data-act="passSheet">Set an app passphrase</button><button class="btn" data-act="toast" data-t="Diagnostics copied, with no addresses or names">Copy diagnostics</button></div>`;
+    case "integrations": return `${soon("v0.3")}<div class="card flush">${[["Cloudflare", "Tunnels, Access, DNS and Zero Trust review"], ["Tailscale", "Your tailnet's devices and ACLs"], ["WireGuard", "Peers, handshakes, config check"], ["Proxmox VE", "Nodes, VMs and containers"], ["TrueNAS", "Pools, shares, alerts"], ["Unraid", "Array, Docker, VMs"], ["Pi‑hole", "Blocked queries per device"], ["UniFi", "Clients, APs and firewall rules, and per-device traffic for monitoring"], ["OpenWrt", "Per-device traffic and DHCP leases"]].map(([n, d]) => `<div class="list-row" style="cursor:default;min-height:50px"><span class="txt"><strong>${n}</strong><span class="sub">${d}</span></span><button class="btn sm" disabled>Connect</button></div>`).join("")}</div>`;
+    case "about": return scrAbout();
+  }
+  return "";
+}
+function settingsSearch() {
+  const q = (S.setQ || "").trim().toLowerCase();
+  const cats = settingsCats();
+  const box = `<div class="searchbox">${ic("search")}<input id="set-q" data-bind="setQ" data-live="1" placeholder="Search settings" value="${esc(S.setQ || "")}" aria-label="Search settings"></div>`;
+  if (!q) return { box, results: "" };
+  const hits = SETTINGS_INDEX.filter(([c, t]) => cats.some(([id]) => id === c) && t.toLowerCase().includes(q));
+  const title = (c) => cats.find(([id]) => id === c)[1];
+  return { box, results: hits.length ? `<div class="card flush">${hits.map(([c, t]) => `<button class="list-row" data-act="settingsAt" data-t="${c}"><span class="txt"><strong>${t}</strong><span class="sub">${title(c)}</span></span>${ic("chevronRight")}</button>`).join("")}</div>` : `<div class="empty">No settings match “${esc(S.setQ)}”.</div>` };
+}
+function catList(cur) {
+  return `<div class="card flush">${settingsCats().map(([id, t, i, sub]) => `<button class="list-row ${cur === id ? "on" : ""}" data-act="settingsAt" data-t="${id}"><span class="ticon">${ic(i)}</span><span class="txt"><strong>${id === "project" ? esc(proj().name) : t}</strong><span class="sub">${id === "project" ? "This project: " + sub.toLowerCase() : sub}</span></span>${ic("chevronRight")}</button>`).join("")}</div>`;
+}
+function scrSettings(cat) {
+  const cats = settingsCats();
+  const srch = settingsSearch();
+  if (layout() === "desktop") {
+    const cur = cats.some(([id]) => id === cat) ? cat : "general";
+    const c = cats.find(([id]) => id === cur);
+    return `${head("Settings")}<div class="set-split"><div class="set-nav">${srch.box}${srch.results || catList(cur)}</div><div class="set-body"><h2 style="margin-top:0">${cur === "project" ? esc(proj().name) : c[1]}</h2>${settingsSection(cur)}</div></div>`;
+  }
+  if (cat && cats.some(([id]) => id === cat)) return `${settingsSection(cat)}`;
+  return `${head("Settings")}${srch.box}${srch.results || catList()}`;
 }
 
 const riskyPorts = (d) => d.ports.filter((p) => RISKY[p]);
@@ -1003,15 +1114,25 @@ function sheetHtml() {
     <label class="lbl" for="lbl-note">Notes</label><textarea class="field" id="lbl-note" rows="3" placeholder="Where it is, who owns it, what it's for…">${esc(s.note ?? d.note ?? "")}</textarea>
     <p class="muted small" style="margin:6px 0 0">Names and notes sync with the project, and go into reports only if you choose.</p>
     <div class="actions">${d.label || d.note ? `<button class="btn danger" data-act="labelClear">Clear</button>` : ""}<span class="grow"></span><button class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" data-act="labelSave">Save</button></div>`; }
+  if (s.kind === "link") { const dv = DEVICES.find((x) => x.ip === s.ip); body = `<h2>Link an address to ${esc(dn(dv))}</h2><p>Use this when a device has more than one address, or when it changed: a new IP from the router, a second network adapter, or a private Wi‑Fi MAC on a phone. Anything linked is treated as the same device.</p>
+    <div class="seg-tabs">${["IP", "MAC", "Hostname"].map((t) => `<button class="${s.t === t ? "on" : ""}" data-act="linkType" data-t="${t}">${t}</button>`).join("")}</div>
+    <input class="field mono ${s.err ? "bad" : ""}" id="link-v" value="${esc(s.v || "")}" placeholder="${{ IP: "192.168.50.57", MAC: "18:C0:4D:7A:3B:61", Hostname: "desktop-studio.lan" }[s.t]}" autocapitalize="off" spellcheck="false">${s.err ? `<span class="small" style="color:var(--red-text)">${s.err}</span>` : ""}
+    <label class="lbl" for="link-note">Note (optional)</label><input class="field" id="link-note" placeholder="For example: its Wi‑Fi adapter">
+    <div class="actions"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" data-act="linkSave">Link</button></div>`; }
   if (s.kind === "discard") body = `<h2>Keep this quick test?</h2><p>Quick tests aren't saved. ${S.scratchFound ? "The devices found, " : ""}${S.cap.n ? "the capture, " : ""}${S.scan.run ? "the scan results, " : ""}and anything else from it will be gone.</p><div class="actions"><button class="btn danger" data-act="discardYes" data-id="${s.next || ""}">Discard</button><button class="btn primary" data-act="keepSheet" data-id="${s.next || ""}">Keep as a project</button></div>`;
   if (s.kind === "keep") body = `<h2>Keep as a project</h2><p>Everything from this quick test moves into a new saved project. Add a scope so active tools stay inside it.</p><label class="lbl" for="keep-name">Name</label><input class="field" id="keep-name" value="Test ${new Date().toLocaleDateString([], { month: "short", day: "numeric" })}"><label class="lbl">Type</label><div class="chips">${["Home network", "Client engagement", "Servers"].map((k, n) => `<button class="chip ${n === 0 ? "on" : ""}">${k}</button>`).join("")}</div><div class="actions"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" data-act="keepYes" data-id="${s.next || ""}">Save project</button></div>`;
   if (s.kind === "switch") body = `<h2>Switch project</h2><div class="card flush"><div class="searchbox">${ic("search")}<input id="sw-q" data-bind="sheet.q" data-live="1" value="${esc(s.q || "")}" placeholder="Search projects"></div>${PROJECTS.filter((x) => !x.archived && x.name.toLowerCase().includes((s.q || "").toLowerCase())).sort((a, b) => a.age - b.age).slice(0, 8).map((x) => `<button class="list-row" data-act="openProject" data-id="${x.id}"><span class="txt"><strong>${esc(x.name)}</strong><span class="sub">${x.kind || "Project"}</span></span>${x.id === S.project ? ic("check") : ""}</button>`).join("")}</div><div class="actions"><button class="btn" data-act="allProjects">All projects</button><button class="btn" data-act="quickTest">${ic("bolt")} Quick test</button><button class="btn primary" data-act="newProject">${ic("plus")} New</button></div>`;
   if (s.kind === "newProject") body = `<h2>New project</h2><p>Pick a starting point. Everything can be changed later.</p>${templates()}<div class="actions"><button class="btn" data-act="closeSheet">Cancel</button></div>`;
   if (s.kind === "report") body = `<h2>Report for ${esc(p.name)}</h2><p>Scope, findings with CVSS and evidence hashes, and your notes. Export it, or save it to the project.</p><div class="presets">${[["Markdown", "md"], ["PDF", "pdf"], ["HTML", "html"], ["CSV of findings", "csv"], ["Project file", "fnt"]].map(([l, e]) => `<button class="preset" data-act="toast" data-t="Saved ${p.id}.${e}"><strong>${l}</strong><span>.${e}</span></button>`).join("")}<button class="preset" data-act="toast" data-t="Report templates are planned for v0.2"><strong>Templates</strong><span>${soon("v0.2")}</span></button></div><div class="actions"><button class="btn" data-act="closeSheet">Close</button></div>`;
   if (s.kind === "wifi") body = `<h2>Show the Wi‑Fi name?</h2><p>Android only gives apps the Wi‑Fi name when they have location permission. FluidNettest uses it for nothing else, and never sends it anywhere.</p><div class="actions"><button class="btn" data-act="closeSheet">Not now</button><button class="btn primary" data-act="wifiYes">Allow location</button></div>`;
-  if (s.kind === "host") body = `<h2>${s.id && s.id !== "new" ? "Edit login" : "Add a device or login"}</h2><div class="form"><label class="lbl">Name</label><input class="field" value="${s.id === "nas" ? "nas" : ""}" placeholder="nas"><label class="lbl">Address</label><input class="field mono" value="${s.id === "nas" ? "192.168.50.10" : ""}" placeholder="192.168.50.20 or nas.lan"><div class="grid2"><div class="form"><label class="lbl">User</label><input class="field" value="${s.id === "nas" ? "admin" : ""}"></div><div class="form"><label class="lbl">SSH port</label><input class="field" type="number" value="22"></div></div>
-    <span class="lbl">Sign in with</span><div class="seg-tabs"><button class="on">Key</button><button>Password</button></div><textarea class="field mono" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"></textarea>
-    <label class="lbl">Jump host ${soon("v0.2")}</label><select class="field" disabled><option>None</option></select></div><div class="actions"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" data-act="saveHost">Save</button></div>`;
+  if (s.kind === "host") { const h = HOSTS.find((x) => x.id === s.id); const dv = DEVICES.find((x) => x.ip === s.ip); const auth = s.auth || h?.auth || "key";
+    body = `<h2>${h ? "Edit login" : dv ? `Add a login for ${esc(dn(dv))}` : "Add a device"}</h2><p>${dv || h ? "Saves an SSH login, so you can open a terminal and audit this device from here." : "Add a server or device by its address, for example one on the internet. A login is optional."}</p><div class="form">
+    <label class="lbl" for="h-addr">Address</label><input class="field mono ${s.err ? "bad" : ""}" id="h-addr" value="${esc(h?.address || dv?.ip || "")}" placeholder="192.168.50.20 or vps.example.net">${s.err ? `<span class="small" style="color:var(--red-text)">${s.err}</span>` : ""}
+    <div class="grid2"><div class="form"><label class="lbl" for="h-user">User</label><input class="field mono" id="h-user" value="${esc(h?.user || "")}" placeholder="${dv || h ? "admin" : "Optional"}" autocapitalize="off"></div><div class="form"><label class="lbl" for="h-port">SSH port</label><input class="field mono" id="h-port" type="number" value="${h?.port || 22}"></div></div>
+    <span class="lbl">Sign in with</span><div class="seg-tabs"><button class="${auth === "key" ? "on" : ""}" data-act="hostAuth" data-t="key">SSH key</button><button class="${auth === "password" ? "on" : ""}" data-act="hostAuth" data-t="password">Password</button></div>
+    ${auth === "key" ? `<div class="row-btns"><button class="btn sm" data-act="toast" data-t="Pick a key file (id_ed25519)">${ic("key")} Choose a key file</button><button class="btn sm" data-act="toast" data-t="New Ed25519 key made. Copy its public key to the server.">Make a new key</button></div><textarea class="field mono" rows="2" placeholder="Or paste a private key: -----BEGIN OPENSSH PRIVATE KEY-----"></textarea>` : `<input class="field" type="password" placeholder="Password" autocomplete="off">`}
+    <span class="muted small">${ic("lock")} Encrypted on this device and never synced.</span>
+    <label class="lbl">Jump host ${soon("v0.2")}</label><select class="field" disabled><option>None</option></select></div><div class="actions"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" data-act="saveHost">Save</button></div>`; }
   if (s.kind === "hostkey") body = `<h2>First connection to ${s.name}</h2><p>FluidNettest hasn't seen this server before. Check that this fingerprint matches the server's, then trust it. If it ever changes, you'll be warned.</p><div class="card mono small" style="overflow-wrap:anywhere">ED25519 SHA256:qX3fR8vN1kLm0pT6yZc2HbWd4sJ9eAu7Gi5oVx9Lw</div><div class="actions"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" data-act="trustHost" data-id="${s.id}">Trust and connect</button></div>`;
   if (s.kind === "cmd") body = `<h2>Run a command on ${s.name}</h2><div class="inline"><input class="field mono grow" value="df -h /srv" aria-label="Command"><button class="btn primary" data-act="cmdRun">Run</button></div>${s.out ? `<pre class="out">Filesystem      Size  Used Avail Use% Mounted on\n/dev/md0        7.3T  6.6T  690G  91% /srv</pre>` : ""}<div class="actions"><button class="btn" data-act="closeSheet">Close</button></div>`;
   if (s.kind === "confirm") body = `<h2>${s.title}</h2><p>${s.text}</p><div class="actions"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" style="${s.danger ? "background:var(--red)" : ""}" data-act="${s.ok}" data-id="${s.id || ""}">${s.okLabel}</button></div>`;
@@ -1062,13 +1183,14 @@ function screen() {
     case "projects": return scrProjects();
     case "overview": return scrOverview();
     case "device": return scrDevice(a);
+    case "monitor": return scrMonitor(a);
     case "scan": return scrScan();
     case "capture": return scrCapture();
     case "tools": return scrTools();
     case "tool": return scrTool(a);
     case "findings": return scrFindings();
     case "finding": return scrFinding(a);
-    case "settings": return scrSettings();
+    case "settings": return scrSettings(a);
   }
   return "";
 }
@@ -1098,7 +1220,8 @@ function appHtml() {
   if (parent || S.route.v === "settings") { left = `<button class="icon-btn" aria-label="Back" data-act="back">${ic("chevronLeft")}</button>`; title = `<span class="ttl">${esc(titleOf())}</span>`; }
   else if (inProject()) { left = `<button class="icon-btn" aria-label="All projects" title="All projects" data-act="allProjects">${ic("chevronLeft")}</button>`; title = `<button class="ttl ttl-btn" data-act="switchSheet" aria-label="Switch project">${esc(proj().name)} ${ic("chevronDown")}</button>`; }
   else { left = `<span class="icon-btn ghost"></span>`; title = `<span class="ttl">FluidNettest</span>`; }
-  const right = S.route.v === "projects" ? `<button class="icon-btn" aria-label="Settings" data-act="go" data-v="settings">${ic("gear")}</button>` : `<button class="icon-btn" aria-label="Search" data-act="palette">${ic("search")}</button>`;
+  const gear = `<button class="icon-btn" aria-label="Settings" title="Settings" data-act="openSettings">${ic("gear")}</button>`;
+  const right = S.route.v === "projects" ? gear : S.route.v === "settings" ? `<span class="icon-btn ghost"></span>` : `<span class="bar-r"><button class="icon-btn" aria-label="Search" data-act="palette">${ic("search")}</button>${gear}</span>`;
   return `<div class="app"><div class="main">
     <header class="appbar ${S.scrolled ? "scrolled" : ""}">${left}${title}${right}</header>
     ${tempBar()}${content}
@@ -1106,7 +1229,14 @@ function appHtml() {
   </div>${overlays}</div>`;
 }
 function helpHtml() {
-  return `<aside class="mk-help"><h3>Draft 4: new</h3><ul>
+  return `<aside class="mk-help"><h3>Draft 5: new</h3><ul>
+  <li><b>Add login</b> works: it fills in the device's address, saves, and the Terminal button appears.</li>
+  <li><b>Mark as unknown</b> and <b>Forget this device</b> (bottom of a device) clear your name, notes, links and history.</li>
+  <li><b>Identity</b> on a device: link another IP, MAC or hostname, and follow it when its IP changes. See desktop-studio.</li>
+  <li><b>Monitor in depth</b>: open Basement NAS and tap In depth for uptime, latency, ports, who it talks to, DNS and alert rules.</li>
+  <li><b>Settings</b> are grouped into categories with search, and the gear is in the top bar on every screen (sidebar on desktop).</li>
+  <li>iPhone now scans and runs tools on the phone. Capture (iPhone) and network access (browser) ask for an Agent, since those platforms don't allow it.</li></ul>
+  <h3 style="margin-top:10px">Draft 4</h3><ul>
   <li><b>Name devices and add notes.</b> Open a device and tap Rename or Add a note. Your name shows everywhere, with the hostname kept underneath. Try the unknown device at .77.</li>
   <li><b>Alerts lead somewhere.</b> Tap an alert to open its device or finding, or use its buttons: Check now, Name it, It's mine, How to renew, Snooze.</li></ul>
   <h3 style="margin-top:10px">Draft 3</h3><ul>
@@ -1125,7 +1255,7 @@ function helpHtml() {
   <li><b>Find devices</b>, then tap <b>nas</b>: Terminal, Run audit, Watch.</li>
   <li><b>Scan</b> the router and answer the one-time scope question.</li>
   <li><b>Capture</b>: start, try the Clear text filter, tap packet 9, Follow stream.</li>
-  <li>Switch Platform to iPhone or Browser, then connect an Agent in Settings.</li>
+  <li>Switch Platform to iPhone: scans and tools run on the phone, capture asks for an Agent. Browser needs an Agent for anything that touches the network.</li>
   <li>Use <b>State</b> to see loading, empty and error.</li></ol>
   <h3 style="margin-top:10px">On Android</h3>
   <p class="small" style="margin:0">Everything here runs on Android without root. Capture uses Android's VPN slot (one VPN at a time). Scans use plain TCP connects. Wi‑Fi scans are paced to Android's limit. Background checks run every 15 minutes without an Agent. Android hides other devices' MAC addresses. Cellular and NFC are Android-only. Each tool says how it works on Android when you pick Android above.</p>
@@ -1166,7 +1296,7 @@ const ACT = {
     dev.label = document.getElementById("lbl-name").value.trim();
     dev.note = document.getElementById("lbl-note").value.trim();
     if (S.sheet.kind2) dev.kind = S.sheet.kind2;
-    if (S.sheet.known) { dev.isNew = false; ALERTS.forEach((a) => { if (a.open[1] === dev.ip && a.id === "new") a.done = true; }); }
+    if (S.sheet.known) { dev.isNew = false; dev.known = true; ALERTS.forEach((a) => { if (a.open[1] === dev.ip && a.id === "new") a.done = true; }); }
     S.sheet = null; toast(dev.label ? `Saved as “${dev.label}”` : "Saved", "success");
   },
   labelClear: () => { const dev = DEVICES.find((x) => x.ip === S.sheet.ip); dev.label = ""; dev.note = ""; S.sheet = null; toast("Name and notes cleared"); },
@@ -1179,13 +1309,36 @@ const ACT = {
       case "recheck": toast("Checking vps.example.net:2222…"); return setTimeout(() => toast("Still not answering. Port 80 and 443 are up, so the server is on: SSH may have stopped."), 1200);
       case "term": return ACT.openTerm({ id: "vps" });
       case "name": return ACT.labelSheet({ ip: "192.168.50.52", known: "1" });
-      case "known": { const dev = DEVICES.find((x) => x.ip === "192.168.50.52"); dev.isNew = false; return done("cam-porch marked as yours"); }
+      case "known": { const dev = DEVICES.find((x) => x.ip === "192.168.50.52"); dev.isNew = false; dev.known = true; return done("cam-porch marked as yours"); }
       case "scan": return ACT.scanTarget({ t: "192.168.50.52" });
       case "finding": return go("finding", "3");
       case "tls": return ACT.goTool({ t: "tls", x: "nas.home.arpa:443" });
     }
   },
-  markKnown: (d) => { const dev = DEVICES.find((x) => x.ip === d.ip); dev.isNew = false; ALERTS.forEach((a) => { if (a.open[1] === dev.ip && a.id === "new") a.done = true; }); toast(`${dn(dev)} marked as known`); },
+  markUnknown: (d) => { const dev = DEVICES.find((x) => x.ip === d.ip); dev.known = false; toast(`${dn(dev)} is marked as unknown again`); },
+  forgetSheet: (d) => { const dev = DEVICES.find((x) => x.ip === d.ip); S.forgetIp = d.ip; S.sheet = { kind: "confirm", danger: true, title: `Forget ${esc(dn(dev))}?`, text: `Clears your name and notes, linked addresses, its saved login and its monitoring history. It goes back to an unknown device, and shows up as new the next time it's found. Findings about it stay in the project.`, ok: "forgetYes", okLabel: "Forget" }; render(); },
+  forgetYes: () => {
+    const dev = DEVICES.find((x) => x.ip === S.forgetIp);
+    Object.assign(dev, { label: "", note: "", links: [], isNew: true, known: false, follow: true });
+    delete S.watch[dev.ip];
+    const hi = HOSTS.findIndex((h) => h.ip === dev.ip); if (hi >= 0) HOSTS.splice(hi, 1);
+    S.sheet = null; toast(`Forgot everything you added about ${dn(dev)}`);
+  },
+  linkSheet: (d) => { S.sheet = { kind: "link", ip: d.ip, t: "IP" }; render(); setTimeout(() => document.getElementById("link-v")?.focus(), 20); },
+  linkType: (d) => { S.sheet.t = d.t; S.sheet.v = document.getElementById("link-v").value; render(); },
+  linkSave: () => {
+    const v = document.getElementById("link-v").value.trim();
+    const ok = { IP: /^\d{1,3}(\.\d{1,3}){3}$/, MAC: /^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i, Hostname: /^[a-z0-9.-]+$/i }[S.sheet.t];
+    if (!ok.test(v)) { S.sheet.err = `That doesn't look like ${S.sheet.t === "IP" ? "an IP address" : S.sheet.t === "MAC" ? "a MAC address" : "a host name"}`; S.sheet.v = v; return render(); }
+    const dev = DEVICES.find((x) => x.ip === S.sheet.ip);
+    (dev.links = dev.links || []).push({ t: S.sheet.t, v, note: document.getElementById("link-note").value.trim() });
+    S.sheet = null; toast(`Linked ${v} to ${dn(dev)}`, "success");
+  },
+  unlink: (d) => { const dev = DEVICES.find((x) => x.ip === d.ip); const [l] = dev.links.splice(+d.t, 1); toast(`Unlinked ${l.v}`); },
+  monitorOn: (d) => { S.watch[d.ip] = true; go("monitor", d.ip); toast("Monitoring on", "success"); },
+  monTab: (d) => { S.mon[d.ip] = { ...(S.mon[d.ip] || {}), tab: d.t }; render(); },
+  monCheck: () => { toast("Checking…"); setTimeout(() => toast("Up · 1.3 ms · ports unchanged", "success"), 900); },
+  markKnown: (d) => { const dev = DEVICES.find((x) => x.ip === d.ip); dev.isNew = false; dev.known = true; ALERTS.forEach((a) => { if (a.open[1] === dev.ip && a.id === "new") a.done = true; }); toast(`${dn(dev)} marked as known`); },
   toast: (d) => toast(d.t),
   copy: (d) => toast(`Copied ${d.t}`, "success"),
   refreshNet: () => toast("Network refreshed"),
@@ -1250,7 +1403,8 @@ const ACT = {
   scopeSheet: () => { S.sheet = { kind: "scopeEdit" }; render(); },
   closeSheetSaved: () => { S.sheet = null; toast("Scope saved", "success"); },
   reportSheet: () => { S.sheet = { kind: "report" }; render(); },
-  settingsAt: (d) => { go("settings"); setTimeout(() => document.getElementById("set-" + d.t)?.scrollIntoView({ block: "start" }), 30); },
+  settingsAt: (d) => { S.setQ = ""; if (S.route.v === "settings" && (layout() === "desktop" || S.route.a)) { S.route.a = d.t; S.stack = S.stack; render(); } else go("settings", d.t); },
+  openSettings: () => go("settings", null),
   jump: (d) => document.getElementById("set-" + d.t)?.scrollIntoView({ block: "start", behavior: "smooth" }),
   goTool: (d) => { S.tool[d.t] = { input: d.x, status: "idle" }; go("tool", d.t); },
   capSource: (d) => { if (d.t === "app") return toast("Pick an app: only its traffic is captured"); S.cap.source = d.t; render(); },
@@ -1277,8 +1431,23 @@ const ACT = {
   addCvss: (d) => { FINDINGS.find((f) => f.id === +d.id).cvss = { AV: "N", AC: "L", PR: "N", UI: "N", C: "L", I: "L", A: "N" }; render(); },
   delFinding: (d) => { S.sheet = { kind: "confirm", title: "Delete this finding?", text: "Its evidence is deleted too. You can undo for a few seconds.", ok: "delYes", okLabel: "Delete", id: d.id, danger: true }; render(); },
   delYes: (d) => { FINDINGS = FINDINGS.filter((f) => f.id !== +d.id); S.sheet = null; S.stack = S.stack.filter((r) => r.v !== "finding"); S.route = { v: "findings", a: null }; toast("Finding deleted · Undo"); },
-  addHost: (d) => { S.sheet = { kind: "host", id: d.id }; render(); },
-  saveHost: () => { S.sheet = null; toast("Saved. The password or key is in the vault", "success"); },
+  addHost: (d) => { S.sheet = { kind: "host", id: d.id && d.id !== "new" ? d.id : "", ip: d.ip || "" }; render(); setTimeout(() => document.getElementById(d.ip ? "h-user" : "h-addr")?.focus(), 20); },
+  hostAuth: (d) => { S.sheet.auth = d.t; render(); },
+  saveHost: () => {
+    const s = S.sheet, v = (id) => document.getElementById(id)?.value.trim() || "";
+    const addr = v("h-addr"), user = v("h-user"), port = +v("h-port") || 22;
+    if (!addr) { S.sheet.err = "Enter an IP address or host name"; return render(); }
+    let dev = DEVICES.find((x) => x.ip === addr || x.name === addr || x.label === addr);
+    if (!dev) { dev = { ip: /^[\d.]+$/.test(addr) ? addr : "203.0.113." + (60 + DEVICES.length), name: /^[\d.]+$/.test(addr) ? "" : addr, kind: "Server", vendor: "", mac: "", ports: user ? [port] : [], svc: [], remote: !addr.startsWith("192.168.50.") }; DEVICES.push(dev); }
+    let h = HOSTS.find((x) => x.id === s.id);
+    if (user) {
+      if (!h) { h = { id: "h" + Date.now(), tags: [], fp: "" }; HOSTS.push(h); }
+      Object.assign(h, { name: dev.name || dev.label || addr, address: addr, ip: dev.ip, user, port, auth: s.auth || h.auth || "key" });
+    }
+    S.sheet = null;
+    toast(user ? `Login saved for ${dn(dev)}. Tap Terminal to connect.` : `Added ${dn(dev)}`, "success");
+    if (S.route.v !== "device" || S.route.a !== dev.ip) go("device", dev.ip); else render();
+  },
   openTerm: (d) => openTerm(d.id),
   trustHost: (d) => { S.term.trusted[d.id] = true; S.sheet = null; openTerm(d.id); },
   closeTerm: () => { S.term.open = false; toast("Disconnected"); },

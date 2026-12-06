@@ -17,12 +17,13 @@
   "screens": [
     "Projects (start screen: search by name, client, IP or range; filters, sort, pins, show all; quick test; new project from a template)",
     "Overview tab (scope, your network, find devices, devices and saved logins in one list, alerts that each open their page and offer an action, recent activity)",
-    "Device (your own name and notes, ports, login, findings, terminal, audit of server/Docker/updates, watching)",
+    "Device (your own name and notes, known or unknown, identity with linked IPs, MACs and hostnames, login, findings, terminal, audit, monitoring summary, forget)",
+    "Monitor (one device in depth: uptime, latency, activity, who it talks to, ports, DNS, alert rules)",
     "Scan tab (targets, presets, scope question, progress, results)",
     "Capture tab (built-in packet capture and inspection: display filters, decoded layers, hex, follow stream, apps, conversations, protocols)",
     "Tools tab (ping, Wake-on-LAN, TLS, website security, HTTP request, DNS, domain and email, RDAP, subnet; planned: traceroute, speed test, passive recon, Wi-Fi survey, Bluetooth, cellular, NFC, leak test, breach check, default credentials, vulnerability feed)",
     "Findings tab (list, finding detail with CVSS and evidence, report, import, notes)",
-    "Settings (one page: general, Agent and sync, backups, security, integrations, about and updates)",
+    "Settings (categories with search; this project, general, notifications and background, Agent and sync, backups, security and privacy, integrations, about; two panes on desktop; gear on every screen)",
     "Command palette, sheets, toasts; loading, empty and error states; Android, iPhone, desktop and browser variants"
   ],
   "superseded_by": null,
@@ -37,6 +38,12 @@
     "Draft 3 (Dan, 6 Dec): Projects screen built for 40+ projects with search, filter chips, sort and pins; the project switcher searches too",
     "Quick test: an empty scratch project that isn't saved; leaving it asks to discard it or keep it as a project",
     "Draft 4 (Dan, 6 Dec): you can name any device and add notes; your name is used everywhere, and the hostname stays visible underneath",
-    "Draft 4: every alert opens the device or finding it's about and has its own action buttons (check now, name it, it's mine, scan, how to renew, snooze)"
+    "Draft 4: every alert opens the device or finding it's about and has its own action buttons (check now, name it, it's mine, scan, how to renew, snooze)",
+    "Draft 5 (Dan, 6 Dec): mark a device as unknown again, or forget it, which clears your name, notes, links, login and monitoring history (findings stay)",
+    "Draft 5: a device can have more than one IP, MAC or hostname linked to it, and is followed by MAC when its IP changes",
+    "Draft 5: in-depth monitoring per device; traffic of other devices needs the Agent, a router integration or a mirrored port on its path",
+    "Draft 5: Add login prefills the device and really saves; Add on the device list adds a device by address",
+    "Draft 5 (Dan): every tool and capture are built into the app. Where a platform legitimately can't (packet capture on iPhone, anything network-level in a browser), the app says so and offers to connect an Agent. iPhone scans and runs tools on the phone",
+    "Draft 5 (Dan): settings grouped into categories with search instead of one long page, and reachable from every screen"
   ]
 }
