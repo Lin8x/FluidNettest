@@ -6,6 +6,8 @@ All notable changes to FluidNettest are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-06
+
 ### Changed
 - A new layout, projects first. The app opens on Projects; inside a project there are five tabs
   (Overview, Scan, Capture, Tools, Findings), at the bottom on phones and in the sidebar on
