@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { focusOnMount } from "./focus";
   import { onMount } from "svelte";
   import { sync } from "../sync/client.svelte";
   import { app, type View } from "./state.svelte";
@@ -13,22 +14,25 @@
   import Palette from "./components/Palette.svelte";
   import Toasts from "./components/Toasts.svelte";
   import WelcomeUpdate from "./components/WelcomeUpdate.svelte";
-  import Network from "./views/Network.svelte";
+  import Projects from "./views/Projects.svelte";
+  import Overview from "./views/Overview.svelte";
+  import Device from "./views/Device.svelte";
+  import Capture from "./views/Capture.svelte";
   import Devices from "./views/Devices.svelte";
   import Scan from "./views/Scan.svelte";
   import Tools from "./views/Tools.svelte";
-  import Project from "./views/Project.svelte";
   import Hosts from "./views/Hosts.svelte";
   import Audit from "./views/Audit.svelte";
   import Findings from "./views/Findings.svelte";
   import Engagement from "./views/Engagement.svelte";
   import Settings from "./views/Settings.svelte";
   import { t } from "../i18n";
-  import { PARENT, SECTION_OF, SIDEBAR, TABS, TITLES, toolById } from "./nav";
+  import { PARENT, SECTION_OF, TABS, TITLES, inProject, toolById } from "./nav";
+  import { isTemp } from "./state.svelte";
 
   const VIEWS = Object.keys(TITLES) as View[];
   // Addresses from before 0.2 keep working.
-  const OLD: Record<string, View> = { dashboard: "network", toolkit: "tools", discover: "devices" };
+  const OLD: Record<string, View> = { dashboard: "overview", network: "overview", project: "overview", toolkit: "tools", discover: "devices" };
 
   let promptValue = $state("");
   const openCount = $derived(app.project.findings.filter((f) => f.status === "open").length);
@@ -49,7 +53,7 @@
   });
 
   $effect(() => {
-    document.title = `${app.project.name} · FluidNettest`;
+    document.title = inProject(app.view) && app.projects.length ? `${app.project.name} · FluidNettest` : "FluidNettest";
   });
 
   $effect(() => {
@@ -65,14 +69,18 @@
     let view = (OLD[v[0]] ?? v[0]) as View;
     if (v[0] === "toolkit" && v[1] === "ports") view = "scan";
     if (!VIEWS.includes(view)) return;
+    if (view === "settings" && app.view !== "settings") app.settingsFrom = app.view === "projects" && app.currentId ? "overview" : app.view;
     app.view = view;
     app.tool = view === "tools" && v[1] && toolById(v[1]) ? v[1] : null;
+    if (view === "device" && v[1]) app.deviceId = decodeURIComponent(v[1]);
+    if (view === "settings") app.settingsCat = v[1] || null;
   };
   fromHash();
   pushed = 0;
   let first = true;
   $effect(() => {
-    const h = `#/${app.view}${app.view === "tools" && app.tool ? `/${app.tool}` : ""}`;
+    const sub = app.view === "tools" ? app.tool : app.view === "device" ? app.deviceId : app.view === "settings" ? app.settingsCat : null;
+    const h = `#/${app.view}${sub ? `/${encodeURIComponent(sub)}` : ""}`;
     if (location.hash === h) return;
     if (first) history.replaceState(null, "", h);
     else {
@@ -85,17 +93,34 @@
     // A new screen starts at the top.
     void app.view;
     void app.tool;
+    void app.deviceId;
     scroller?.scrollTo(0, 0);
   });
   let scroller = $state<HTMLElement>();
 
   const section = $derived(SECTION_OF[app.view]);
-  const title = $derived(app.view === "tools" && app.tool ? toolById(app.tool)?.title ?? "Tools" : TITLES[app.view]);
-  const parent = $derived(app.view === "tools" && app.tool ? "tools" : PARENT[app.view]);
+  // Inside a project: every view but Projects, and Settings opened from a project.
+  const inside = $derived(app.projects.length > 0 && !!app.currentId && (inProject(app.view) || (app.view === "settings" && inProject(app.settingsFrom))));
+  const device = $derived(app.view === "device" ? (app.project.devices ?? []).find((d) => d.id === app.deviceId) : undefined);
+  const title = $derived(
+    app.view === "tools" && app.tool
+      ? toolById(app.tool)?.title ?? "Tools"
+      : app.view === "device" && device
+        ? device.label || device.hostname || device.kind || device.ip
+        : app.view === "settings" && app.settingsCat
+          ? "Settings"
+          : TITLES[app.view],
+  );
+  const parent = $derived(app.view === "tools" && app.tool ? "tools" : app.view === "settings" && app.settingsCat ? "settings" : PARENT[app.view]);
   function back() {
     if (pushed > 0) history.back();
     else if (app.view === "tools") app.tool = null;
+    else if (app.view === "settings" && app.settingsCat) app.settingsCat = null;
     else if (parent) app.view = parent;
+  }
+  function closeSettings() {
+    if (pushed > 0) history.back();
+    else app.view = inProject(app.settingsFrom) ? app.settingsFrom : "projects";
   }
 
   onMount(() => {
@@ -103,7 +128,7 @@
     void app.load();
 
     const timer = setInterval(() => {
-      if (app.dirty) void app.backupNow();
+      if (app.dirty && app.projects.length && !app.temp) void app.backupNow();
     }, Math.max(10, prefs.autosaveSeconds) * 1000);
 
     const beforeUnload = () => {
@@ -118,13 +143,14 @@
           new Notification("FluidNettest backup failing", { body: `Backups to ${d.name} failed twice. ${r.message}`.slice(0, 200), tag: `backup-${d.id}` });
       } else if (r.trigger === "manual" && r.files) app.toast(`Backed up to ${d.name}`, "success");
     };
+    // A quick test isn't saved, so it isn't backed up or synced either.
     backupManager.start({
-      current: () => ({ id: app.projectId, name: app.name, data: JSON.stringify(app.snapshot(), null, 1) }),
-      all: async () => app.projects.map((p) => ({ id: app.idOf(p), name: p.name, data: JSON.stringify($state.snapshot(p), null, 1) })),
+      current: () => (app.projects.length && !app.temp ? { id: app.projectId, name: app.name, data: JSON.stringify(app.snapshot(), null, 1) } : null),
+      all: async () => app.projects.filter((p) => !isTemp(p)).map((p) => ({ id: app.idOf(p), name: p.name, data: JSON.stringify($state.snapshot(p), null, 1) })),
     });
 
     sync.start({
-      current: () => ({ id: app.projectId, project: app.snapshot() }),
+      current: () => (app.projects.length && !app.temp ? { id: app.projectId, project: app.snapshot() } : null),
       replace: (_id, project) => app.restore(project, true),
       notify: (text) => app.toast(text),
     });
@@ -169,7 +195,7 @@
       app.palette = !app.palette;
     } else if (m && e.key === ",") {
       e.preventDefault();
-      app.view = "settings";
+      app.go("settings");
     } else if (e.key === "Escape") {
       if (app.confirmBox) answerConfirm(false);
       else if (app.promptBox) answerPrompt(null);
@@ -179,11 +205,6 @@
 
   function go(v: View) {
     app.go(v);
-  }
-
-  async function newEngagement() {
-    const name = await app.ask(t("engagement.new"), t("engagement.newPrompt"));
-    if (name?.trim()) app.newEngagement(name.trim());
   }
 
   function answerConfirm(v: boolean) {
@@ -204,32 +225,29 @@
       <img src="/icon.svg" alt="" width="26" height="26" />
       <span>FluidNettest</span>
     </div>
-    <label class="eng">
-      <span class="eng-label">Project</span>
-      <span class="eng-row">
-        <select class="field" value={app.currentId} onchange={(e) => { app.currentId = (e.currentTarget as HTMLSelectElement).value; app.touch(); }}>
-          {#each app.projects as p (app.idOf(p))}<option value={app.idOf(p)}>{p.name}</option>{/each}
-        </select>
-        <button class="btn sm plain icon" title="New project" aria-label="New project" onclick={newEngagement}><Icon name="plus" size={15} /></button>
-      </span>
-    </label>
     <nav class="groups" aria-label="Main">
-      {#each SIDEBAR as g (g.title)}
+      <div class="group-nav">
+        <button class="nav-item" class:on={app.view === "projects"} aria-current={app.view === "projects" ? "page" : undefined} onclick={() => app.toProjects()}><Icon name="folder" size={17} /> <span>Projects</span></button>
+      </div>
+      {#if inside}
         <div class="group-nav">
-          <span class="group-title">{g.title}</span>
-          {#each g.items as n (n.view)}
-            <button class="nav-item" class:on={app.view === n.view} onclick={() => go(n.view)} aria-current={app.view === n.view ? "page" : undefined}>
-              <Icon name={n.icon} size={17} />
-              <span>{n.label}</span>
-              {#if n.view === "findings" && openCount}<span class="count">{openCount}</span>{/if}
+          <button class="proj-btn" onclick={() => app.toProjects()} title="Switch project">
+            <span class="group-title">{app.temp ? "Quick test" : "Project"}</span>
+            <span class="proj-name">{app.project.name}</span>
+          </button>
+          {#each TABS as tab (tab.section)}
+            <button class="nav-item" class:on={section === tab.section && app.view !== "settings"} onclick={() => go(tab.view)} aria-current={section === tab.section ? "page" : undefined}>
+              <Icon name={tab.icon} size={17} />
+              <span>{tab.label}</span>
+              {#if tab.section === "findings" && openCount}<span class="count">{openCount}</span>{/if}
             </button>
           {/each}
         </div>
-      {/each}
+      {/if}
     </nav>
     <div class="foot">
       <button class="nav-item" onclick={() => (app.palette = true)}><Icon name="search" size={17} /> <span>Search</span> <kbd>{mod}K</kbd></button>
-      <button class="nav-item" class:on={app.view === "settings"} onclick={() => go("settings")} aria-current={app.view === "settings" ? "page" : undefined}><Icon name="gear" size={17} /> <span>{t("nav.settings")}</span></button>
+      <button class="nav-item" class:on={app.view === "settings"} onclick={() => app.go("settings")} aria-current={app.view === "settings" ? "page" : undefined}><Icon name="gear" size={17} /> <span>{t("nav.settings")}</span></button>
       <WelcomeUpdate />
     </div>
   </aside>
@@ -238,34 +256,43 @@
     <header class="mobile-bar">
       {#if parent}
         <button class="bar-btn" aria-label="Back" onclick={back}><Icon name="chevronLeft" size={22} /></button>
+      {:else if app.view === "settings"}
+        <button class="bar-btn text" onclick={closeSettings}>Done</button>
+      {:else if inside}
+        <button class="bar-btn" aria-label="Projects" title="Projects" onclick={() => app.toProjects()}><Icon name="folder" size={21} /></button>
       {:else}
         <span class="bar-btn" aria-hidden="true"></span>
       {/if}
-      <span class="bar-title">{title}</span>
+      <span class="bar-title">{title}{#if inside && !parent && app.view !== "settings"}<span class="bar-sub">{app.project.name}</span>{/if}</span>
       <button class="bar-btn" aria-label="Search" onclick={() => (app.palette = true)}><Icon name="search" size={20} /></button>
+      {#if app.view !== "settings"}<button class="bar-btn" aria-label="Settings" onclick={() => app.go("settings")}><Icon name="gear" size={20} /></button>{/if}
     </header>
     <main class="content scroll" bind:this={scroller}>
       {#if !app.loaded}
         <p class="muted pad">{t("app.opening")}</p>
-      {:else if app.view === "network"}<Network />
+      {:else if app.view === "projects" || !app.projects.length}<Projects />
+      {:else if app.view === "overview"}<Overview />
+      {:else if app.view === "device"}<Device />
+      {:else if app.view === "capture"}<Capture />
       {:else if app.view === "devices"}<Devices />
       {:else if app.view === "scan"}<Scan />
       {:else if app.view === "tools"}<Tools />
-      {:else if app.view === "project"}<Project />
       {:else if app.view === "hosts"}<Hosts />
       {:else if app.view === "audit"}<Audit />
       {:else if app.view === "findings"}<Findings />
       {:else if app.view === "engagement"}<Engagement />
       {:else}<Settings />{/if}
     </main>
-    <nav class="tabbar" aria-label="Sections">
+    {#if inside && app.view !== "settings"}
+    <nav class="tabbar" aria-label="Project tabs">
       {#each TABS as tab (tab.section)}
         <button class="tab" class:on={section === tab.section} aria-current={section === tab.section ? "page" : undefined} onclick={() => go(tab.view)}>
-          <span class="tab-icon"><Icon name={tab.icon} size={24} stroke={section === tab.section ? 2.1 : 1.7} />{#if tab.section === "project" && openCount}<span class="dot-count">{openCount}</span>{/if}</span>
+          <span class="tab-icon"><Icon name={tab.icon} size={24} stroke={section === tab.section ? 2.1 : 1.7} />{#if tab.section === "findings" && openCount}<span class="dot-count">{openCount}</span>{/if}</span>
           <span>{tab.label}</span>
         </button>
       {/each}
     </nav>
+    {/if}
   </div>
 </div>
 
@@ -277,8 +304,8 @@
       <h2 id="cf-t">{app.confirmBox.title}</h2>
       <p>{app.confirmBox.text}</p>
       <div class="actions">
-        <button class="btn" onclick={() => answerConfirm(false)}>{t("dialog.cancel")}</button>
-        <button class="btn primary" onclick={() => answerConfirm(true)}>{app.confirmBox.ok}</button>
+        <button class="btn" onclick={() => answerConfirm(false)}>{app.confirmBox.cancel ?? t("dialog.cancel")}</button>
+        <button class="btn" class:primary={!app.confirmBox.danger} class:danger={app.confirmBox.danger} onclick={() => answerConfirm(true)}>{app.confirmBox.ok}</button>
       </div>
     </div>
   </div>
@@ -289,8 +316,7 @@
     <form class="modal card" aria-labelledby="pr-t" onsubmit={(e) => { e.preventDefault(); answerPrompt(promptValue); }}>
       <h2 id="pr-t">{app.promptBox.title}</h2>
       <p>{app.promptBox.text}</p>
-      <!-- svelte-ignore a11y_autofocus -->
-      <input class="field" autofocus type={app.promptBox.password ? "password" : "text"} autocomplete={app.promptBox.password ? "current-password" : "off"} bind:value={promptValue} />
+      <input class="field" use:focusOnMount type={app.promptBox.password ? "password" : "text"} autocomplete={app.promptBox.password ? "current-password" : "off"} bind:value={promptValue} />
       <div class="actions">
         <button type="button" class="btn" onclick={() => answerPrompt(null)}>{t("dialog.cancel")}</button>
         <button type="submit" class="btn primary">{t("dialog.ok")}</button>
@@ -325,24 +351,29 @@
     font-size: 15px;
     padding: 0 6px;
   }
-  .eng {
+  .proj-btn {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    padding: 0 4px;
+    align-items: flex-start;
+    gap: 1px;
+    padding: 4px 10px 8px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
   }
-  .eng-label {
-    font-size: 11px;
-    color: var(--secondary);
+  .proj-btn .group-title {
+    padding: 0;
   }
-  .eng-row {
-    display: flex;
-    gap: 4px;
-    align-items: center;
-  }
-  .eng select {
-    flex: 1;
-    min-width: 0;
+  .proj-name {
+    font-weight: 650;
+    font-size: 14px;
+    max-width: 200px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .groups {
     display: flex;
@@ -467,8 +498,23 @@
       border-bottom: 0.5px solid var(--separator);
       background: var(--surface-solid);
     }
+    .bar-btn.text {
+      width: auto;
+      padding: 0 10px;
+      font: inherit;
+      font-weight: 600;
+    }
+    .bar-sub {
+      display: block;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--secondary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
     .bar-title {
       flex: 1;
+      line-height: 1.15;
       text-align: center;
       font-weight: 600;
       font-size: 17px;

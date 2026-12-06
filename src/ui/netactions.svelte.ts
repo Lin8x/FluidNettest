@@ -25,7 +25,12 @@ export async function findDevices(range = ""): Promise<void> {
     }
     const scope = targets.split(/[\s,]+/).filter(Boolean);
     const r = await app.run<{ targets: string; scanned: number; devices: Device[] }>("discover", { targets }, scope, (x) => `${x.devices.length} devices in ${x.targets}`);
-    if (r) app.devices = { range: r.targets, scanned: r.scanned, time: Date.now(), list: sortDevices(r.devices) };
+    if (r) {
+      app.devices = { range: r.targets, scanned: r.scanned, time: Date.now(), list: sortDevices(r.devices) };
+      // The project keeps every device it has seen, with your names and notes.
+      const m = app.addSeen(r.devices);
+      app.toast(`${r.devices.length} device${r.devices.length === 1 ? "" : "s"} found${m.added.length && m.added.length !== r.devices.length ? `, ${m.added.length} new` : ""}`, "success");
+    }
   } finally {
     finding.busy = false;
   }
@@ -65,4 +70,8 @@ export async function askWifiName() {
 
 export function scanTarget(target: string) {
   app.go("scan", { target });
+}
+
+export function openDevice(id: string) {
+  app.go("device", { device: id });
 }

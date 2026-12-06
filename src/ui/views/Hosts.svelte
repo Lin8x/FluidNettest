@@ -60,6 +60,20 @@
     app.handoff = { tool: `audit_${kind}`, target: h.id };
     app.view = "audit";
   }
+  // From a device's page: "Add login" prefills its address and name, "Terminal" opens one.
+  const addFor = app.take("hosts-add");
+  if (addFor) {
+    const [address, name] = addFor.split("\n");
+    editing = { id: uid(), name: name || address, address, port: 22, user: "root", auth: "password", tags: [], notes: "" };
+  }
+  const termFor = app.take("hosts-term");
+  if (termFor) terminal = app.project.hosts.find((h) => h.id === termFor) ?? null;
+  const editFor = app.take("hosts-edit");
+  if (editFor) {
+    const h = app.project.hosts.find((x) => x.id === editFor);
+    if (h) editing = { ...h };
+  }
+
   function forgetKey(h: HostRec) {
     h.fingerprint = undefined;
     app.touch();
@@ -67,7 +81,7 @@
 </script>
 
 <div class="page">
-  <div class="toolbar-row"><h1>Hosts and SSH</h1><span class="grow"></span><button class="btn primary" onclick={add}><Icon name="plus" size={15} /> Add host</button></div>
+  <div class="toolbar-row"><h1>Saved logins</h1><span class="grow"></span><button class="btn primary" onclick={add}><Icon name="plus" size={15} /> Add login</button></div>
   <p class="lead">Servers and devices you manage in "{app.project.name}". Passwords and keys are stored encrypted on this device and never synced.</p>
 
   {#if terminal}<Terminal host={terminal} onclose={() => (terminal = null)} />{/if}

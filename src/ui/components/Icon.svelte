@@ -68,6 +68,14 @@
     chevronLeft: "M14.5 6l-6 6 6 6",
     ethernet: "M4 6.5h16v10H4zM8 16.5v3M16 16.5v3M7.5 10h9M7.5 13h9",
     phone: "M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2",
+    packet: "M4 7l8-3.5L20 7v10l-8 3.5L4 17zM4 7l8 3.5L20 7M12 10.5v10",
+    pulse: "M3 12h4l2.5-6 4 12 2.5-6H21",
+    plug: "M9 3.5V8M15 3.5V8M6.5 8h11v3a5.5 5.5 0 0 1-11 0zM12 16.5v4",
+    pin: "M9 4h6l-1 5 3 3v1.5H7V12l3-3zM12 13.5V20",
+    edit: "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4",
+    more: "M6 12h.2M12 12h.2M18 12h.2",
+    shield: "M12 3.5l7.5 3v5.5c0 4.5-3.2 7.6-7.5 8.5-4.3-.9-7.5-4-7.5-8.5V6.5z",
+    archive: "M3.5 5h17v4h-17zM5 9v10h14V9M10 13h4",
   };
   export const ICONS = Object.keys(P);
 </script>

@@ -7,9 +7,10 @@ All notable changes to FluidNettest are listed here. The format follows
 ## [Unreleased]
 
 ### Changed
-- A new layout. Phones get a bottom tab bar (Network, Scan, Tools, Project, Settings) instead of
-  a hidden menu; wider screens get a sidebar grouped the same way. Tools are a searchable list
-  instead of a row of tab buttons, and Android's back button goes to the previous screen.
+- A new layout, projects first. The app opens on Projects; inside a project there are five tabs
+  (Overview, Scan, Capture, Tools, Findings), at the bottom on phones and in the sidebar on
+  wider screens. Every other screen is one step from a tab, and Android's back button goes to
+  the previous screen. Tools are a searchable list.
 - Port scans have their own screen: pick a target in one tap (your router, this device, your
   whole network, saved hosts, recent targets) and a preset (Quick, Web, Remote access,
   Databases, IoT and cameras, Full, Custom). Results are grouped by host, explain risky ports in
@@ -20,12 +21,30 @@ All notable changes to FluidNettest are listed here. The format follows
 - Bigger text and touch targets on phones; wide tables scroll inside themselves.
 
 ### Added
-- The Network screen opens first and shows your network: local and public IP, gateway, DNS
-  servers, Wi-Fi or Ethernet, network range and all interfaces, with copy buttons, plus the
-  devices found on it. On Android the Wi-Fi name needs location access, asked for only when
-  you tap "Show Wi-Fi name". The public IP comes from Cloudflare and can be turned off in
-  Settings.
-
+- Projects screen, built for dozens of projects: search by name, client, IP or range (an IP
+  finds the project whose scope holds it), filter chips (pinned, clients, home, servers,
+  archived), sort, pins, and pin, rename, duplicate, archive, export and delete from each
+  project's menu. New projects start from a template (my home network, client engagement,
+  servers, blank). A banner opens the project your current network belongs to.
+- Quick test: an empty project that isn't saved. Leaving it asks whether to keep it as a project
+  or discard it.
+- Overview tab: scope, your network (local and public IP, gateway, DNS, Wi-Fi or Ethernet,
+  interfaces), devices and saved logins in one list, alerts that open the device or finding
+  they're about with actions on them (name it, it's mine, scan), and recent activity.
+- Devices are kept per project, with your own name and notes for each (your name is shown
+  everywhere, the hostname stays underneath), known or unknown, and identity: the IP now, MACs,
+  hostnames and any address you link to it. A device is followed by MAC or hostname when its IP
+  changes, so your name and notes move with it. Forget a device to clear your name, notes,
+  links and login (findings stay). Add a device by address from the Overview, and add a login
+  for it prefilled.
+- Capture tab: open .pcap and .pcapng files and inspect them in the app, on every platform.
+  Wireshark-style display filters (dns, ip.addr == x, tcp.port == 23, &&, ||, !), decoded layers
+  (Ethernet, ARP, IPv4, IPv6, TCP, UDP, ICMP, DNS, TLS server names, HTTP), a hex view, follow
+  stream, conversations and protocol shares. Logins sent in clear text (Telnet, FTP, HTTP basic
+  auth and others) are flagged and can be added to findings with the packets as evidence.
+- Settings are grouped into categories (this project, general, notifications and background,
+  Agent and sync, backups, security and privacy, integrations, about) with search across all of
+  them, two panes on wide screens, and a gear on every screen.
 ### Fixed
 - Android: the menu opened as a see-through panel over the page, with its text on top of the
   page's text.

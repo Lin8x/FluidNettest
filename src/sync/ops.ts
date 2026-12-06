@@ -10,7 +10,7 @@
 
 import type { ProjectFile } from "../core/project";
 
-export type Entity = "lab" | "host" | "finding" | "note";
+export type Entity = "lab" | "host" | "device" | "finding" | "note";
 
 export interface Op {
   /** Unique ID; applying the same op twice changes nothing. */
@@ -41,9 +41,10 @@ export interface Conflict {
   time: number;
 }
 
-const LAB_FIELDS = ["name", "description", "client", "scope", "authorization", "view"] as const;
-const COLLECTIONS: [Entity, "hosts" | "findings" | "notes"][] = [
+const LAB_FIELDS = ["name", "description", "client", "kind", "pinned", "archived", "scope", "authorization", "view"] as const;
+const COLLECTIONS: [Entity, "hosts" | "devices" | "findings" | "notes"][] = [
   ["host", "hosts"],
+  ["device", "devices"],
   ["finding", "findings"],
   ["note", "notes"],
 ];
@@ -58,7 +59,7 @@ export function toFields(p: ProjectFile): Fields {
   const f: Fields = new Map();
   for (const k of LAB_FIELDS) if (p[k] != null) f.set(fieldKey("lab", "", k), JSON.stringify(p[k]));
   for (const [entity, coll] of COLLECTIONS) {
-    for (const rec of p[coll] as unknown as Record<string, unknown>[]) {
+    for (const rec of (p[coll] ?? []) as unknown as Record<string, unknown>[]) {
       const id = String(rec.id);
       for (const [k, v] of Object.entries(rec)) if (k !== "id" && v != null) f.set(fieldKey(entity, id, k), JSON.stringify(v));
     }

@@ -1,0 +1,224 @@
+<script lang="ts" module>
+  import type { Packet } from "../../core/pcap";
+  // Kept while the app is open, so switching tabs doesn't lose the capture.
+  const cap = $state<{ name: string; packets: Packet[]; filter: string; sel: number | null; view: "packets" | "talks" | "protos" }>({ name: "", packets: [], filter: "", sel: null, view: "packets" });
+</script>
+
+<script lang="ts">
+  // Packet capture and inspection, built into the app: open a .pcap or .pcapng file, filter it
+  // like Wireshark, see every layer decoded with its bytes, follow a stream, and turn what's
+  // worth a look into findings.
+  import { app } from "../state.svelte";
+  import { compileFilter, conversations, decodeAll, followStream, hexDump, protocolStats, PcapError } from "../../core/pcap";
+  import { isTauri } from "../platform";
+  import { isIOS, isMobileApp } from "../mobile";
+  import Icon from "../components/Icon.svelte";
+
+  const handed = app.take("capture");
+  if (handed) cap.filter = `ip.addr == ${handed}`;
+
+  const platform = isMobileApp ? (isIOS ? "ios" : "android") : isTauri ? "desktop" : "browser";
+  const SOURCE: Record<string, string> = {
+    android: "This phone's apps, through Android's VPN slot. No root needed.",
+    ios: "iOS doesn't let apps capture packets, so live capture runs on your Agent's network interface.",
+    desktop: "Your Wi‑Fi or Ethernet adapter, captured by FluidNettest itself.",
+    browser: "A browser can't capture packets, so live capture runs on your Agent's network interface.",
+  };
+  const FILTERS: [string, string][] = [["", "All"], ["dns", "DNS"], ["tls || quic", "Encrypted"], ["telnet || http || ftp || mqtt || pop3 || imap", "Clear text"], ["http", "HTTP"], ["arp", "ARP"]];
+  const PROTO_COLOR: Record<string, string> = { DNS: "#5ac8fa", mDNS: "#5ac8fa", TCP: "#8e8e93", UDP: "#8e8e93", TLS: "#34c759", QUIC: "#30b0c7", HTTP: "#ff9500", Telnet: "#ff3b30", FTP: "#ff3b30", MQTT: "#af52de", ARP: "#a2845e", ICMP: "#5856d6", ICMPv6: "#5856d6" };
+
+  let busy = $state(false);
+  let input = $state<HTMLInputElement>();
+  let follow = $state<string | null>(null);
+
+  const filterFn = $derived.by(() => {
+    try {
+      return { fn: compileFilter(cap.filter), error: "" };
+    } catch (e) {
+      return { fn: () => true, error: e instanceof PcapError ? e.message : String(e) };
+    }
+  });
+  const shown = $derived(filterFn.error ? cap.packets : cap.packets.filter(filterFn.fn));
+  const sel = $derived(cap.packets.find((p) => p.no === cap.sel));
+  const warnings = $derived(cap.packets.filter((p) => p.warn));
+  const talks = $derived(conversations(cap.packets));
+  const protos = $derived(protocolStats(cap.packets));
+  const kb = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1024).toFixed(1)} KB`);
+
+  async function openFile(e: Event) {
+    const f = (e.currentTarget as HTMLInputElement).files?.[0];
+    if (!f) return;
+    busy = true;
+    try {
+      const list = decodeAll(await f.arrayBuffer());
+      cap.packets = list;
+      cap.name = f.name;
+      cap.sel = null;
+      app.history = [{ id: crypto.randomUUID?.() ?? String(Date.now()), tool: "Capture", target: f.name, time: Date.now(), ok: true, summary: `${list.length} packets opened` }, ...app.history];
+      if (!list.length) app.toast("The file has no packets in it.");
+    } catch (err) {
+      app.toast(err instanceof PcapError ? err.message : `That file couldn't be read: ${err}`, "error");
+    } finally {
+      busy = false;
+      if (input) input.value = "";
+    }
+  }
+
+  async function addFindings() {
+    const seen = new Set<string>();
+    for (const p of warnings) {
+      const key = `${p.proto}|${p.src}|${p.dst}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const server = p.dport && p.dport < 49152 ? p.dst : p.src;
+      await app.addFinding(
+        { id: `capture.cleartext.${p.proto.toLowerCase()}`, title: `${p.proto} login sent in clear text`, severity: "high", detail: p.warn ?? "", fix: `Turn off ${p.proto} and use an encrypted alternative (SSH, HTTPS, SFTP, MQTT over TLS).` },
+        server,
+        "capture",
+        `${cap.name}, packet ${p.no}: ${p.src} → ${p.dst}\n${p.info}\n\n${hexDump(p.bytes, 512)}`,
+      );
+    }
+    app.toast(`Added ${seen.size} finding${seen.size === 1 ? "" : "s"} with the packets as evidence`, "success");
+  }
+
+  function showFollow() {
+    if (!sel) return;
+    const r = followStream(cap.packets, sel);
+    follow = r.text || "This stream has no readable payload (it may be encrypted).";
+  }
+</script>
+
+<div class="page">
+  <div class="head">
+    <div class="titles">
+      <h1>Capture</h1>
+      <span class="muted">See every packet, decoded, without installing anything else.</span>
+    </div>
+  </div>
+
+  <div class="card group">
+    <div class="row">
+      <span class="label">Live capture<span class="muted sub">{SOURCE[platform]}</span></span>
+      <span class="soon" title="Live capture is the next part being built">Coming next</span>
+    </div>
+    <div class="row">
+      <span class="label">Open a capture file<span class="muted sub">.pcap or .pcapng from this app, Wireshark, tcpdump or your router. Decoded on this device; nothing is uploaded.</span></span>
+      <button class="btn primary" onclick={() => input?.click()} disabled={busy}>{#if busy}<span class="spinner light"></span>{:else}<Icon name="folder" size={16} />{/if} Open file</button>
+      <input bind:this={input} type="file" accept=".pcap,.pcapng,.cap,application/vnd.tcpdump.pcap" hidden onchange={openFile} />
+    </div>
+  </div>
+
+  {#if !cap.packets.length}
+    <div class="card empty">
+      <Icon name="packet" size={34} />
+      <p><strong>No packets yet</strong><br />Open a .pcap or .pcapng file to inspect it here.</p>
+    </div>
+  {:else}
+    <div class="inline"><strong class="grow">{cap.name}</strong><span class="muted small">{cap.packets.length} packets · {kb(cap.packets.reduce((n, p) => n + p.len, 0))}</span></div>
+
+    {#if warnings.length}
+      <div class="card note warn">
+        <Icon name="warning" />
+        <div class="grow">
+          <strong>{warnings.length} packet{warnings.length > 1 ? "s" : ""} worth a look</strong>
+          <div class="muted small">{[...new Set(warnings.map((w) => w.warn))].slice(0, 3).join(" ")}</div>
+          <div class="inline" style="margin-top:8px">
+            <button class="btn sm" onclick={addFindings}>Add to findings</button>
+            <button class="btn sm" onclick={() => (cap.filter = "telnet || http || ftp || mqtt || pop3 || imap")}>Show them</button>
+          </div>
+        </div>
+      </div>
+    {/if}
+
+    <div class="searchbox mono" class:bad={filterFn.error}>
+      <Icon name="filter" size={16} />
+      <input bind:value={cap.filter} placeholder="Display filter, like dns or ip.addr == 192.168.1.20" spellcheck="false" autocapitalize="off" aria-label="Display filter" aria-invalid={!!filterFn.error} />
+    </div>
+    {#if filterFn.error}<span class="error small" role="alert">{filterFn.error}</span>{/if}
+    <div class="chips scroll-x">{#each FILTERS as [f, label] (label)}<button class="chip" class:on={cap.filter === f} onclick={() => (cap.filter = f)}>{label}</button>{/each}</div>
+
+    <div class="segmented" role="tablist">
+      {#each [["packets", "Packets"], ["talks", "Conversations"], ["protos", "Protocols"]] as [k, l] (k)}<button role="tab" aria-selected={cap.view === k} class:on={cap.view === k} onclick={() => (cap.view = k as typeof cap.view)}>{l}</button>{/each}
+    </div>
+
+    {#if cap.view === "talks"}
+      <div class="card flush">
+        {#each talks.slice(0, 200) as t (t.a + t.b)}
+          <div class="list-row static">
+            <span class="txt"><strong class="mono small">{t.a} ↔ {t.b}</strong><span class="sub">{t.protos.join(", ")} · {t.packets} packets · {kb(t.bytes)}</span></span>
+            <button class="btn sm" onclick={() => { cap.filter = t.filter; cap.view = "packets"; }}>Show</button>
+          </div>
+        {/each}
+      </div>
+    {:else if cap.view === "protos"}
+      <div class="card">
+        {#each protos as [k, n] (k)}
+          <div class="inline stat"><span class="mono small pname">{k}</span><span class="bar grow"><span style="width:{(n / cap.packets.length) * 100}%; background:{PROTO_COLOR[k] ?? 'var(--gray)'}"></span></span><span class="small muted pcount">{n} · {Math.round((n / cap.packets.length) * 100)}%</span></div>
+        {/each}
+      </div>
+    {:else}
+      <div class="split" class:has-sel={!!sel}>
+        <div class="card flush pkts" role="listbox" aria-label="Packets">
+          {#each shown.slice(0, 2000) as p (p.no)}
+            <button class="pkt" class:on={cap.sel === p.no} role="option" aria-selected={cap.sel === p.no} onclick={() => (cap.sel = cap.sel === p.no ? null : p.no)}>
+              <span class="mono muted no">{p.no}</span>
+              <span class="pk-main"><span class="mono small">{p.src} → {p.dst}</span><span class="small pk-info">{#if p.warn}<Icon name="warning" size={12} /> {/if}{p.info}</span></span>
+              <span class="proto" style="background:{PROTO_COLOR[p.proto] ?? 'var(--gray)'}">{p.proto}</span>
+            </button>
+          {:else}<div class="empty">No packets match this filter.</div>{/each}
+          {#if shown.length > 2000}<div class="empty small">Showing the first 2,000 of {shown.length}. Narrow it with a filter.</div>{/if}
+        </div>
+        {#if sel}
+          <div class="card pk-detail">
+            <div class="inline"><strong class="grow">Packet {sel.no} · {sel.t.toFixed(3)} s</strong>{#if sel.sport !== undefined}<button class="btn sm" onclick={showFollow}>Follow stream</button>{/if}<button class="btn sm plain icon" aria-label="Close" onclick={() => (cap.sel = null)}><Icon name="close" size={15} /></button></div>
+            {#if sel.warn}<div class="error small">{sel.warn}</div>{/if}
+            {#each sel.layers as l, i (i)}
+              <details open={i === sel.layers.length - 1}><summary>{l.title}</summary><ul>{#each l.lines as line, j (j)}<li>{line}</li>{/each}</ul></details>
+            {/each}
+            <pre class="out">{hexDump(sel.bytes)}</pre>
+          </div>
+        {:else}
+          <div class="card muted small pk-detail hint">Select a packet to see every layer, decoded, and its bytes.</div>
+        {/if}
+      </div>
+    {/if}
+  {/if}
+</div>
+
+{#if follow !== null}
+  <div class="sheet-scrim" role="presentation" onclick={() => (follow = null)}>
+    <div class="sheet card wide" role="dialog" aria-modal="true" aria-label="Stream" tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === "Escape" && (follow = null)}>
+      <h2>Stream</h2>
+      <pre class="out">{follow}</pre>
+      <div class="actions"><button class="btn" onclick={() => (follow = null)}>Close</button></div>
+    </div>
+  </div>
+{/if}
+
+<style>
+  .sub { display: block; font-size: 12px; }
+  .soon { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, var(--purple, #af52de) 18%, transparent); color: var(--purple, #af52de); white-space: nowrap; }
+  .empty :global(svg) { color: var(--tertiary); }
+  .searchbox.bad { box-shadow: inset 0 0 0 1.5px var(--red); }
+  .error { color: var(--red); }
+  .split { display: grid; gap: 12px; }
+  @media (min-width: 900px) { .split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
+  @media (max-width: 899px) { .hint { display: none; } }
+  .pkts { max-height: 62vh; overflow: auto; }
+  .pkt { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 12px; border: 0; border-bottom: 0.5px solid var(--separator); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .pkt.on { background: var(--accent-soft); }
+  .no { width: 38px; flex: none; font-size: 12px; }
+  .pk-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .pk-info { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--secondary); }
+  .proto { font-size: 10px; font-weight: 700; color: #fff; padding: 2px 6px; border-radius: 5px; flex: none; }
+  .pk-detail { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .pk-detail details summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+  .pk-detail ul { margin: 4px 0 0; padding-left: 18px; font-size: 12px; font-family: var(--mono); white-space: pre-wrap; word-break: break-word; }
+  .stat { margin: 4px 0; flex-wrap: nowrap; }
+  .pname { width: 70px; }
+  .pcount { width: 80px; text-align: right; }
+  .bar { height: 8px; border-radius: 4px; background: var(--fill); overflow: hidden; display: block; }
+  .bar span { display: block; height: 100%; }
+  .wide { width: min(760px, 100%); }
+  .spinner.light { border-color: rgb(255 255 255 / 35%); border-top-color: #fff; }
+</style>

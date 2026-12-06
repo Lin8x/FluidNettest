@@ -1,68 +1,74 @@
-// Where things live in the app. Phones show the five sections as a bottom tab bar; wider screens
-// show a sidebar grouped by the same sections.
+// Where things live in the app. It opens on Projects; inside a project there are five tabs
+// (Overview, Scan, Capture, Tools, Findings), and every other screen is one step from a tab.
+// Settings open from every screen. Phones show the tabs at the bottom, wider screens in a sidebar.
 
-export type View = "network" | "devices" | "scan" | "tools" | "project" | "findings" | "hosts" | "audit" | "engagement" | "settings";
+export type View =
+  | "projects"
+  | "overview"
+  | "devices"
+  | "device"
+  | "scan"
+  | "capture"
+  | "tools"
+  | "findings"
+  | "hosts"
+  | "audit"
+  | "engagement"
+  | "settings";
 
-export type Section = "network" | "scan" | "tools" | "project" | "settings";
+export type Section = "projects" | "overview" | "scan" | "capture" | "tools" | "findings" | "settings";
 
-/** Which bottom tab a view belongs to. */
+/** Which tab a view belongs to. */
 export const SECTION_OF: Record<View, Section> = {
-  network: "network",
-  devices: "network",
+  projects: "projects",
+  overview: "overview",
+  devices: "overview",
+  device: "overview",
+  hosts: "overview",
+  audit: "overview",
+  engagement: "overview",
   scan: "scan",
+  capture: "capture",
   tools: "tools",
-  project: "project",
-  findings: "project",
-  hosts: "project",
-  audit: "project",
-  engagement: "project",
+  findings: "findings",
   settings: "settings",
 };
 
+/** The five tabs inside a project. */
 export const TABS: { section: Section; view: View; icon: string; label: string }[] = [
-  { section: "network", view: "network", icon: "wifi", label: "Network" },
+  { section: "overview", view: "overview", icon: "layers", label: "Overview" },
   { section: "scan", view: "scan", icon: "radar", label: "Scan" },
+  { section: "capture", view: "capture", icon: "packet", label: "Capture" },
   { section: "tools", view: "tools", icon: "grid", label: "Tools" },
-  { section: "project", view: "project", icon: "doc", label: "Project" },
-  { section: "settings", view: "settings", icon: "gear", label: "Settings" },
-];
-
-/** The desktop sidebar. */
-export const SIDEBAR: { title: string; items: { view: View; icon: string; label: string }[] }[] = [
-  { title: "Network", items: [{ view: "network", icon: "wifi", label: "My network" }, { view: "devices", icon: "network", label: "Devices" }] },
-  { title: "Scan", items: [{ view: "scan", icon: "radar", label: "Port scan" }, { view: "tools", icon: "grid", label: "Tools" }] },
-  {
-    title: "Project",
-    items: [
-      { view: "findings", icon: "warning", label: "Findings" },
-      { view: "hosts", icon: "terminal", label: "Hosts and SSH" },
-      { view: "audit", icon: "server", label: "Server audit" },
-      { view: "engagement", icon: "doc", label: "Scope and report" },
-    ],
-  },
+  { section: "findings", view: "findings", icon: "warning", label: "Findings" },
 ];
 
 export const TITLES: Record<View, string> = {
-  network: "Network",
+  projects: "Projects",
+  overview: "Overview",
   devices: "Devices",
-  scan: "Port scan",
+  device: "Device",
+  scan: "Scan",
+  capture: "Capture",
   tools: "Tools",
-  project: "Project",
   findings: "Findings",
-  hosts: "Hosts and SSH",
+  hosts: "Saved logins",
   audit: "Server audit",
   engagement: "Scope and report",
   settings: "Settings",
 };
 
-/** Views that open from another screen and show a back button on phones. */
+/** Views that open from another screen and show a back button. */
 export const PARENT: Partial<Record<View, View>> = {
-  devices: "network",
-  findings: "project",
-  hosts: "project",
-  audit: "project",
-  engagement: "project",
+  devices: "overview",
+  device: "overview",
+  hosts: "overview",
+  audit: "overview",
+  engagement: "overview",
 };
+
+/** Views that belong to the open project (everything but Projects and Settings). */
+export const inProject = (v: View) => v !== "projects" && v !== "settings";
 
 export interface ToolInfo {
   id: string;

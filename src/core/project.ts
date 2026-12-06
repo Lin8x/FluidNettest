@@ -67,12 +67,54 @@ export interface NoteRec {
   time: number;
 }
 
+/** An address linked to a device, so it's recognized by any of them. */
+export interface DeviceLink {
+  t: "IP" | "MAC" | "Hostname";
+  v: string;
+  note?: string;
+}
+
+/**
+ * A device in a project: what scans found (IP, MAC, hostname, ports) plus what you said about it
+ * (your name for it, notes, whether it's yours, linked addresses).
+ */
+export interface DeviceRec {
+  id: string;
+  /** Its address now: an IP, or a hostname for a device added by name. */
+  ip: string;
+  mac?: string;
+  hostname?: string;
+  vendor?: string;
+  kind?: string;
+  ports?: number[];
+  services?: string[];
+  /** Your name for it, used everywhere instead of the hostname. */
+  label?: string;
+  note?: string;
+  /** You marked it as yours. */
+  known?: boolean;
+  /** Follow it by MAC, hostname and linked addresses when its IP changes. On unless false. */
+  follow?: boolean;
+  links?: DeviceLink[];
+  /** Watched by monitoring. */
+  watch?: boolean;
+  firstSeen: number;
+  lastSeen: number;
+  /** Appeared on a network that had been scanned before, and not looked at yet. */
+  isNew?: boolean;
+}
+
+export type ProjectKind = "home" | "client" | "servers" | "blank";
+
 export interface ProjectFile {
   format: "fluidnettest";
   version: 1;
   name: string;
   description?: string;
   client?: string;
+  kind?: ProjectKind;
+  pinned?: boolean;
+  archived?: boolean;
   scope?: Scope;
   authorization?: Authorization | null;
   /** Free-form view state (open tabs), synced like any other field. */
@@ -81,6 +123,8 @@ export interface ProjectFile {
   created: string;
   modified: string;
   hosts: HostRec[];
+  /** Older files have none. */
+  devices?: DeviceRec[];
   findings: FindingRec[];
   notes: NoteRec[];
 }
@@ -88,9 +132,9 @@ export interface ProjectFile {
 export const uid = () =>
   (crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`).replace(/-/g, "").slice(0, 16);
 
-export function newProject(name = "My network"): ProjectFile {
+export function newProject(name = "My network", kind: ProjectKind = "blank"): ProjectFile {
   const now = new Date().toISOString();
-  return { format: "fluidnettest", version: 1, name, description: "", client: "", scope: { include: [], exclude: [] }, authorization: null, created: now, modified: now, hosts: [], findings: [], notes: [] };
+  return { format: "fluidnettest", version: 1, name, description: "", client: "", kind, scope: { include: [], exclude: [] }, authorization: null, created: now, modified: now, hosts: [], devices: [], findings: [], notes: [] };
 }
 
 /** Checks a file someone opened or restored, filling in fields older files may lack. */
@@ -108,6 +152,7 @@ export function validateProject(raw: unknown): ProjectFile {
     modified: iso(p.modified),
     scope: { include: [...(p.scope?.include ?? [])], exclude: [...(p.scope?.exclude ?? [])] },
     hosts: Array.isArray(p.hosts) ? p.hosts : [],
+    devices: Array.isArray(p.devices) ? p.devices : [],
     findings: Array.isArray(p.findings) ? p.findings.map((f) => Object.assign({ evidence: [], status: "open", fix: "", detail: "", target: "", source: "manual" }, f)) : [],
     notes: Array.isArray(p.notes) ? p.notes : [],
   } as ProjectFile;

@@ -3,34 +3,39 @@
   import { mod } from "../platform";
   import Icon from "./Icon.svelte";
   import { TOOLS } from "../nav";
+  import { isTemp } from "../state.svelte";
+  import { matches } from "../../core/projects";
+  import { displayName } from "../../core/devices";
 
   interface Item { id: string; title: string; group: string; icon?: string; shortcut?: string; run: () => void }
   let q = $state("");
   let idx = $state(0);
   const view = (v: View, tool?: string) => () => app.go(v, { tool });
   const all: Item[] = [
-    { id: "v-net", title: "My network", group: "Go to", icon: "wifi", run: view("network") },
-    { id: "v-dev", title: "Devices on my network", group: "Go to", icon: "network", run: view("devices") },
+    { id: "v-projects", title: "Projects", group: "Go to", icon: "folder", run: () => void app.toProjects() },
+    { id: "v-over", title: "Overview: devices and logins", group: "Go to", icon: "layers", run: view("overview") },
     { id: "v-scan", title: "Port scan", group: "Go to", icon: "radar", run: view("scan") },
+    { id: "v-cap", title: "Capture and inspect packets", group: "Go to", icon: "packet", run: view("capture") },
     { id: "v-tools", title: "Tools", group: "Go to", icon: "grid", run: view("tools") },
-    { id: "v-hosts", title: "Hosts and SSH", group: "Go to", icon: "terminal", run: view("hosts") },
-    { id: "v-audit", title: "Audit a server or Docker host", group: "Go to", icon: "server", run: view("audit") },
     { id: "v-find", title: "Findings", group: "Go to", icon: "warning", run: view("findings") },
+    { id: "v-hosts", title: "Saved logins and SSH", group: "Go to", icon: "terminal", run: view("hosts") },
+    { id: "v-audit", title: "Audit a server or Docker host", group: "Go to", icon: "server", run: view("audit") },
     { id: "v-eng", title: "Scope and report", group: "Go to", icon: "doc", run: view("engagement") },
     { id: "v-set", title: "Settings", group: "Go to", icon: "gear", shortcut: ",", run: view("settings") },
     ...TOOLS.map((t) => ({ id: "t-" + t.id, title: t.title, group: "Tool", icon: t.icon, run: view("tools", t.id) })),
-    { id: "a-new", title: "New project", group: "Action", icon: "plus", run: async () => { const n = await app.ask("New project", "A name for this project, such as a client, site or your homelab."); if (n?.trim()) app.newEngagement(n.trim()); } },
+    { id: "a-quick", title: "Quick test (not saved)", group: "Action", icon: "bolt", run: () => void app.quickTest() },
+    { id: "a-new", title: "New project", group: "Action", icon: "plus", run: async () => { const n = await app.ask("New project", "A name for this project, such as a client, site or your homelab."); if (n?.trim()) app.newProject(n.trim()); } },
     { id: "a-backup", title: "Back up now", group: "Action", icon: "save", run: () => app.backupNow("Manual").then(() => app.toast("Backed up", "success")) },
   ];
   const items = $derived.by(() => {
     const s = q.toLowerCase().trim();
     const engs: Item[] = app.projects
-      .filter((p) => s && p.name.toLowerCase().includes(s))
-      .map((p) => ({ id: "e-" + app.idOf(p), title: `Switch to ${p.name}`, group: "Project", icon: "chevronRight", run: () => { app.currentId = app.idOf(p); app.touch(); } }));
-    const hosts: Item[] = app.project.hosts
-      .filter((h) => s && `${h.name} ${h.address}`.toLowerCase().includes(s))
-      .map((h) => ({ id: "h-" + h.id, title: `${h.name || h.address}`, group: "Host", icon: "server", run: view("hosts") }));
-    return [...engs, ...hosts, ...all.filter((a) => !s || `${a.group} ${a.title}`.toLowerCase().includes(s))].slice(0, 60);
+      .filter((p) => s && !isTemp(p) && matches(p, s))
+      .map((p) => ({ id: "e-" + app.idOf(p), title: `Open ${p.name}`, group: "Project", icon: "layers", run: () => void app.openProject(app.idOf(p)) }));
+    const devices: Item[] = (app.projects.length ? app.project.devices ?? [] : [])
+      .filter((d) => s && [d.ip, d.label, d.hostname, d.mac, d.note].join(" ").toLowerCase().includes(s))
+      .map((d) => ({ id: "d-" + d.id, title: `${displayName(d)} (${d.ip})`, group: "Device", icon: "network", run: () => app.go("device", { device: d.id }) }));
+    return [...engs, ...devices, ...all.filter((a) => !s || `${a.group} ${a.title}`.toLowerCase().includes(s))].slice(0, 60);
   });
 
   function run(i: number) {
@@ -61,7 +66,7 @@
     <div class="in">
       <Icon name="search" size={17} />
       <!-- svelte-ignore a11y_autofocus -->
-      <input autofocus placeholder="Search screens, tools, hosts and projects" bind:value={q} oninput={() => (idx = 0)} onkeydown={key} />
+      <input autofocus placeholder="Search projects, devices, screens and tools" bind:value={q} oninput={() => (idx = 0)} onkeydown={key} />
     </div>
     <div class="res scroll">
       {#each items as it, i (it.id)}
