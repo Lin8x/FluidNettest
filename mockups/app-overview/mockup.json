@@ -1,6 +1,6 @@
 {
   "name": "app-overview",
-  "title": "Whole app: current screens plus the planned roadmap",
+  "title": "Whole app: projects first, current screens plus the planned roadmap",
   "artifact": "https://claude.ai/artifact/6mjoPLTpGwkeGvSrxfWGuA",
   "status": "draft",
   "approved": null,
@@ -15,17 +15,24 @@
     "src/ui/components/**"
   ],
   "screens": [
-    "Network (my network, devices, network map)",
-    "Port scan (targets, presets, scope question, progress, results)",
-    "Tools (current: ping, Wake-on-LAN, TLS, website security, HTTP request, DNS, domain and email, RDAP, subnet; planned: traceroute, speed test, passive recon, Wi-Fi survey, Bluetooth, cellular, NFC, app traffic, pcap viewer, VPN/DNS leak test, breach check, default credentials, vulnerability feed)",
-    "Project (switcher, findings and finding detail with CVSS and evidence, hosts and SSH terminal, server and Docker audit, monitoring, scope and report, imports)",
-    "Settings (general, Agent and sync, backups, security and privacy, integrations, about and updates)",
+    "Projects (start screen: project cards, new project from a template)",
+    "Overview tab (scope, your network, find devices, devices and saved logins in one list, alerts, recent activity)",
+    "Device (ports, login, findings, terminal, audit of server/Docker/updates, watching)",
+    "Scan tab (targets, presets, scope question, progress, results)",
+    "Capture tab (built-in packet capture and inspection: display filters, decoded layers, hex, follow stream, apps, conversations, protocols)",
+    "Tools tab (ping, Wake-on-LAN, TLS, website security, HTTP request, DNS, domain and email, RDAP, subnet; planned: traceroute, speed test, passive recon, Wi-Fi survey, Bluetooth, cellular, NFC, leak test, breach check, default credentials, vulnerability feed)",
+    "Findings tab (list, finding detail with CVSS and evidence, report, import, notes)",
+    "Settings (one page: general, Agent and sync, backups, security, integrations, about and updates)",
     "Command palette, sheets, toasts; loading, empty and error states; Android, iPhone, desktop and browser variants"
   ],
   "superseded_by": null,
   "notes": [
-    "Draft 1: covers what the app has at 0.1.1 plus the v0.1.x to v0.4 roadmap from the product plan; planned items carry a purple 'Planned vX' tag",
-    "Keeps the 5 bottom tabs on phones and the grouped sidebar on desktop from the redesign",
-    "Settings becomes a list that opens sub-pages, instead of a row of pill tabs"
+    "Draft 1: whole app at 0.1.1 plus the v0.1.x to v0.4 roadmap; planned items carry a purple 'Planned vX' tag",
+    "Draft 2 (Dan, 6 Dec): simpler UX with fewer layers; everything is project-based, so the app opens on Projects",
+    "Inside a project: 5 tabs (Overview, Scan, Capture, Tools, Findings); every other screen is one step from a tab",
+    "Devices and saved hosts are one list; terminal, audit and monitoring live on each device",
+    "Packet capture and inspection are built in, Wireshark-style; Wireshark is never needed (Android: VPN slot, no root)",
+    "Every feature has to work on Android; each tool says how it works there",
+    "Settings is one page instead of nested sub-pages"
   ]
 }

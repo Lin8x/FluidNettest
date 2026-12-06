@@ -94,39 +94,33 @@ const HISTORY = [
 ];
 
 /* ------------------------------------------------------------------ Navigation */
+// Projects first. Inside a project, five tabs; every other screen is one step from a tab.
+
+DEVICES.push({ ip: "198.51.100.20", name: "vps-web", kind: "Server (internet)", vendor: "Example Hosting", mac: "", ports: [80, 443, 2222], svc: ["SSH", "HTTPS"], remote: true });
+SERVICES[2222] = "SSH (alt port)";
+BANNERS[2222] = "SSH-2.0-OpenSSH_9.2p1";
+HOSTS.forEach((h) => (h.ip = h.address === "vps.example.net" ? "198.51.100.20" : h.address));
+const loginOf = (d) => HOSTS.find((h) => h.ip === d.ip);
+Object.assign(PROJECTS[0], { kind: "Home network", devices: 10, updated: "4 min ago", net: true });
+Object.assign(PROJECTS[1], { kind: "Client engagement", devices: 23, updated: "Yesterday", findings: { high: 1, medium: 3 } });
+Object.assign(PROJECTS[2], { kind: "Office network", devices: 41, updated: "3 Dec", findings: { medium: 2, low: 4 } });
 
 const VIEWS = {
-  network: { title: "My network", section: "network", icon: "wifi" },
-  devices: { title: "Devices", section: "network", parent: "network", icon: "network" },
-  scan: { title: "Port scan", section: "scan", icon: "radar" },
+  projects: { title: "Projects" },
+  overview: { title: "Overview", section: "overview", icon: "layers" },
+  scan: { title: "Scan", section: "scan", icon: "radar" },
+  capture: { title: "Capture", section: "capture", icon: "packet" },
   tools: { title: "Tools", section: "tools", icon: "grid" },
+  findings: { title: "Findings", section: "findings", icon: "warning" },
   tool: { title: "Tool", section: "tools", parent: "tools" },
-  project: { title: "Project", section: "project", icon: "doc" },
-  findings: { title: "Findings", section: "project", parent: "project", icon: "warning" },
-  finding: { title: "Finding", section: "project", parent: "findings" },
-  hosts: { title: "Hosts and SSH", section: "project", parent: "project", icon: "terminal" },
-  terminal: { title: "Terminal", section: "project", parent: "hosts" },
-  audit: { title: "Server audit", section: "project", parent: "project", icon: "server" },
-  monitor: { title: "Monitoring", section: "project", parent: "project", icon: "pulse", planned: "v0.3" },
-  engagement: { title: "Scope and report", section: "project", parent: "project", icon: "doc" },
-  settings: { title: "Settings", section: "settings", icon: "gear" },
-  setting: { title: "Settings", section: "settings", parent: "settings" },
+  finding: { title: "Finding", section: "findings", parent: "findings" },
+  device: { title: "Device", section: "overview", parent: "overview" },
+  settings: { title: "Settings" },
 };
-const TABS = [["network", "wifi", "Network"], ["scan", "radar", "Scan"], ["tools", "grid", "Tools"], ["project", "doc", "Project"], ["settings", "gear", "Settings"]];
-const SIDEBAR = [
-  ["Network", [["network", "wifi", "My network"], ["devices", "network", "Devices"]]],
-  ["Scan", [["scan", "radar", "Port scan"], ["tools", "grid", "Tools"]]],
-  ["Project", [["findings", "warning", "Findings"], ["hosts", "terminal", "Hosts and SSH"], ["audit", "server", "Server audit"], ["monitor", "pulse", "Monitoring"], ["engagement", "doc", "Scope and report"]]],
-];
+const TABS = [["overview", "layers", "Overview"], ["scan", "radar", "Scan"], ["capture", "packet", "Capture"], ["tools", "grid", "Tools"], ["findings", "warning", "Findings"]];
+const inProject = () => !!VIEWS[S.route.v].section;
 
-const SETTINGS_PAGES = [
-  ["general", "gear", "General", "Appearance, public IP, background work"],
-  ["agent", "cloud", "Agent and sync", "Your own server, end-to-end encrypted"],
-  ["backups", "drive", "Backups", "Folders, cloud storage, schedules"],
-  ["security", "lock", "Security and privacy", "App lock, vault, diagnostics"],
-  ["integrations", "plug", "Integrations", "Cloudflare, Tailscale, Proxmox, Pi‑hole…", "v0.3"],
-  ["about", "info", "About and updates", "Version, updates, verification"],
-];
+const SETTINGS_SECTIONS = [["general", "General"], ["agent", "Agent and sync"], ["backups", "Backups"], ["security", "Security"], ["integrations", "Integrations"], ["about", "About and updates"]];
 
 /* ------------------------------------------------------------------ Tools */
 
@@ -134,11 +128,12 @@ const PLAT = { android: "Android", ios: "iPhone / iPad", desktop: "Desktop", bro
 const ALL = ["android", "ios", "desktop", "browser"];
 const NOT_WEB = ["android", "desktop"];
 
+// `android` says how it works on Android, so nothing is left to guess.
 const TOOLS = [
-  { id: "ping", title: "Ping", text: "Is a host up, and how fast", group: "Reachability", icon: "bolt", ph: "Host or IP", def: "192.168.50.1", runs: ["android", "desktop", "ios"] },
-  { id: "trace", title: "Traceroute / MTR", text: "Every hop to a host, with loss", group: "Reachability", icon: "route", ph: "Host or IP", def: "vps.example.net", planned: "v0.1.x", runs: NOT_WEB },
-  { id: "wol", title: "Wake-on-LAN", text: "Turn on a sleeping device", group: "Reachability", icon: "power", ph: "MAC address or saved host", def: "18:C0:4D:7A:3B:60", runs: NOT_WEB },
-  { id: "speed", title: "Speed test", text: "Against your own Agent, not a third party", group: "Reachability", icon: "speed", ph: "", planned: "v0.1.x", runs: ALL },
+  { id: "ping", title: "Ping", text: "Is a host up, and how fast", group: "Reachability", icon: "bolt", ph: "Host or IP", def: "192.168.50.1", runs: ["android", "desktop", "ios"], android: "Uses the system's unprivileged ICMP sockets. No root." },
+  { id: "trace", title: "Traceroute / MTR", text: "Every hop to a host, with loss", group: "Reachability", icon: "route", ph: "Host or IP", def: "vps.example.net", planned: "v0.1.x", runs: NOT_WEB, android: "UDP probes with rising TTL, read back through unprivileged ICMP. No root." },
+  { id: "wol", title: "Wake-on-LAN", text: "Turn on a sleeping device", group: "Reachability", icon: "power", ph: "MAC address", def: "18:C0:4D:7A:3B:60", runs: NOT_WEB, android: "A UDP broadcast on the Wi‑Fi network. Works on any Android phone." },
+  { id: "speed", title: "Speed test", text: "Against your own Agent, not a third party", group: "Reachability", icon: "speed", ph: "", planned: "v0.1.x", runs: ALL, android: "Plain HTTPS to your Agent. Works on mobile data too, with a data warning." },
   { id: "tls", title: "TLS and certificate", text: "Expiry, protocols, chain", group: "Web and TLS", icon: "lock", ph: "host:port", def: "nas.home.arpa:443", runs: ALL },
   { id: "web", title: "Website security", text: "Headers, cookies, redirects", group: "Web and TLS", icon: "globe", ph: "https://…", def: "https://maplehouse.example", runs: ALL },
   { id: "http", title: "HTTP request", text: "Send a custom request", group: "Web and TLS", icon: "upload", ph: "https://…", def: "https://api.maplehouse.example/health", runs: ALL },
@@ -147,23 +142,72 @@ const TOOLS = [
   { id: "rdap", title: "Whois / RDAP", text: "Owner, registrar, network", group: "DNS and domains", icon: "info", ph: "Domain or IP", def: "maplehouse.example", runs: ALL },
   { id: "recon", title: "Passive recon", text: "Subdomains from certificate logs, ASN ranges", group: "DNS and domains", icon: "eye", ph: "Domain", def: "maplehouse.example", planned: "v0.2", runs: ALL },
   { id: "subnet", title: "Subnet calculator", text: "Ranges, masks, host counts", group: "Calculators", icon: "list", ph: "CIDR", def: "192.168.50.0/24", runs: ALL },
-  { id: "wifi", title: "Wi‑Fi survey", text: "Nearby networks, channels, look‑alikes", group: "Wireless and radio", icon: "wifi", ph: "", planned: "v0.2", runs: NOT_WEB },
-  { id: "bt", title: "Bluetooth scanner", text: "Nearby devices and unknown trackers", group: "Wireless and radio", icon: "bluetooth", ph: "", planned: "v0.2", runs: NOT_WEB },
-  { id: "cell", title: "Cellular", text: "Cell, band and signal", group: "Wireless and radio", icon: "antenna", ph: "", planned: "v0.2", runs: ["android"] },
-  { id: "nfc", title: "NFC tag reader", text: "Read what a tag holds", group: "Wireless and radio", icon: "nfc", ph: "", planned: "v0.2", runs: ["android"] },
-  { id: "traffic", title: "App traffic", text: "Which app talks to whom, trackers", group: "Traffic and privacy", icon: "arrows", ph: "", planned: "v0.2", runs: ["android"] },
-  { id: "pcap", title: "Packet capture viewer", text: "Open .pcap / .pcapng files", group: "Traffic and privacy", icon: "packet", ph: "", planned: "v0.2", runs: ALL },
-  { id: "leak", title: "VPN and DNS leak test", text: "Does traffic escape your VPN?", group: "Traffic and privacy", icon: "shield", ph: "", planned: "v0.2", runs: ALL },
+  { id: "wifi", title: "Wi‑Fi survey", text: "Nearby networks, channels, look‑alikes", group: "Wireless and radio", icon: "wifi", ph: "", planned: "v0.2", runs: NOT_WEB, android: "Android allows 4 Wi‑Fi scans every 2 minutes, so the survey paces itself. Needs Location on." },
+  { id: "bt", title: "Bluetooth scanner", text: "Nearby devices and unknown trackers", group: "Wireless and radio", icon: "bluetooth", ph: "", planned: "v0.2", runs: NOT_WEB, android: "Needs the Nearby devices permission. Tracker alerts keep running in the background." },
+  { id: "cell", title: "Cellular", text: "Cell, band and signal", group: "Wireless and radio", icon: "antenna", ph: "", planned: "v0.2", runs: ["android"], android: "Android only: reads the phone's cell info. Needs the Phone permission." },
+  { id: "nfc", title: "NFC tag reader", text: "Read what a tag holds", group: "Wireless and radio", icon: "nfc", ph: "", planned: "v0.2", runs: ["android"], android: "Android only. Hold a tag to the back of the phone." },
+  { id: "leak", title: "VPN and DNS leak test", text: "Does traffic escape your VPN?", group: "Privacy", icon: "shield", ph: "", planned: "v0.2", runs: ALL },
   { id: "breach", title: "Password breach check", text: "Have I Been Pwned, k‑anonymity", group: "Passwords", icon: "key", ph: "Password", def: "", planned: "v0.2", runs: ALL },
-  { id: "defcreds", title: "Default credentials", text: "Your devices with factory passwords", group: "Passwords", icon: "user", ph: "", planned: "v0.2", runs: NOT_WEB },
-  { id: "cve", title: "Vulnerability feed", text: "Match service versions to CVEs, offline", group: "Vulnerabilities", icon: "bug", ph: "", planned: "v0.2", runs: ALL },
+  { id: "defcreds", title: "Default credentials", text: "Devices still on factory passwords", group: "Passwords", icon: "user", ph: "", planned: "v0.2", runs: NOT_WEB, android: "Tries a short list over HTTP, SSH and Telnet, only on in-scope devices." },
+  { id: "cve", title: "Vulnerability feed", text: "Match service versions to CVEs, offline", group: "Vulnerabilities", icon: "bug", ph: "", planned: "v0.2", runs: ALL, android: "The feed is a one-time download (about 190 MB), only on Wi‑Fi by default." },
 ];
 const toolById = (id) => TOOLS.find((t) => t.id === id);
+
+/* ------------------------------------------------------------------ Packets (made up) */
+
+const PACKETS = [
+  [1, "0.000", "192.168.50.23", "192.168.50.1", "DNS", "Standard query A maplehouse.example", "WeatherNow"],
+  [2, "0.011", "192.168.50.1", "192.168.50.23", "DNS", "Standard query response A 203.0.113.80", "WeatherNow"],
+  [3, "0.013", "192.168.50.23", "203.0.113.80", "TCP", "51544 → 443 [SYN] Seq=0 Win=65535", "WeatherNow"],
+  [4, "0.031", "203.0.113.80", "192.168.50.23", "TCP", "443 → 51544 [SYN, ACK] Seq=0 Ack=1", "WeatherNow"],
+  [5, "0.032", "192.168.50.23", "203.0.113.80", "TLS", "Client Hello (SNI=maplehouse.example) · TLS 1.3", "WeatherNow"],
+  [6, "0.054", "203.0.113.80", "192.168.50.23", "TLS", "Server Hello, Change Cipher Spec, Application Data", "WeatherNow"],
+  [7, "0.210", "192.168.50.23", "198.51.100.66", "TLS", "Client Hello (SNI=ads.tracker.example)", "WeatherNow"],
+  [8, "0.402", "192.168.50.23", "192.168.50.52", "Telnet", "Data: admin", "FluidNettest"],
+  [9, "0.403", "192.168.50.23", "192.168.50.52", "Telnet", "Data: admin123 (password, clear text)", "FluidNettest"],
+  [10, "0.611", "192.168.50.23", "9.9.9.9", "DNS", "Standard query AAAA chat.chatterme.example", "ChatterMe"],
+  [11, "0.640", "9.9.9.9", "192.168.50.23", "DNS", "Standard query response AAAA 2001:db8::77", "ChatterMe"],
+  [12, "0.702", "192.168.50.23", "192.168.50.10", "HTTP", "GET /api/status HTTP/1.1", "PhotoBox"],
+  [13, "0.709", "192.168.50.10", "192.168.50.23", "HTTP", "HTTP/1.1 200 OK (application/json)", "PhotoBox"],
+  [14, "0.900", "192.168.50.23", "192.168.50.14", "MQTT", "Connect Command (no username)", "FluidNettest"],
+  [15, "1.120", "192.168.50.23", "203.0.113.80", "QUIC", "Initial, DCID=4f1a…, PKN: 0", "PhotoBox"],
+  [16, "1.302", "192.168.50.23", "192.168.50.255", "UDP", "Wake-on-LAN magic packet 18:C0:4D:7A:3B:60", "FluidNettest"],
+];
+const PROTO_COLOR = { DNS: "#5ac8fa", TCP: "#8e8e93", TLS: "#34c759", HTTP: "#ff9500", Telnet: "#ff3b30", MQTT: "#af52de", QUIC: "#30b0c7", UDP: "#8e8e93" };
+const FILTERS = [["", "All"], ["dns", "DNS"], ["tls || quic", "Encrypted"], ["telnet || http || mqtt", "Clear text"], ["http", "HTTP"], ["ip.addr == 192.168.50.52", "cam-porch"]];
+function matchFilter(p, f) {
+  f = (f || "").trim().toLowerCase();
+  if (!f) return true;
+  if (f.startsWith("ip.addr")) { const ip = f.split("==")[1]?.trim(); return p[2] === ip || p[3] === ip; }
+  if (f.startsWith("app")) { const a = f.split("==")[1]?.trim().replace(/"/g, ""); return p[6].toLowerCase() === a; }
+  return f.split("||").some((x) => p[4].toLowerCase() === x.trim());
+}
+function packetTree(p) {
+  const [n, t, src, dst, proto, info] = p;
+  const tcp = ["TLS", "HTTP", "Telnet", "MQTT", "TCP"].includes(proto);
+  const port = { TLS: 443, HTTP: 80, Telnet: 23, MQTT: 1883, TCP: 443, DNS: 53, QUIC: 443, UDP: 9 }[proto];
+  const layers = [
+    [`Frame ${n}: 74 bytes captured, at ${t} s`, ["Arrival: 6 Dec 2026 09:41:0" + t, "Captured on: " + (S.platform === "android" ? "VPN slot (tun0), app " + p[6] : "wlan0")]],
+    [`Internet Protocol Version 4, Src: ${src}, Dst: ${dst}`, ["Version: 4 · Header length: 20 bytes", "Time to live: 64", `Protocol: ${tcp ? "TCP (6)" : "UDP (17)"}`, "Header checksum: 0x3a1f [correct]"]],
+    tcp ? [`Transmission Control Protocol, Src Port: 51544, Dst Port: ${port}`, ["Sequence number: 1 (relative)", "Flags: 0x018 (PSH, ACK)", "Window: 2048", "[Stream index: 3]"]] : [`User Datagram Protocol, Src Port: 51544, Dst Port: ${port}`, ["Length: 40", "Checksum: 0x9d2e [unverified]"]],
+    [`${proto}: ${info}`, proto === "Telnet" ? ["Data: " + info.split(":")[1].trim(), "⚠ Clear text: anyone on this network can read it"] : proto === "TLS" ? ["Content type: Handshake (22)", "Version: TLS 1.3", "Cipher suites: 3 offered", "Server name: " + (info.match(/SNI=([^)]+)/)?.[1] || "—")] : ["Info: " + info]],
+  ];
+  return layers;
+}
+function hexDump(p) {
+  const bytes = [];
+  const seed = p[0] * 7;
+  for (let i = 0; i < 64; i++) bytes.push(((seed + i * 31) % 256).toString(16).padStart(2, "0"));
+  const ascii = p[5].replace(/[^ -~]/g, ".").padEnd(64, ".").slice(0, 64);
+  let out = "";
+  for (let r = 0; r < 4; r++) out += (r * 16).toString(16).padStart(4, "0") + "  " + bytes.slice(r * 16, r * 16 + 16).join(" ") + "  " + ascii.slice(r * 16, r * 16 + 16) + "\n";
+  return out;
+}
 
 /* ------------------------------------------------------------------ State */
 
 const S = {
-  route: { v: "network", a: null },
+  route: { v: "projects", a: null },
   stack: [],
   frame: "phone",
   platform: "android",
@@ -173,20 +217,21 @@ const S = {
   palette: null,
   sheet: null,
   toasts: [],
-  showAll: false,
+  showNet: false,
   wifiName: false,
   discovering: false,
   devicesFound: true,
   devFilter: "",
   devView: "list",
   scan: { target: "192.168.50.1", preset: "quick", custom: "22,80,443", banners: true, status: "idle", pct: 0, t0: 0, run: null, recent: [] },
+  cap: { status: "idle", n: 0, filter: "", sel: null, view: "packets", source: "phone", saved: false },
   tool: {},
   toolQ: "",
   findQ: "",
   findSev: "all",
   project: "homelab",
-  audit: { host: "nas", tab: "server", status: "idle" },
-  term: { host: null, lines: [], trusted: {} },
+  audit: {},
+  term: { host: null, lines: [], trusted: {}, open: false },
   agent: { connected: false, step: "server", url: "", pass: "" },
   update: { status: "idle", pct: 0, auto: true, every: "daily", when: "notify", channel: "stable" },
   prefs: { publicIp: true, wifiOnly: true, charging: false, fontSize: 14, appLock: false, crash: false, lockAfter: "5" },
@@ -196,11 +241,13 @@ const S = {
   ],
   bdraft: null,
   scopeAsked: false,
+  watch: { "192.168.50.10": true },
 };
 
 const proj = () => PROJECTS.find((p) => p.id === S.project);
 const projFindings = () => (S.project === "homelab" ? FINDINGS : []);
 const openFindings = () => projFindings().filter((f) => f.status === "open");
+const projDevices = () => (S.project === "homelab" ? DEVICES : []);
 const wide = () => window.innerWidth >= 760;
 const layout = () => (S.frame === "desktop" && wide() ? "desktop" : "phone");
 const usesAgent = () => S.platform === "ios" || S.platform === "browser";
@@ -209,28 +256,25 @@ const usesAgent = () => S.platform === "ios" || S.platform === "browser";
 
 function go(v, a = null, opts = {}) {
   if (S.route.v === v && S.route.a === a) return;
-  if (opts.tab) S.stack = [];
+  if (opts.tab) S.stack = S.stack.filter((r) => r.v === "projects").slice(-1);
   else S.stack.push({ ...S.route });
   S.route = { v, a };
-  S.scrollTop = 0;
   syncHash();
   render();
 }
 function back() {
   if (S.palette) { S.palette = null; return render(); }
   if (S.sheet) { S.sheet = null; return render(); }
+  if (S.term.open) { S.term.open = false; return render(); }
   if (S.stack.length) S.route = S.stack.pop();
-  else {
-    const p = VIEWS[S.route.v].parent;
-    if (p) S.route = { v: p, a: null };
-    else if (S.route.v !== "network") S.route = { v: "network", a: null };
-    else { toast("Back on the home screen closes the app"); return; }
-  }
+  else if (VIEWS[S.route.v].parent) S.route = { v: VIEWS[S.route.v].parent, a: null };
+  else if (S.route.v !== "projects") S.route = { v: "projects", a: null };
+  else { toast("Back on the Projects screen closes the app"); return; }
   syncHash();
   render();
 }
 function syncHash() {
-  // Plain #names only (the artifact viewer passes no #/paths): #s-scan, #s-tool-dns, #s-setting-agent.
+  // Plain #names only (the artifact viewer passes no #/paths): #s-scan, #s-tool-dns, #s-device-192.168.50.10.
   const h = `#s-${S.route.v}${S.route.a ? "-" + S.route.a : ""}`;
   if (location.hash !== h) history.replaceState(null, "", h);
 }
@@ -242,16 +286,263 @@ function toast(text, kind = "") {
 }
 function titleOf(r = S.route) {
   if (r.v === "tool") return toolById(r.a)?.title || "Tool";
-  if (r.v === "finding") return "Finding";
-  if (r.v === "terminal") return HOSTS.find((h) => h.id === r.a)?.name || "Terminal";
-  if (r.v === "setting") return SETTINGS_PAGES.find((p) => p[0] === r.a)?.[2] || "Settings";
+  if (r.v === "device") { const d = DEVICES.find((x) => x.ip === r.a); return d ? d.name || d.ip : "Device"; }
   return VIEWS[r.v].title;
 }
+// Tab screens show a large title on every layout. Detail screens put the title in the top bar on phones.
 function head(title, sub = "", actions = "") {
-  const h1 = layout() === "desktop" ? `<h1>${title}</h1>` : "";
-  if (!h1 && !sub && !actions) return "";
-  return `<div class="head"><div class="titles">${h1}${sub ? `<span class="muted">${sub}</span>` : ""}</div>${actions}</div>`;
+  const big = !VIEWS[S.route.v].parent || layout() === "desktop";
+  return `<div class="head"><div class="titles">${big ? `<h1>${title}</h1>` : ""}${sub ? `<span class="muted">${sub}</span>` : ""}</div>${actions}</div>`;
 }
+function where(t) {
+  const note = S.platform === "android" && t.android ? ` · ${t.android}` : "";
+  if (t.runs.includes(S.platform)) return `<span class="muted small">${ic("check")} Runs on this device${note}</span>`;
+  if (S.agent.connected) return `<span class="muted small">${ic("cloud")} Runs on your Agent (lab.home.arpa)</span>`;
+  return `<span class="small" style="color:var(--orange-text)">${ic("info")} ${PLAT[S.platform]} can't run this. <button class="link" data-act="settingsAt" data-t="agent">Connect an Agent</button></span>`;
+}
+const PRESET_TIME = { quick: "~5 s", full: "1 to 4 min" };
+
+/* ------------------------------------------------------------------ Projects */
+
+function scrProjects() {
+  let out = `<div class="head"><div class="titles"><h1>Projects</h1><span class="muted">Each project keeps its own scope, devices, captures, findings and reports.</span></div></div>`;
+  if (S.force === "loading") return out + skeleton(3);
+  if (S.force === "error") return out + errorCard("Couldn't open your projects: the vault is locked. Unlock FluidNettest and try again.", "retry");
+  if (S.force === "empty") return out + `<div class="card"><div class="empty"><span class="big">${ic("layers")}</span><strong>Start your first project</strong><span>Pick what you're testing. You can add more later.</span></div>${templates()}</div>`;
+  out += `<div class="proj-grid">${PROJECTS.map((p) => {
+    const f = p.id === "homelab" ? countSev(openFindings()) : Object.entries(p.findings || {}).map(([k, n]) => `<span class="badge sev-${k}">${n} ${k}</span>`).join("");
+    return `<button class="card proj" data-act="openProject" data-id="${p.id}"><span class="inline"><span class="ticon">${ic(p.kind === "Client engagement" ? "doc" : p.kind === "Office network" ? "server" : "wifi")}</span><span class="txt grow"><strong>${esc(p.name)}</strong><span class="sub">${p.kind || "Project"} · updated ${p.updated || "just now"}</span></span>${ic("chevronRight")}</span>
+      <span class="mono small muted">${esc((p.id === "homelab" && S.scopeAsked ? [NET.cidr] : p.scope).join(", ") || "No scope yet")}</span>
+      <span class="sev-row">${p.devices ? `<span class="badge" style="background:var(--fill);color:var(--label)">${p.devices} devices</span>` : ""}${f}</span>
+      ${p.net ? `<span class="ok small">You're on this project's network now</span>` : ""}</button>`;
+  }).join("")}
+  <button class="card proj add" data-act="newProject">${ic("plus")}<strong>New project</strong><span class="muted small">Home network, client, servers…</span></button></div>`;
+  out += `<p class="muted small" style="margin:0">Tip: FluidNettest opens the project for the network you're on. Long-press a project to rename, duplicate, export or delete it.</p>`;
+  return out;
+}
+function templates() {
+  return `<div class="presets" style="margin-top:6px">${[["wifi", "My home network", "Adds the network you're on to the scope"], ["doc", "Client engagement", "Scope, authorization and a report"], ["server", "Servers", "Saved logins, audits and uptime"], ["layers", "Blank", "Set it up yourself"]].map(([i, t, s]) => `<button class="preset" data-act="createProject" data-t="${t}">${ic(i)}<strong>${t}</strong><span>${s}</span></button>`).join("")}</div>`;
+}
+
+/* ------------------------------------------------------------------ Overview */
+
+function scrOverview() {
+  const p = proj();
+  const scope = S.project === "homelab" && S.scopeAsked ? [NET.cidr] : p.scope;
+  let out = head("Overview", `${esc(p.kind || "Project")}${p.client ? " · " + esc(p.client) : ""}`);
+  if (S.force === "loading") return out + skeleton(5);
+  if (S.force === "error") return out + errorCard("Couldn't read this project. Another device may be syncing it right now.");
+  out += `<button class="card list-row" style="border:0" data-act="scopeSheet"><span class="ticon">${ic("shield")}</span><span class="txt"><strong>Scope</strong><span class="sub mono">${esc(scope.join(", ") || "Nothing yet")}${scope.length && p.exclude.length ? ` · except ${esc(p.exclude.join(", "))}` : ""}</span><span class="sub">${scope.length ? "Authorized · active tools stay inside it" : "Add what you're allowed to test"}</span></span>${ic("chevronRight")}</button>`;
+  out += netCard();
+  out += `<div class="actions3"><button class="btn primary lg" data-act="findDevices" ${S.discovering ? "disabled" : ""}>${S.discovering ? '<span class="spinner"></span> Finding…' : ic("network") + " Find devices"}</button><button class="btn lg" data-act="go" data-v="scan" data-tab="1">${ic("radar")} Scan ports</button><button class="btn lg" data-act="go" data-v="capture" data-tab="1">${ic("packet")} Capture</button></div>`;
+  out += devicesSection();
+  const of = openFindings();
+  if (of.length) out += `<button class="card list-row" style="border:0" data-act="go" data-v="findings" data-tab="1">${ic("warning")}<span class="txt"><strong>${of.length} open findings</strong><span class="sub">Tap to review and report</span></span><span class="sev-row">${countSev(of)}</span>${ic("chevronRight")}</button>`;
+  out += `<div class="sec-head"><h2>Alerts ${soon("v0.3")}</h2></div><div class="card flush">${[["warning", "vps-web isn't answering on port 2222", "Since 05:52 · uptime check"], ["network", "New device joined: cam-porch", "Yesterday 21:10 · Owlwatch"], ["lock", "nas.home.arpa certificate expires in 23 days", "Daily check"]].map((a) => `<div class="list-row" style="cursor:default"><span class="ticon">${ic(a[0])}</span><span class="txt"><strong>${a[1]}</strong><span class="sub">${a[2]}</span></span></div>`).join("")}</div>
+  <p class="muted small" style="margin:0">${S.agent.connected ? "Checks run around the clock on your Agent." : S.platform === "android" ? "Without an Agent, Android runs these checks every 15 minutes in the background (WorkManager). An Agent checks every minute." : "Checks run on your Agent once it's connected."} Turn on watching per device.</p>`;
+  out += `<h2>Recent activity</h2><section class="card flush">${HISTORY.slice(0, 3).map((h) => `<div class="list-row" style="cursor:default;min-height:48px"><span class="muted small" style="width:40px">${h[0]}</span><span class="txt"><strong style="font-size:14px">${h[1]} <span class="mono small muted">${h[2]}</span></strong><span class="sub">${h[3]}</span></span></div>`).join("")}</section>`;
+  return out;
+}
+function netCard() {
+  if (usesAgent() && !S.agent.connected) return `<div class="card note info">${ic("info")}<div><strong>${S.platform === "ios" ? "iOS doesn't let apps read or scan the network" : "A browser can't read your network or scan it"}</strong><div class="muted">Connect your own FluidNettest Agent (the Docker image), and its network shows up here. Everything else in the project works now.</div><div style="margin-top:10px"><button class="btn primary sm" data-act="settingsAt" data-t="agent">${ic("cloud")} Connect an Agent</button></div></div></div>`;
+  if (S.force === "empty") return emptyState("wifi", "Not connected", "This device isn't on a network. Turn on Wi‑Fi or plug in a cable.");
+  const ssid = S.platform === "android" && !S.wifiName ? "Wi‑Fi network" : NET.ssid;
+  return `<section class="card flush" aria-label="Your network">
+    <button class="conn" style="width:100%;border:0;background:none;text-align:left;cursor:pointer" data-act="toggleNet" aria-expanded="${S.showNet}"><span class="ticon">${ic("wifi")}</span><span class="grow" style="display:flex;flex-direction:column;gap:2px"><strong style="font-size:16px">${ssid}</strong><span class="ok">Connected</span><span class="small muted mono">${NET.local} · gateway ${NET.gateway}</span></span>${ic(S.showNet ? "chevronDown" : "chevronRight")}</button>
+    ${S.platform === "android" && !S.wifiName ? `<div class="kv"><span class="muted small grow">Android shows the Wi‑Fi name only with location permission.</span><button class="btn sm" data-act="askWifi">Show name</button></div>` : ""}
+    ${S.showNet ? `<div class="kv"><span class="k">Local IP</span><span class="v mono"><span class="nw">${NET.local}<span class="muted">/${NET.prefix}</span></span></span><button class="btn sm" aria-label="Copy local IP" data-act="copy" data-t="local IP">${ic("copy")}</button></div>
+    <div class="kv"><span class="k">Public IP</span><span class="v">${S.prefs.publicIp ? `<span class="mono nw">${NET.public}</span><span class="sub">${NET.owner}</span>` : `<span class="muted">Off · <button class="link" data-act="publicOn">Look it up</button></span>`}</span>${S.prefs.publicIp ? `<button class="btn sm" aria-label="Copy public IP" data-act="copy" data-t="public IP">${ic("copy")}</button>` : ""}</div>
+    <div class="kv"><span class="k">Gateway</span><span class="v mono"><span class="nw">${NET.gateway}</span></span><button class="btn sm" data-act="scanTarget" data-t="${NET.gateway}">${ic("radar")} Scan</button></div>
+    <div class="kv"><span class="k">DNS</span><span class="v mono">${NET.dns.join(", ")}<span class="sub">Private DNS: ${NET.privateDns}</span></span></div>
+    <div class="kv"><span class="k">Network</span><span class="v mono"><span class="nw">${NET.cidr}</span><span class="sub">254 addresses · ${NET.band}</span></span></div>
+    ${NET.ifaces.map((i) => `<div class="kv"><span class="k">${i[0]}</span><span class="v mono small" style="white-space:pre-line">${i[1]}<span class="sub">${i[2]}</span></span></div>`).join("")}` : ""}
+  </section>`;
+}
+function devicesSection() {
+  const all = projDevices();
+  let out = `<div class="sec-head"><h2>Devices ${all.length ? `<span class="muted">${all.length}</span>` : ""}</h2><button class="btn sm plain" data-act="addHost">${ic("plus")} Add</button></div>`;
+  if (S.discovering) return out + `<div class="card note"><span class="spinner"></span><span>Looking for devices on ${NET.cidr}… ${Math.min(9, Math.floor((Date.now() - S.discT0) / 300))} found. About 10 to 30 seconds.</span></div>`;
+  if (!all.length || S.force === "empty" || !S.devicesFound) return out + emptyState("network", "No devices yet", `Find devices lists everything on ${NET.cidr}. Or add a server by its address.`);
+  const q = S.devFilter.toLowerCase();
+  const shown = all.filter((d) => !q || [d.ip, d.name, d.vendor, d.kind, ...d.ports].join(" ").toLowerCase().includes(q));
+  out += `<div class="inline"><div class="searchbox grow">${ic("search")}<input id="dev-filter" data-bind="devFilter" data-live="1" placeholder="Filter by name, IP, vendor or port" value="${esc(S.devFilter)}"></div><div class="seg" role="group" aria-label="View"><button class="${S.devView === "list" ? "on" : ""}" data-act="devView" data-t="list">List</button><button class="${S.devView === "map" ? "on" : ""}" data-act="devView" data-t="map">Map</button></div></div>`;
+  if (S.devView === "map") return out + netMap();
+  out += `<section class="card flush">${shown.length ? shown.map(devRow).join("") : `<div class="empty">No devices match “${esc(S.devFilter)}”.</div>`}</section>`;
+  return out;
+}
+function devRow(d) {
+  const r = riskyPorts(d);
+  const login = loginOf(d);
+  return `<button class="list-row" data-act="go" data-v="device" data-a="${d.ip}">
+    <span class="ticon ${d.remote ? "" : ""}">${ic(login ? "terminal" : d.kind === "Router" ? "network" : d.kind === "Phone" ? "phone" : d.remote ? "cloud" : "server")}</span>
+    <span class="txt"><strong>${d.name || d.kind || "Unknown device"}${d.self ? ' <span class="muted" style="font-weight:500">(this device)</span>' : ""}${d.isNew ? ' <span class="soon" style="color:var(--accent);background:var(--accent-soft)">New</span>' : ""}</strong>
+    <span class="sub"><span class="mono">${d.ip}</span>${d.vendor ? " · " + d.vendor : ""}${d.ports.length ? ` · ${d.ports.length} open` : ""}${login ? " · saved login" : ""}${S.watch[d.ip] ? " · watched" : ""}</span></span>
+    ${r.length ? `<span class="badge sev-${worst(r)}">${r.length} risk${r.length > 1 ? "s" : ""}</span>` : ""}${ic("chevronRight")}</button>`;
+}
+
+/* ------------------------------------------------------------------ Device (also where hosts, audits and monitoring live) */
+
+function scrDevice(ip) {
+  const d = DEVICES.find((x) => x.ip === ip);
+  if (!d) return emptyState("network", "Device not found", "It may have been removed from this project.");
+  const login = loginOf(d);
+  const a = (S.audit[ip] = S.audit[ip] || { tab: "server", status: "idle" });
+  const fs = FINDINGS.filter((f) => f.target.startsWith(d.ip) || (d.name && f.target.startsWith(d.name)));
+  let out = head(d.name || d.ip, `${d.kind || "Unknown device"}${d.vendor ? " · " + d.vendor : ""}`);
+  out += `<div class="actions3">
+    <button class="btn primary" data-act="scanTarget" data-t="${d.ip}">${ic("radar")} Scan</button>
+    <button class="btn" data-act="${login ? "openTerm" : "addHost"}" data-id="${login?.id || ""}">${ic("terminal")} ${login ? "Terminal" : "Add login"}</button>
+    <button class="btn" data-act="capDevice" data-t="${d.ip}">${ic("packet")} Capture</button>
+  </div>`;
+  out += rowsCard([["IP", `<span class="mono">${d.ip}</span>`], ["MAC", d.mac ? `<span class="mono">${d.mac}</span>` : `<span class="muted">${d.remote ? "Not on this network" : "Hidden by Android"}</span>`, !d.mac && !d.remote ? "Android 10+ hides other devices' MACs. The Agent or desktop app shows them." : ""], ["Open ports", d.ports.length ? `<span class="chips" style="gap:4px">${d.ports.map((p) => `<span class="mini ${RISKY[p] ? "risk" : ""}">${p} ${SERVICES[p] || ""}</span>`).join("")}</span>` : "None found yet"], ["Login", login ? `<span class="mono">${login.user}@${login.address}${login.port !== 22 ? ":" + login.port : ""}</span>` : `<span class="muted">None saved</span>`, login ? `${login.auth === "key" ? "SSH key" : "Password"} · encrypted on this device, never synced` : ""]]);
+  if (d.isNew) out += `<div class="card note info">${ic("info")}<span class="grow">First seen yesterday at 21:10.</span><button class="btn sm" data-act="toast" data-t="Marked as known">Mark as known</button></div>`;
+  if (fs.length) out += `<h2>Findings</h2><div class="card flush">${fs.map((f) => `<button class="list-row" data-act="go" data-v="finding" data-a="${f.id}"><span class="badge sev-${f.sev}">${f.sev}</span><span class="txt"><strong>${esc(f.title)}</strong></span>${ic("chevronRight")}</button>`).join("")}</div>`;
+  out += `<h2>More actions</h2><div class="chips">${d.mac ? `<button class="chip" data-act="toast" data-t="Magic packet sent to ${d.mac}">${ic("power")} Wake</button>` : ""}<button class="chip" data-act="goTool" data-t="ping" data-x="${d.ip}">${ic("bolt")} Ping</button>${d.ports.includes(443) ? `<button class="chip" data-act="goTool" data-t="tls" data-x="${d.ip}:443">${ic("lock")} Check TLS</button>` : ""}${login ? `<button class="chip" data-act="runCmd" data-id="${login.id}">Run a command</button><button class="chip" data-act="toast" data-t="SFTP file browser is planned for v0.2">${ic("folder")} Files ${soon("v0.2")}</button>` : ""}${d.ports.includes(3389) ? `<button class="chip" data-act="toast" data-t="Opens your RDP app (planned v0.2)">Remote desktop ${soon("v0.2")}</button>` : ""}<button class="chip" data-act="addHost" data-id="${login?.id || "new"}">Edit</button></div>`;
+  out += `<div class="card flush">${optRow(`Watch this device ${soon("v0.3")}`, S.agent.connected ? "Your Agent checks it every minute and alerts you" : S.platform === "android" ? "Checked every 15 minutes in the background, or every minute by an Agent" : "Checked by your Agent once it's connected", sw(`watch.${d.ip}`, !!S.watch[d.ip]), true)}
+  ${S.watch[d.ip] ? `<div class="kv"><span class="k">Last 24 h</span><span class="v"><span class="bars" style="height:24px">${Array.from({ length: 24 }, (_, i) => `<span style="height:${i === 17 ? 24 : 8 + (i % 3) * 3}px" class="${i === 17 ? "bad" : ""}"></span>`).join("")}</span><span class="sub">99.3% up · 1 outage at 17:00 · 1.2 ms</span></span></div>` : ""}</div>`;
+  if (login) out += auditSection(d, login, a);
+  else if (!d.self) out += `<div class="card note">${ic("server")}<span class="grow">Add a login to open a terminal and audit this device's settings.</span><button class="btn sm" data-act="addHost" data-id="new">Add login</button></div>`;
+  return out;
+}
+function auditSection(d, login, a) {
+  let out = `<div class="sec-head"><h2>Audit</h2><span class="muted small">Read-only over SSH. Nothing is changed.</span></div>
+  <div class="seg-tabs"><button class="${a.tab === "server" ? "on" : ""}" data-act="auditTab" data-t="server" data-id="${d.ip}">Server</button><button class="${a.tab === "docker" ? "on" : ""}" data-act="auditTab" data-t="docker" data-id="${d.ip}">Docker</button><button class="${a.tab === "patch" ? "on" : ""}" data-act="auditTab" data-t="patch" data-id="${d.ip}">Updates ${soon("v0.2")}</button></div>`;
+  if (a.status === "running") return out + `<div class="card note"><span class="spinner"></span><span>Reading settings from ${login.user}@${d.name}… about 20 seconds.</span></div>` + skeleton(3);
+  if (S.force === "error" || a.status === "error") return out + errorCard(`SSH login to ${d.name} failed: permission denied (publickey). Check the saved key.`, "runAudit");
+  if (a.status !== "done") return out + `<button class="btn primary" style="align-self:flex-start" data-act="runAudit" data-id="${d.ip}">Run audit</button>`;
+  if (a.tab === "docker") return out + `<div class="card"><strong>Docker 27.3</strong><div class="muted small">6 containers · 14 images · 2 compose projects</div></div>` + checksCard([["fail", "Docker API on tcp://0.0.0.0:2375 without TLS", "Anyone on the network controls this host"], ["warn", "2 containers run as root", "media-server, backup-agent"], ["warn", "Docker socket mounted into 'portal'", "The container can control Docker"], ["pass", "No privileged containers"], ["warn", "Secret in environment of 'db'", "POSTGRES_PASSWORD is set in plain text"]]) + `<div class="card flush">${[["media-server", "mediasrv:1.40", "running", "32400→32400"], ["portal", "portal:2.1", "running", "8080→80"], ["db", "postgres:16", "running", "—"], ["backup-agent", "restic:0.17", "exited", "—"]].map((c) => `<div class="list-row" style="cursor:default"><span class="txt"><strong>${c[0]}</strong><span class="sub mono">${c[1]} · ports ${c[3]}</span></span><span class="badge ${c[2] === "running" ? "sev-pass" : "sev-info"}">${c[2]}</span></div>`).join("")}</div>`;
+  if (a.tab === "patch") return out + `<div class="planned-banner">${ic("sparkle")}<span><strong>Planned for v0.2.</strong> Pending updates, security ones first. One-tap patching comes in v0.4.</span></div>` + rowsCard([["Packages", "23 updates", "4 security · openssh-server, libssl3, sudo, curl"], ["Reboot", "Not needed"]]);
+  return out + `<div class="tiles"><div class="tile"><strong>72</strong><span>hardening score</span></div><div class="tile bad"><strong>4</strong><span>security updates</span></div><div class="tile"><strong>41</strong><span>days up</span></div></div>` + checksCard([["fail", "SSH allows root login with a password", "PermitRootLogin yes"], ["warn", "No firewall rules", "nftables is installed but empty"], ["pass", "Automatic security updates are on"], ["warn", "Disk /srv is 91% full"], ["pass", "No users with empty passwords"]]) + `<div class="card flush">${[["22", "sshd", "0.0.0.0"], ["80", "nginx", "0.0.0.0"], ["445", "smbd", "0.0.0.0"], ["2375", "dockerd", "0.0.0.0"], ["5432", "postgres", "127.0.0.1"]].map((s) => `<div class="port"><span class="num">${s[0]}</span><span class="svc"><strong>${s[1]}</strong><span class="banner">listening on ${s[2]}</span></span>${s[2] === "0.0.0.0" && RISKY[+s[0]] ? `<span class="badge sev-${RISKY[+s[0]][1]}">${RISKY[+s[0]][1]}</span>` : ""}</div>`).join("")}</div>`;
+}
+
+/* ------------------------------------------------------------------ Scan */
+
+function scrScan() {
+  const sc = S.scan;
+  const chips = [["Router", NET.gateway], ["This device", NET.local], ["Whole network", NET.cidr], ["nas", "192.168.50.10"], ["vps-web", "vps.example.net"]];
+  let out = head("Scan", `Ports and services on devices in ${esc(proj().name)}`);
+  if (usesAgent() && !S.agent.connected) out += `<div class="card note warn">${ic("info")}<span>${PLAT[S.platform]} can't open raw connections. Scans run on your Agent once it's connected. <button class="link" data-act="settingsAt" data-t="agent">Connect an Agent</button></span></div>`;
+  out += `<div class="form">
+    <label class="lbl" for="scan-target">Target</label>
+    <input id="scan-target" class="field mono" data-bind="scan.target" data-live="1" value="${esc(sc.target)}" placeholder="IP, name or range" autocapitalize="off" spellcheck="false">
+    <div class="chips" role="group" aria-label="Suggested targets">${chips.map(([l, v]) => `<button class="chip ${sc.target === v ? "on" : ""}" data-act="scanChip" data-t="${v}">${l}</button>`).join("")}</div>
+    <span class="lbl">What to scan</span>
+    <div class="presets" role="radiogroup" aria-label="Ports to scan">${PRESETS.map((p) => `<button role="radio" aria-checked="${sc.preset === p.id}" class="preset ${sc.preset === p.id ? "on" : ""}" data-act="preset" data-t="${p.id}"><strong>${p.title}</strong><span>${p.text}</span></button>`).join("")}</div>
+    ${sc.preset === "custom" ? `<input class="field mono" data-bind="scan.custom" value="${esc(sc.custom)}" placeholder="22,80,443 or 1-1024" aria-label="Ports">` : ""}
+    <details class="card flush adv"><summary class="opt"><span class="txt"><span>Options</span><span class="sub">Service names ${sc.banners ? "on" : "off"} · CVE check · schedule</span></span>${ic("chevronDown")}</summary>
+      ${optRow("Identify services", "Read what each port says", sw("scan.banners", sc.banners))}
+      ${optRow(`Check versions against known CVEs ${soon("v0.2")}`, "Uses the offline vulnerability feed", sw("x", false, true))}
+      ${optRow(`Repeat on a schedule ${soon("v0.3")}`, S.platform === "android" ? "On your Agent, or every 15 min+ on the phone" : "Runs on your Agent and alerts on changes", sw("x", false, true))}
+    </details>
+    ${sc.status === "running"
+      ? `<div class="card" style="display:flex;flex-direction:column;gap:8px"><div class="inline"><span class="spinner"></span><strong class="grow">Scanning ${esc(sc.target)}… ${Math.floor((Date.now() - sc.t0) / 1000)} s</strong><button class="btn sm danger" data-act="stopScan">Stop</button></div><div class="progress"><span style="width:${sc.pct}%"></span></div><span class="muted small">${sc.live.length} open so far${sc.live.length ? ": " + sc.live.slice(-4).map((r) => `<span class="mono">${r.host}:${r.port}</span>`).join(", ") : ""}</span>${S.platform === "android" ? `<span class="muted small">Keeps going if you leave the app (a notification shows progress).</span>` : ""}</div>`
+      : `<button class="btn primary lg" data-act="startScan">${ic("radar")} Start scan</button>`}
+    <div class="inline small" style="flex-wrap:wrap">${usesAgent() ? `<span class="muted">${ic("cloud")} Runs on your Agent</span>` : `<span class="muted">${ic("check")} Runs on this device${S.platform === "android" ? " · plain TCP connects, no root" : ""}</span>`}<span class="muted">· ${PRESETS.find((p) => p.id === sc.preset).time || "depends on the list"} per host</span></div>
+  </div>`;
+  if (S.force === "error" || sc.status === "error") return out + errorCard(`Couldn't reach ${esc(sc.target)}: no route to host.`, "startScan");
+  if (S.force === "loading") return out + skeleton(3);
+  const run = S.force === "empty" ? { ...(sc.run || computeRun()), rows: [], hosts: 0 } : sc.run;
+  if (run && sc.status !== "running") out += scanResults(run);
+  if (sc.recent.length > 1) out += `<h2>Recent scans</h2><div class="card flush">${sc.recent.map((r, i) => `<button class="list-row" style="min-height:46px" data-act="showRecent" data-i="${i}"><span class="txt"><strong class="mono" style="font-size:14px">${esc(r.target)}</strong></span><span class="muted small">${r.preset} · ${r.rows.length} open · ${r.at}</span></button>`).join("")}</div>`;
+  return out;
+}
+
+/* ------------------------------------------------------------------ Capture (built-in, Wireshark-style) */
+
+function capSourceText() {
+  return { android: "This phone's apps, through Android's VPN slot. No root needed.", ios: "Runs on your Agent's network interface (iOS can't capture).", desktop: "Your Wi‑Fi or Ethernet adapter (Linux: one-time capture permission; Windows: Npcap).", browser: "Runs on your Agent's network interface." }[S.platform];
+}
+function scrCapture() {
+  const c = S.cap;
+  let out = head("Capture", "See every packet, decoded, without installing anything else.");
+  const sources = S.platform === "android" ? [["phone", "All apps"], ["app", "One app…"], ["agent", "Agent: eth0"]] : S.platform === "desktop" ? [["phone", "Wi‑Fi (wlan0)"], ["eth", "Ethernet"], ["agent", "Agent: eth0"]] : [["agent", "Agent: eth0"]];
+  out += `<div class="form"><span class="lbl">Capture from</span><div class="chips">${sources.map(([k, l]) => `<button class="chip ${c.source === k || (sources.length === 1) ? "on" : ""}" data-act="capSource" data-t="${k}">${l}</button>`).join("")}</div><span class="muted small">${capSourceText()}</span>`;
+  if (usesAgent() && !S.agent.connected) return out + `</div><div class="card note info">${ic("cloud")}<span>Connect an Agent to capture here. You can still open .pcap and .pcapng files below. <button class="link" data-act="settingsAt" data-t="agent">Connect an Agent</button></span></div><button class="btn" style="align-self:flex-start" data-act="capOpen">${ic("folder")} Open a capture file</button>`;
+  out += c.status === "running"
+    ? `<div class="card inline"><span class="rec"></span><strong class="grow">Capturing… ${c.n} packets · ${(c.n * 0.31).toFixed(1)} KB</strong><button class="btn sm danger" data-act="capStop">Stop</button></div>`
+    : `<div class="row-btns"><button class="btn primary lg grow" data-act="capStart">${ic("play")} ${c.n ? "New capture" : "Start capture"}</button><button class="btn lg" data-act="capOpen">${ic("folder")} Open file</button></div>`;
+  out += `</div>`;
+  if (S.force === "error") return out + errorCard(S.platform === "android" ? "Another VPN app is on. Android allows one VPN at a time, so turn it off to capture here, or capture on your Agent." : "Capture permission is missing. Run the one-time setup from Settings › Security.", "capStart");
+  if (S.force === "loading") return out + skeleton(4);
+  if (!c.n || S.force === "empty") return out + emptyState("packet", "No packets yet", "Start a capture, or open a .pcap or .pcapng file. Captures are saved in this project with a hash, so they count as evidence.");
+  if (c.view === "apps" && S.platform !== "android") c.view = "packets";
+  const shown = PACKETS.slice(0, c.n).filter((p) => matchFilter(p, c.filter));
+  out += `<div class="searchbox mono">${ic("filter")}<input id="cap-filter" data-bind="cap.filter" data-live="1" value="${esc(c.filter)}" placeholder="Display filter, like dns or ip.addr == 192.168.50.52" spellcheck="false" autocapitalize="off"></div>
+  <div class="chips">${FILTERS.map(([f, l]) => `<button class="chip ${c.filter === f ? "on" : ""}" data-act="capFilter" data-t="${f}">${l}</button>`).join("")}</div>
+  <div class="seg-tabs">${[["packets", "Packets"], ...(S.platform === "android" ? [["apps", "Apps"]] : []), ["talks", "Conversations"], ["protos", "Protocols"]].map(([k, l]) => `<button class="${c.view === k ? "on" : ""}" data-act="capView" data-t="${k}">${l}</button>`).join("")}</div>`;
+  if (c.status !== "running" && c.n >= 9) out += `<div class="card note warn">${ic("warning")}<div class="grow"><strong>2 things worth a look</strong><div class="muted small">Telnet login to cam-porch sent the password in clear text (packets 8–9). WeatherNow talks to a known tracker (ads.tracker.example).</div><div class="row-btns" style="margin-top:8px"><button class="btn sm" data-act="toast" data-t="Added 2 findings with the packets as evidence">Add to findings</button><button class="btn sm" data-act="capFilter" data-t="telnet || http || mqtt">Show them</button></div></div></div>`;
+  if (c.view === "apps") out += `<div class="card flush">${[["WeatherNow", "7 packets · 3 hosts · 1 tracker", 1], ["PhotoBox", "3 packets · 2 hosts", 0], ["ChatterMe", "2 packets · 1 host", 0], ["FluidNettest", "4 packets · 3 hosts", 0]].map((a) => `<button class="list-row" data-act="capFilter" data-t='app == "${a[0].toLowerCase()}"'><span class="ticon">${ic("phone")}</span><span class="txt"><strong>${a[0]}</strong><span class="sub">${a[1]}</span></span>${a[2] ? `<span class="badge sev-medium">tracker</span>` : ""}${ic("chevronRight")}</button>`).join("")}</div><p class="muted small" style="margin:0">Only Android can tell which app sent each packet.</p>`;
+  else if (c.view === "talks") out += `<div class="card flush">${[["192.168.50.23 ↔ 203.0.113.80", "TLS, QUIC · 5 packets · 1.9 KB"], ["192.168.50.23 ↔ 192.168.50.52", "Telnet · 2 packets · clear text"], ["192.168.50.23 ↔ 192.168.50.1", "DNS · 2 packets"], ["192.168.50.23 ↔ 198.51.100.66", "TLS · 1 packet · tracker"], ["192.168.50.23 ↔ 192.168.50.10", "HTTP · 2 packets"]].map((t) => `<div class="list-row" style="cursor:default"><span class="txt"><strong class="mono" style="font-size:13px">${t[0]}</strong><span class="sub">${t[1]}</span></span><button class="btn sm" data-act="capFollow">Follow</button></div>`).join("")}</div>`;
+  else if (c.view === "protos") out += `<div class="card">${Object.entries(PACKETS.slice(0, c.n).reduce((m, p) => ((m[p[4]] = (m[p[4]] || 0) + 1), m), {})).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<div class="inline" style="margin:4px 0"><span class="mono small" style="width:60px">${k}</span><span class="bar grow"><span style="width:${(n / c.n) * 100}%;background:${PROTO_COLOR[k]}"></span></span><span class="small muted" style="width:70px;text-align:right">${n} · ${Math.round((n / c.n) * 100)}%</span></div>`).join("")}</div>`;
+  else {
+    const list = `<div class="card flush pkts" role="grid" aria-label="Packets">${shown.length ? shown.map((p) => `<button class="pkt ${c.sel === p[0] ? "on" : ""}" data-act="capSel" data-i="${p[0]}"><span class="mono muted">${p[0]}</span><span class="pk-main"><span class="mono small">${p[2]} → ${p[3]}</span><span class="small pk-info">${esc(p[5])}</span></span><span class="proto" style="background:${PROTO_COLOR[p[4]]}">${p[4]}</span></button>`).join("") : `<div class="empty">No packets match this filter.</div>`}</div>`;
+    const sel = PACKETS.find((p) => p[0] === c.sel);
+    const detail = sel ? `<div class="card form pk-detail"><div class="inline"><strong class="grow">Packet ${sel[0]}</strong><button class="btn sm" data-act="capFollow">Follow stream</button><button class="btn sm plain" aria-label="Close" data-act="capSel" data-i="">${ic("close")}</button></div>${packetTree(sel).map(([t, kids], i) => `<details ${i === 3 ? "open" : ""}><summary>${esc(t)}</summary><ul>${kids.map((k) => `<li class="${k.startsWith("⚠") ? "warnline" : ""}">${esc(k)}</li>`).join("")}</ul></details>`).join("")}<pre class="out" style="max-height:none">${hexDump(sel)}</pre></div>` : `<div class="card muted small pk-detail">Tap a packet to see every layer, decoded, and its bytes.</div>`;
+    out += layout() === "desktop" ? `<div class="split">${list}${detail}</div>` : list + (sel ? detail : "");
+  }
+  if (c.status !== "running") out += `<div class="row-btns"><button class="btn" data-act="capSave">${ic("save")} ${c.saved ? "Saved to project" : "Save to project"}</button><button class="btn" data-act="toast" data-t="Saved capture-2026-12-06.pcapng">Export .pcapng</button></div>`;
+  return out;
+}
+
+/* ------------------------------------------------------------------ Tools */
+
+function scrTools() {
+  const q = S.toolQ.toLowerCase();
+  const list = TOOLS.filter((t) => !q || (t.title + " " + t.text + " " + t.group).toLowerCase().includes(q));
+  let out = head("Tools", "Results go into this project. Scan and Capture have their own tabs.");
+  out += `<div class="searchbox">${ic("search")}<input id="tool-q" data-bind="toolQ" data-live="1" placeholder="Search tools" value="${esc(S.toolQ)}"></div>`;
+  if (!list.length) return out + emptyState("search", "No tools match", `Nothing called “${esc(S.toolQ)}”. Try “dns”, “wifi” or “tls”.`);
+  out += `<div class="tool-grid">${list.map((t) => `<button class="tool-tile" data-act="go" data-v="tool" data-a="${t.id}"><span class="ticon ${t.planned ? "planned" : ""}">${ic(t.icon)}</span><strong>${t.title}</strong><span class="sub">${t.text}</span>${t.planned ? soon(t.planned) : ""}${!t.runs.includes(S.platform) && !S.agent.connected ? `<span class="sub" style="color:var(--orange-text)">Needs an Agent here</span>` : ""}</button>`).join("")}</div>`;
+  return out;
+}
+
+/* ------------------------------------------------------------------ Findings (and the report) */
+
+function scrFindings() {
+  const all = projFindings();
+  const q = S.findQ.toLowerCase();
+  const list = all.filter((f) => (S.findSev === "all" || f.sev === S.findSev) && (!q || (f.title + f.target).toLowerCase().includes(q)));
+  let out = head("Findings", esc(proj().name));
+  out += `<div class="actions3"><button class="btn primary" data-act="newFinding">${ic("plus")} New</button><button class="btn" data-act="reportSheet">${ic("doc")} Report</button><button class="btn" data-act="importSheet">${ic("download")} Import</button></div>`;
+  if (S.force === "loading") return out + skeleton(4);
+  if (S.force === "error") return out + errorCard("Couldn't open this project's findings. The project file may be locked by another device.");
+  if (S.force === "empty" || !all.length) return out + emptyState("check", "No findings yet", "Risky ports, failed audit checks, clear-text logins in a capture and TLS problems can be added here with one tap. Or write one yourself.");
+  out += `<div class="searchbox">${ic("search")}<input id="find-q" data-bind="findQ" data-live="1" placeholder="Search findings" value="${esc(S.findQ)}"></div>
+  <div class="chips">${["all", "critical", "high", "medium", "low"].map((s) => `<button class="chip ${S.findSev === s ? "on" : ""}" data-act="findSev" data-t="${s}">${s === "all" ? `All ${all.length}` : s[0].toUpperCase() + s.slice(1)}</button>`).join("")}</div>`;
+  out += `<div class="card flush">${list.length ? list.map((f) => `<button class="list-row" data-act="go" data-v="finding" data-a="${f.id}"><span class="badge sev-${f.sev}" style="min-width:64px">${f.sev}</span><span class="txt"><strong style="${f.status !== "open" ? "text-decoration:line-through;opacity:.6" : ""}">${esc(f.title)}</strong><span class="sub"><span class="mono">${esc(f.target)}</span> · ${f.status === "open" ? "Open" : "Fixed"} · ${f.source}</span></span>${ic("chevronRight")}</button>`).join("") : `<div class="empty">No findings match.</div>`}</div>`;
+  out += `<div class="sec-head"><h2>Notes</h2><button class="btn sm plain" data-act="toast" data-t="Note added">${ic("plus")} Add</button></div><div class="card form"><input class="field" value="Router admin page"><textarea class="field">Default admin page is on :80 only. Ask before changing the firmware, the ISP manages it.</textarea></div>`;
+  return out;
+}
+
+/* ------------------------------------------------------------------ Settings: one page */
+
+function scrSettings() {
+  const P = S.prefs;
+  const h = (id, t, pl) => `<h2 id="set-${id}" class="set-h">${t} ${soon(pl)}</h2>`;
+  return `${head("Settings", "For the whole app. Project settings are on each project's Overview.")}
+  <div class="chips">${SETTINGS_SECTIONS.map(([id, t]) => `<button class="chip" data-act="jump" data-t="${id}">${t}</button>`).join("")}</div>
+  ${h("general", "General")}<div class="card flush">
+    <div class="opt"><span class="txt"><span>Appearance</span></span><div class="seg">${["system", "light", "dark"].map((t) => `<button class="${S.appearance === t ? "on" : ""}" data-act="appearance" data-t="${t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join("")}</div></div>
+    ${optRow("Show my public IP address", "Asks a lookup service which address your traffic comes from", sw("prefs.publicIp", P.publicIp))}
+    ${optRow("Background work only on Wi‑Fi", "Backups, sync and checks on phones and tablets", sw("prefs.wifiOnly", P.wifiOnly))}
+    ${optRow("Background work only while charging", "Phones and tablets", sw("prefs.charging", P.charging))}
+    ${optRow(`Notifications ${soon("v0.3")}`, S.platform === "android" ? "UnifiedPush, so no Google services needed" : "Alerts from your Agent and finished scans", sw("x", false, true))}
+  </div>
+  ${h("agent", "Agent and sync")}${scrAgent()}
+  ${h("backups", "Backups")}${scrBackups()}
+  ${h("security", "Security")}<div class="card flush">
+    ${optRow("Lock FluidNettest", "Ask for your fingerprint, face or passphrase when the app opens", sw("prefs.appLock", P.appLock), true)}
+    ${optRow("Send crash reports", "Off by default. Reports leave out addresses, hosts and findings", sw("prefs.crash", P.crash))}
+  </div>
+  <div class="card note info">${ic("lock")}<span>Logins, keys and projects are encrypted with XChaCha20‑Poly1305. The master key is held by ${S.platform === "android" ? "Android Keystore (StrongBox where the phone has it)" : S.platform === "ios" ? "the Secure Enclave" : S.platform === "desktop" ? "your system keychain" : "the browser, wrapped by your passphrase"}.</span></div>
+  <div class="row-btns"><button class="btn" data-act="passSheet">Set an app passphrase</button><button class="btn" data-act="toast" data-t="Diagnostics copied, with no addresses or names">Copy diagnostics</button></div>
+  ${h("integrations", "Integrations", "v0.3")}<div class="card flush">${[["Cloudflare", "Tunnels, Access, DNS and Zero Trust review"], ["Tailscale", "Your tailnet's devices and ACLs"], ["WireGuard", "Peers, handshakes, config check"], ["Proxmox VE", "Nodes, VMs and containers"], ["TrueNAS", "Pools, shares, alerts"], ["Unraid", "Array, Docker, VMs"], ["Pi‑hole", "Blocked queries per device"], ["UniFi", "Clients, APs and firewall rules"]].map(([n, d]) => `<div class="list-row" style="cursor:default;min-height:50px"><span class="txt"><strong>${n}</strong><span class="sub">${d}</span></span><button class="btn sm" disabled>Connect</button></div>`).join("")}</div>
+  ${h("about", "About and updates")}${scrAbout()}`;
+}
+
+const riskyPorts = (d) => d.ports.filter((p) => RISKY[p]);
+const worst = (ports) => (ports.some((p) => RISKY[p]?.[1] === "high") ? "high" : "medium");
+const CVSS = [["AV", "Attack vector", [["N", "Network"], ["A", "Adjacent"], ["L", "Local"], ["P", "Physical"]]], ["AC", "Complexity", [["L", "Low"], ["H", "High"]]], ["PR", "Privileges", [["N", "None"], ["L", "Low"], ["H", "High"]]], ["UI", "User action", [["N", "None"], ["R", "Required"]]], ["C", "Confidentiality", [["H", "High"], ["L", "Low"], ["N", "None"]]], ["I", "Integrity", [["H", "High"], ["L", "Low"], ["N", "None"]]], ["A", "Availability", [["H", "High"], ["L", "Low"], ["N", "None"]]]];
 function emptyState(icon, title, text, action = "") {
   return `<div class="card"><div class="empty"><span class="big">${ic(icon)}</span><strong>${title}</strong><span>${text}</span>${action}</div></div>`;
 }
@@ -261,90 +552,10 @@ function errorCard(text, retry = "retry") {
 function skeleton(rows = 4) {
   return `<div class="card flush">${Array.from({ length: rows }, (_, i) => `<div class="kv"><span class="skel" style="width:70px"></span><span class="skel" style="flex:1;max-width:${180 - i * 20}px"></span></div>`).join("")}</div>`;
 }
-const riskyPorts = (d) => d.ports.filter((p) => RISKY[p]);
-const worst = (ports) => (ports.some((p) => RISKY[p]?.[1] === "high") ? "high" : "medium");
-function where(t) {
-  if (t.runs.includes(S.platform)) return `<span class="muted small">${ic("check")} Runs on this device</span>`;
-  if (S.agent.connected) return `<span class="muted small">${ic("cloud")} Runs on your Agent (lab.home.arpa)</span>`;
-  return `<span class="small" style="color:var(--orange-text)">${ic("info")} ${PLAT[S.platform]} can't run this. <button class="link" data-act="go" data-v="setting" data-a="agent">Connect an Agent</button></span>`;
-}
-
-/* ------------------------------------------------------------------ Screens */
-
-function scrNetwork() {
-  const f = S.force;
-  const sub = `Project: ${proj().name}${usesAgent() && S.agent.connected ? " · seen from your Agent (lab.home.arpa)" : ""}`;
-  const refresh = `<button class="icon-btn" aria-label="Refresh" title="Refresh" data-act="refreshNet">${f === "loading" ? '<span class="spinner"></span>' : ic("refresh")}</button>`;
-  let out = head("My network", sub, refresh);
-  if (usesAgent() && !S.agent.connected) {
-    return out + `<div class="card note info">${ic("info")}<div><strong>${S.platform === "ios" ? "iOS doesn't let apps scan the network" : "A browser can't read your network or scan it"}</strong><div class="muted">Connect your own FluidNettest Agent (the Docker image) and this screen shows your network as the Agent sees it. ${S.platform === "browser" ? "Or install the app on this device." : ""}</div><div style="margin-top:10px" class="row-btns"><button class="btn primary sm" data-act="go" data-v="setting" data-a="agent">${ic("cloud")} Connect an Agent</button></div></div></div>` + scrNetworkTools();
-  }
-  if (f === "loading") return out + `<div class="card flush"><div class="conn"><span class="ticon">${ic("wifi")}</span><div class="grow"><strong>Reading your network…</strong></div></div></div>` + skeleton(5);
-  if (f === "error") return out + errorCard("FluidNettest couldn't read this device's network settings. On Android this can happen while the VPN slot is being switched.");
-  if (f === "empty") return out + emptyState("wifi", "No network found", "This device doesn't seem to be connected. Turn on Wi‑Fi or plug in a cable, then pull down to refresh.", `<button class="btn sm" data-act="toast" data-t="Opens the system's network settings">Open network settings</button>`);
-
-  const ssid = S.platform === "android" && !S.wifiName ? "Wi‑Fi network" : NET.ssid;
-  out += `<section class="card flush" aria-label="This device's network">
-    <div class="conn"><span class="ticon">${ic("wifi")}</span><div class="grow" style="display:flex;flex-direction:column;gap:2px"><strong style="font-size:16px">${ssid}</strong><span class="ok">Connected · ${NET.band}</span>${S.platform === "android" && !S.wifiName ? `<button class="btn sm" style="align-self:flex-start;margin-top:4px" data-act="askWifi">Show Wi‑Fi name</button>` : ""}</div></div>
-    <div class="kv"><span class="k">Local IP</span><span class="v mono"><span class="nw">${NET.local}<span class="muted">/${NET.prefix}</span></span></span><button class="btn sm" aria-label="Copy local IP" title="Copy" data-act="copy" data-t="local IP">${ic("copy")}</button></div>
-    <div class="kv"><span class="k">Public IP</span><span class="v">${S.prefs.publicIp ? `<span class="mono nw">${NET.public}</span><span class="sub">${NET.owner}</span>` : `<span class="muted">Off · <button class="link" data-act="publicOn">Look it up</button></span>`}</span>${S.prefs.publicIp ? `<button class="btn sm" aria-label="Copy public IP" title="Copy" data-act="copy" data-t="public IP">${ic("copy")}</button>` : ""}</div>
-    <div class="kv"><span class="k">Gateway</span><span class="v mono"><span class="nw">${NET.gateway}</span></span><button class="btn sm" data-act="scanTarget" data-t="${NET.gateway}">${ic("radar")} Scan</button></div>
-    <div class="kv"><span class="k">DNS</span><span class="v mono">${NET.dns.join(", ")}<span class="sub">Private DNS: ${NET.privateDns}</span></span></div>
-    <div class="kv"><span class="k">Network</span><span class="v mono"><span class="nw">${NET.cidr}</span><span class="sub">254 addresses</span></span></div>
-    ${S.showAll ? `<div class="kv"><span class="k">Device name</span><span class="v mono">${NET.hostname}</span></div>` + NET.ifaces.map((i) => `<div class="kv"><span class="k">${i[0]}</span><span class="v mono small" style="white-space:pre-line">${i[1]}<span class="sub">${i[2]}</span></span></div>`).join("") : ""}
-    <button class="more" data-act="toggleAll">${S.showAll ? "Fewer details" : "All interfaces and IPv6"}</button>
-  </section>
-  <div class="grid2">
-    <button class="btn primary lg" data-act="findDevices" ${S.discovering ? "disabled" : ""}>${S.discovering ? '<span class="spinner"></span> Finding devices…' : ic("network") + " Find devices"}</button>
-    <button class="btn lg" data-act="go" data-v="scan" data-tab="1">${ic("radar")} Scan ports</button>
-  </div>`;
-  const devs = S.devicesFound ? DEVICES : [];
-  out += `<div class="sec-head"><h2>Devices ${devs.length ? `<span class="muted">${devs.length}</span>` : ""}</h2>${devs.length ? `<span class="muted small">Scanned 4 min ago</span>` : ""}</div>`;
-  if (S.discovering) out += `<div class="card note">${'<span class="spinner"></span>'}<span>Looking for devices on ${NET.cidr}. This takes about 10 to 30 seconds.</span></div>`;
-  else if (devs.length) {
-    out += `<section class="card flush">${devs.slice(0, 5).map(devRow).join("")}<button class="more" data-act="go" data-v="devices">See all ${devs.length} devices</button></section>`;
-  } else out += `<div class="card"><span class="muted">Not scanned yet. Find devices shows everything on ${NET.cidr}: names, vendors and open ports.</span></div>`;
-  const of = openFindings();
-  if (of.length) {
-    const c = countSev(of);
-    out += `<button class="card list-row" style="border:0" data-act="go" data-v="findings">${ic("warning")}<span class="txt"><strong>${of.length} open findings</strong><span class="sub">in ${proj().name}</span></span><span class="sev-row">${c}</span>${ic("chevronRight")}</button>`;
-  }
-  out += scrNetworkTools();
-  out += `<h2>Recent activity</h2><section class="card flush">${HISTORY.map((h) => `<div class="list-row" style="cursor:default;min-height:48px"><span class="muted small" style="width:40px">${h[0]}</span><span class="txt"><strong style="font-size:14px">${h[1]} <span class="mono small muted">${h[2]}</span></strong><span class="sub">${h[3]}</span></span></div>`).join("")}</section>`;
-  return out;
-}
-function scrNetworkTools() {
-  return `<h2>Quick checks</h2><div class="chips">${["speed", "leak", "wifi", "trace"].map((id) => { const t = toolById(id); return `<button class="chip" data-act="go" data-v="tool" data-a="${id}">${ic(t.icon)} ${t.title}</button>`; }).join("")}</div>`;
-}
 function countSev(list) {
   const n = {};
   list.forEach((f) => (n[f.sev] = (n[f.sev] || 0) + 1));
   return ["critical", "high", "medium", "low"].filter((k) => n[k]).map((k) => `<span class="badge sev-${k}">${n[k]} ${k}</span>`).join("");
-}
-function devRow(d) {
-  const r = riskyPorts(d);
-  return `<button class="list-row" data-act="device" data-ip="${d.ip}">
-    <span class="txt"><strong>${d.name || d.kind || d.ip}${d.self ? ' <span class="muted" style="font-weight:500">(this device)</span>' : ""}${d.isNew ? ' <span class="soon" style="color:var(--accent);background:var(--accent-soft)">New</span>' : ""}</strong>
-    <span class="sub"><span class="mono">${d.ip}</span>${d.vendor ? " · " + d.vendor : ""}${d.ports.length ? ` · ${d.ports.length} open port${d.ports.length > 1 ? "s" : ""}` : ""}</span></span>
-    ${r.length ? `<span class="badge sev-${worst(r)}">${r.length} risk${r.length > 1 ? "s" : ""}</span>` : ""}${ic("chevronRight")}</button>`;
-}
-
-function scrDevices() {
-  let out = head("Devices", "Found by probing common ports and listening for mDNS and UPnP. No root needed.");
-  if (usesAgent() && !S.agent.connected) return out + emptyState("network", "Needs an Agent here", `${PLAT[S.platform]} can't look for devices. Connect your Agent to see the devices on its network.`, `<button class="btn primary sm" data-act="go" data-v="setting" data-a="agent">Connect an Agent</button>`);
-  out += `<div class="inline"><input class="field mono grow" id="dev-range" placeholder="${NET.cidr} (this network)" aria-label="Range"><button class="btn primary" data-act="findDevices">${S.discovering ? '<span class="spinner"></span>' : ""} Find devices</button></div>`;
-  out += `<div class="seg-tabs" role="tablist"><button class="${S.devView === "list" ? "on" : ""}" data-act="devView" data-t="list">List</button><button class="${S.devView === "map" ? "on" : ""}" data-act="devView" data-t="map">Map ${soon("v0.3")}</button></div>`;
-  if (S.force === "loading" || S.discovering) return out + `<div class="card note"><span class="spinner"></span><span>Looking for devices on ${NET.cidr}… found ${S.discovering ? Math.min(9, Math.floor((Date.now() - S.discT0) / 300)) : 0} so far.</span></div>` + skeleton(4);
-  if (S.force === "error") return out + errorCard("The scan stopped because the network changed (Wi‑Fi switched to mobile data).", "findDevices");
-  if (S.force === "empty" || !S.devicesFound) return out + emptyState("network", "No devices yet", `Tap Find devices to look for everything on ${NET.cidr}.`);
-  if (S.devView === "map") return out + netMap();
-  const q = S.devFilter.toLowerCase();
-  const shown = DEVICES.filter((d) => !q || [d.ip, d.name, d.vendor, d.kind, ...d.ports].join(" ").toLowerCase().includes(q));
-  out += `<div class="inline"><strong>${DEVICES.length} devices</strong><span class="muted small grow">of 254 addresses</span><button class="btn sm" data-act="toast" data-t="Saved devices-192.168.50.0-24.csv">Export CSV</button></div>
-  <div class="searchbox">${ic("search")}<input id="dev-filter" data-bind="devFilter" data-live="1" placeholder="Filter by name, IP, vendor or port" value="${esc(S.devFilter)}"></div>`;
-  out += `<section class="card flush">${shown.length ? shown.map((d) => `<button class="list-row" data-act="device" data-ip="${d.ip}"><span class="txt"><strong>${d.name || d.kind || "Unknown device"}${d.self ? ' <span class="muted" style="font-weight:500">(this device)</span>' : ""}${d.ip === NET.gateway ? ' <span class="muted" style="font-weight:500">(gateway)</span>' : ""}${d.isNew ? ' <span class="soon" style="color:var(--accent);background:var(--accent-soft)">New</span>' : ""}</strong><span class="sub"><span class="mono">${d.ip}</span>${d.kind && d.name ? " · " + d.kind : ""}${d.vendor ? " · " + d.vendor : ""}${d.mac ? ` · <span class="mono">${d.mac}</span>` : ""}</span>${d.ports.length ? `<span class="chips" style="gap:4px;margin-top:3px">${d.ports.map((p) => `<span class="mini ${RISKY[p] ? "risk" : ""}">${p}</span>`).join("")}${d.svc.map((s) => `<span class="mini" style="font-family:var(--font)">${s}</span>`).join("")}</span>` : ""}</span>${ic("chevronRight")}</button>`).join("") : `<div class="empty">No devices match “${esc(S.devFilter)}”.</div>`}</section>`;
-  out += `<p class="muted small" style="margin:0">MAC addresses come from the system's neighbour table, which Android 10+ and iOS keep private. Run discovery from the desktop app or the Agent to see them.</p>`;
-  return out;
 }
 function netMap() {
   const others = DEVICES.filter((d) => d.ip !== NET.gateway);
@@ -376,35 +587,6 @@ function computeRun() {
   hosts.forEach((h) => presetPorts(S.scan.preset, h.ports).forEach((port) => rows.push({ host: h.name || h.ip, ip: h.ip, port })));
   return { target: S.scan.target, preset: PRESETS.find((p) => p.id === S.scan.preset).title, rows, hosts: new Set(rows.map((r) => r.host)).size, at: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) };
 }
-function scrScan() {
-  const sc = S.scan;
-  const chips = [["Router", NET.gateway], ["This device", NET.local], ["Whole network", NET.cidr], ["nas", "192.168.50.10"], ["vps-web", "vps.example.net"]];
-  let out = head("Port scan");
-  if (usesAgent() && !S.agent.connected) out += `<div class="card note warn">${ic("info")}<span>${PLAT[S.platform]} can't open raw connections to scan. Scans run on your Agent once it's connected. <button class="link" data-act="go" data-v="setting" data-a="agent">Connect an Agent</button></span></div>`;
-  out += `<div class="form">
-    <label class="lbl" for="scan-target">Target</label>
-    <input id="scan-target" class="field mono" data-bind="scan.target" data-live="1" value="${esc(sc.target)}" placeholder="IP, name or range" autocapitalize="off" spellcheck="false">
-    <div class="chips" role="group" aria-label="Suggested targets">${chips.map(([l, v]) => `<button class="chip ${sc.target === v ? "on" : ""}" data-act="scanChip" data-t="${v}">${l}</button>`).join("")}</div>
-    <span class="lbl">What to scan</span>
-    <div class="presets" role="radiogroup" aria-label="Ports to scan">${PRESETS.map((p) => `<button role="radio" aria-checked="${sc.preset === p.id}" class="preset ${sc.preset === p.id ? "on" : ""}" data-act="preset" data-t="${p.id}"><strong>${p.title}</strong><span>${p.text}</span></button>`).join("")}</div>
-    ${sc.preset === "custom" ? `<input class="field mono" data-bind="scan.custom" value="${esc(sc.custom)}" placeholder="22,80,443 or 1-1024" aria-label="Ports">` : ""}
-    <div class="card flush">
-      <label class="opt"><span class="txt"><span>Identify services</span><span class="sub">Read what each port says</span></span><input type="checkbox" class="switch" data-bind="scan.banners" ${sc.banners ? "checked" : ""}></label>
-      <div class="opt" style="border-top:.5px solid var(--separator)"><span class="txt"><span>Check versions against known CVEs ${soon("v0.2")}</span><span class="sub">Uses the offline vulnerability feed</span></span><input type="checkbox" class="switch" disabled></div>
-      <div class="opt" style="border-top:.5px solid var(--separator)"><span class="txt"><span>Repeat on a schedule ${soon("v0.3")}</span><span class="sub">Runs on your Agent and alerts on changes</span></span><input type="checkbox" class="switch" disabled></div>
-    </div>
-    ${sc.status === "running"
-      ? `<div class="card" style="display:flex;flex-direction:column;gap:8px"><div class="inline"><span class="spinner"></span><strong class="grow">Scanning ${esc(sc.target)}… ${Math.floor((Date.now() - sc.t0) / 1000)} s</strong><button class="btn sm danger" data-act="stopScan">Stop</button></div><div class="progress"><span style="width:${sc.pct}%"></span></div><span class="muted small">${sc.live.length} open so far${sc.live.length ? ": " + sc.live.slice(-4).map((r) => `<span class="mono">${r.host}:${r.port}</span>`).join(", ") : ""}</span></div>`
-      : `<button class="btn primary lg" data-act="startScan">${ic("radar")} Start scan</button>`}
-    <div class="inline small" style="flex-wrap:wrap">${S.platform === "browser" || S.platform === "ios" ? `<span class="muted">${ic("cloud")} Runs on your Agent</span>` : `<span class="muted">${ic("check")} Runs on this device</span>`}<span class="muted">· ${PRESETS.find((p) => p.id === sc.preset).time || "depends on the list"} per host</span>${sc.preset === "full" && sc.target.includes("/") ? `<span style="color:var(--orange-text)">· A full scan of a whole network takes a long time. Use Quick first.</span>` : ""}</div>
-  </div>`;
-  if (S.force === "error" || sc.status === "error") return out + errorCard(`Couldn't reach ${esc(sc.target)}: no route to host. Check the address, or that this device is on the same network.`, "startScan");
-  if (S.force === "loading") return out + skeleton(3);
-  const run = S.force === "empty" ? { ...(sc.run || computeRun()), rows: [], hosts: 0 } : sc.run;
-  if (run && sc.status !== "running") out += scanResults(run);
-  if (sc.recent.length > 1) out += `<h2>Recent scans</h2><div class="card flush">${sc.recent.map((r, i) => `<button class="list-row" style="min-height:46px" data-act="showRecent" data-i="${i}"><span class="txt"><strong class="mono" style="font-size:14px">${esc(r.target)}</strong></span><span class="muted small">${r.preset} · ${r.rows.length} open · ${r.at}</span></button>`).join("")}</div>`;
-  return out;
-}
 function scanResults(run) {
   const risky = run.rows.filter((r) => RISKY[r.port]);
   let out = `<section class="form" id="results" aria-label="Results"><div class="inline"><div class="titles grow"><h2 class="mono" style="margin:0;font-size:19px">${esc(run.target)}</h2><span class="muted">${run.preset} scan · ${run.at}</span></div><button class="btn sm" data-act="importSheet">${ic("download")} Import Nmap</button></div>
@@ -415,22 +597,9 @@ function scanResults(run) {
   const groups = {};
   run.rows.forEach((r) => (groups[r.host] = groups[r.host] || []).push(r));
   Object.entries(groups).forEach(([host, rows]) => {
-    out += `<div class="inline" style="margin-top:4px"><h3 class="mono grow" style="margin:0">${host}</h3><button class="btn sm plain" data-act="toast" data-t="Saved ${host} to Hosts">Save host</button></div><div class="card flush">${rows.map((r) => `<div class="port"><span class="num">${r.port}</span><span class="svc"><strong>${SERVICES[r.port] || "Unknown"}</strong>${S.scan.banners && BANNERS[r.port] ? `<span class="banner">${BANNERS[r.port]}</span>` : ""}</span>${RISKY[r.port] ? `<span class="badge sev-${RISKY[r.port][1]}">${RISKY[r.port][1]}</span>` : ""}<span class="row-btns" style="margin-left:auto;gap:4px">${[80, 5000, 8123, 8008].includes(r.port) ? `<button class="btn sm" data-act="toast" data-t="Opens http://${r.host}:${r.port} in your browser">Open</button><button class="btn sm" data-act="go" data-v="tool" data-a="web">Review</button>` : ""}${[443, 8009].includes(r.port) ? `<button class="btn sm" data-act="go" data-v="tool" data-a="tls">Check TLS</button>` : ""}${r.port === 22 ? `<button class="btn sm" data-act="go" data-v="hosts">SSH</button>` : ""}</span></div>`).join("")}</div>`;
+    out += `<div class="inline" style="margin-top:4px"><h3 class="mono grow" style="margin:0">${host}</h3><button class="btn sm plain" data-act="go" data-v="device" data-a="${rows[0].ip}">Open device</button></div><div class="card flush">${rows.map((r) => `<div class="port"><span class="num">${r.port}</span><span class="svc"><strong>${SERVICES[r.port] || "Unknown"}</strong>${S.scan.banners && BANNERS[r.port] ? `<span class="banner">${BANNERS[r.port]}</span>` : ""}</span>${RISKY[r.port] ? `<span class="badge sev-${RISKY[r.port][1]}">${RISKY[r.port][1]}</span>` : ""}<span class="row-btns" style="margin-left:auto;gap:4px">${[80, 5000, 8123, 8008].includes(r.port) ? `<button class="btn sm" data-act="toast" data-t="Opens http://${r.host}:${r.port} in your browser">Open</button><button class="btn sm" data-act="go" data-v="tool" data-a="web">Review</button>` : ""}${[443, 8009].includes(r.port) ? `<button class="btn sm" data-act="go" data-v="tool" data-a="tls">Check TLS</button>` : ""}${r.port === 22 || r.port === 2222 ? `<button class="btn sm" data-act="go" data-v="device" data-a="${r.ip}">Device</button>` : ""}</span></div>`).join("")}</div>`;
   });
   out += `<div class="row-btns"><button class="btn" data-act="startScan">Scan again</button><button class="btn" data-act="toast" data-t="Saved scan-${esc(run.target).replace(/[/.]/g, "-")}.csv">Export CSV</button></div></section>`;
-  return out;
-}
-
-function scrTools() {
-  const q = S.toolQ.toLowerCase();
-  const list = TOOLS.filter((t) => !q || (t.title + " " + t.text + " " + t.group).toLowerCase().includes(q));
-  const groups = [...new Set(list.map((t) => t.group))];
-  let out = head("Tools", "Everything here also opens from search (Ctrl+K).");
-  out += `<div class="searchbox">${ic("search")}<input id="tool-q" data-bind="toolQ" data-live="1" placeholder="Search tools" value="${esc(S.toolQ)}"></div>`;
-  if (!list.length) return out + emptyState("search", "No tools match", `Nothing called “${esc(S.toolQ)}”. Try “dns”, “wifi” or “tls”.`);
-  groups.forEach((g) => {
-    out += `<h2>${g}</h2><div class="card flush">${list.filter((t) => t.group === g).map((t) => `<button class="list-row" data-act="go" data-v="tool" data-a="${t.id}"><span class="ticon ${t.planned ? "planned" : ""}">${ic(t.icon)}</span><span class="txt"><strong>${t.title}</strong><span class="sub">${t.text}${!t.runs.includes(S.platform) ? ` · ${S.agent.connected ? "via Agent" : "not on " + PLAT[S.platform]}` : ""}</span></span>${soon(t.planned)}${ic("chevronRight")}</button>`).join("")}</div>`;
-  });
   return out;
 }
 
@@ -480,8 +649,6 @@ function toolOut(id, st) {
     case "bt": return `<div class="card note warn">${ic("warning")}<span><strong>An unknown tracker has been near you for 40 minutes.</strong> It moved with you between two places. <button class="link" data-act="toast" data-t="Plays a sound on the tracker if it supports it">Play sound</button></span></div><div class="card flush">${[["Unknown tracker", "BLE · −58 dBm · seen 40 min", "Tracker"], ["Owlwatch Doorbell", "BLE · −71 dBm", ""], ["Buds Pro", "Classic · paired", ""], ["Thermo-Kitchen", "BLE · −80 dBm · sensor", ""]].map((n) => `<div class="list-row" style="cursor:default"><span class="ticon">${ic("bluetooth")}</span><span class="txt"><strong>${n[0]}</strong><span class="sub">${n[1]}</span></span>${n[2] ? `<span class="badge sev-high">${n[2]}</span>` : ""}</div>`).join("")}</div>`;
     case "cell": return rowsCard([["Network", "Example Mobile (204‑99)"], ["Type", "5G NSA · band n78"], ["Signal", "−96 dBm RSRP", "Fair"], ["Cell ID", `<span class="mono">0x1A2B3C4</span>`], ["Neighbours", "3 cells"]]);
     case "nfc": return rowsCard([["Type", "NTAG215 · 504 bytes"], ["UID", `<span class="mono">04:A2:19:7C:3B:51:80</span>`], ["Content", "URL: https://maplehouse.example/wifi"], ["Locked", "No, anyone can rewrite it"]]);
-    case "traffic": return `<div class="card note info">${ic("info")}<span>Watching through Android's VPN slot on this phone only. Nothing leaves the device. Stop any time from the notification.</span></div><div class="card flush">${[["WeatherNow", "18 hosts · 6 trackers", "4.1 MB", 6], ["PhotoBox", "9 hosts · 1 tracker", "120 MB", 1], ["ChatterMe", "4 hosts", "12 MB", 0], ["FluidNettest", "1 host (your Agent)", "0.2 MB", 0]].map((a) => `<div class="list-row" style="cursor:default"><span class="ticon">${ic("phone")}</span><span class="txt"><strong>${a[0]}</strong><span class="sub">${a[1]} · ${a[2]}</span></span>${a[3] ? `<button class="btn sm" data-act="toast" data-t="Blocked ${a[3]} trackers for ${a[0]}">Block trackers</button>` : ""}</div>`).join("")}</div>`;
-    case "pcap": return `<div class="inline"><strong class="grow mono small">capture-2026-12-05.pcapng</strong><span class="muted small">1,204 packets · 2.3 MB</span></div><div class="card flush">${[["0.000", "192.168.50.23", "192.168.50.1", "DNS", "Query A maplehouse.example"], ["0.012", "192.168.50.1", "192.168.50.23", "DNS", "Response A 203.0.113.80"], ["0.014", "192.168.50.23", "203.0.113.80", "TLS", "Client Hello (SNI maplehouse.example)"], ["0.052", "192.168.50.52", "192.168.50.10", "Telnet", "Login: admin (clear text!)"], ["0.090", "192.168.50.14", "192.168.50.255", "mDNS", "_home-hub._tcp.local"]].map((p) => `<div class="port"><span class="mono small" style="width:44px">${p[0]}</span><span class="svc"><strong class="small">${p[3]} · <span class="mono">${p[1]} → ${p[2]}</span></strong><span class="banner">${p[4]}</span></span>${p[3] === "Telnet" ? '<span class="badge sev-high">clear text</span>' : ""}</div>`).join("")}</div><button class="btn" style="align-self:flex-start" data-act="toast" data-t="Opens in Wireshark if it's installed">Open in Wireshark</button>`;
     case "leak": return checksCard([["pass", "Public IP is the VPN's", "198.51.100.77 · Example VPN"], ["fail", "DNS leaks to your ISP", "2 of 6 lookups went to 192.168.50.1, not the VPN's resolver"], ["pass", "No IPv6 leak", "IPv6 is blocked while the VPN is on"], ["pass", "WebRTC shows no local address"]]);
     case "defcreds": return checksCard([["fail", "cam-porch (192.168.50.52) accepts admin / admin", "Over Telnet. Change it in the camera's settings"], ["pass", "gateway.lan doesn't accept factory passwords"], ["pass", "printer-office doesn't accept factory passwords"], ["info", "nas wasn't tested", "Not in this project's scope"]]);
     case "cve": return `<div class="card note info">${ic("download")}<span>Feed downloaded 2 days ago · 186 MB · runs offline.</span></div>` + checksCard([["fail", "OpenSSH 9.6 on nas", "CVE-2024-6387 (regreSSHion) · fixed in 9.8"], ["warn", "dnsmasq 2.90 on gateway.lan", "1 medium CVE · update the router firmware"], ["pass", "nginx 1.27 on nas", "No known CVEs"]]);
@@ -515,33 +682,6 @@ function breachOut(st) {
   <p class="muted small" style="margin:0">Only the first 5 characters of the password's SHA‑1 hash are sent, so the service never learns the password (k‑anonymity). Try “password”.</p>`;
 }
 
-function scrProject() {
-  const of = openFindings();
-  let out = head("Project", "Hosts, findings and reports are kept per project: a client, a site or your homelab.");
-  out += `<div class="card form"><span class="muted small">Current project</span><div class="inline"><select class="field grow" data-bind="project" aria-label="Current project">${PROJECTS.map((p) => `<option value="${p.id}" ${p.id === S.project ? "selected" : ""}>${p.name}</option>`).join("")}</select><button class="btn" data-act="newProject">${ic("plus")} New</button></div></div>`;
-  if (of.length) out += `<div class="sev-row">${countSev(of)}</div>`;
-  const items = [["findings", "warning", "Findings", `${of.length} open · severity, CVSS, evidence`], ["hosts", "terminal", "Hosts and SSH", `${S.project === "homelab" ? HOSTS.length : 0} saved · terminal, commands, files`], ["audit", "server", "Server audit", "Read-only review of a server or its Docker"], ["monitor", "pulse", "Monitoring and alerts", "Uptime, certificates, new devices", "v0.3"], ["engagement", "doc", "Scope and report", "What you may test, notes, exports"]];
-  out += `<div class="card flush">${items.map((i) => `<button class="list-row" data-act="go" data-v="${i[0]}"><span class="ticon ${i[4] ? "planned" : ""}">${ic(i[1])}</span><span class="txt"><strong>${i[2]}</strong><span class="sub">${i[3]}</span></span>${soon(i[4])}${ic("chevronRight")}</button>`).join("")}
-  <button class="list-row" data-act="importSheet"><span class="ticon planned">${ic("download")}</span><span class="txt"><strong>Import results</strong><span class="sub">Nmap, Nessus, OpenVAS, ZAP, Burp, Nuclei</span></span>${soon("v0.2")}${ic("chevronRight")}</button></div>`;
-  return out;
-}
-
-function scrFindings() {
-  const all = projFindings();
-  const q = S.findQ.toLowerCase();
-  const list = all.filter((f) => (S.findSev === "all" || f.sev === S.findSev) && (!q || (f.title + f.target).toLowerCase().includes(q)));
-  let out = head("Findings", proj().name, `<button class="btn primary" data-act="newFinding">${ic("plus")} New</button>`);
-  if (layout() === "phone") out = `<div class="inline"><span class="muted grow">${proj().name}</span><button class="btn primary sm" data-act="newFinding">${ic("plus")} New finding</button></div>`;
-  if (S.force === "loading") return out + skeleton(4);
-  if (S.force === "error") return out + errorCard("Couldn't open this project's findings. The project file may be locked by another device.");
-  if (S.force === "empty" || !all.length) return out + emptyState("check", "No findings yet", "Risky ports from a scan, failed audit checks and TLS problems can be added here with one tap. Or write one yourself.", `<button class="btn primary sm" data-act="newFinding">New finding</button>`);
-  out += `<div class="searchbox">${ic("search")}<input id="find-q" data-bind="findQ" data-live="1" placeholder="Search findings" value="${esc(S.findQ)}"></div>
-  <div class="chips">${["all", "critical", "high", "medium", "low"].map((s) => `<button class="chip ${S.findSev === s ? "on" : ""}" data-act="findSev" data-t="${s}">${s === "all" ? "All" : s[0].toUpperCase() + s.slice(1)}</button>`).join("")}</div>`;
-  out += `<div class="card flush">${list.length ? list.map((f) => `<button class="list-row" data-act="go" data-v="finding" data-a="${f.id}"><span class="badge sev-${f.sev}" style="min-width:64px">${f.sev}</span><span class="txt"><strong style="${f.status !== "open" ? "text-decoration:line-through;opacity:.6" : ""}">${esc(f.title)}</strong><span class="sub"><span class="mono">${esc(f.target)}</span> · ${f.status === "open" ? "Open" : "Fixed"} · ${f.source}</span></span>${ic("chevronRight")}</button>`).join("") : `<div class="empty">No findings match.</div>`}</div>
-  <div class="row-btns"><button class="btn sm" data-act="toast" data-t="Saved homelab-findings.csv">Export CSV</button><button class="btn sm" data-act="go" data-v="engagement">Make a report</button></div>`;
-  return out;
-}
-const CVSS = [["AV", "Attack vector", [["N", "Network"], ["A", "Adjacent"], ["L", "Local"], ["P", "Physical"]]], ["AC", "Complexity", [["L", "Low"], ["H", "High"]]], ["PR", "Privileges", [["N", "None"], ["L", "Low"], ["H", "High"]]], ["UI", "User action", [["N", "None"], ["R", "Required"]]], ["C", "Confidentiality", [["H", "High"], ["L", "Low"], ["N", "None"]]], ["I", "Integrity", [["H", "High"], ["L", "Low"], ["N", "None"]]], ["A", "Availability", [["H", "High"], ["L", "Low"], ["N", "None"]]]];
 function cvssScore(c) {
   if (!c) return null;
   const w = { AV: { N: 0.85, A: 0.62, L: 0.55, P: 0.2 }, AC: { L: 0.77, H: 0.44 }, PR: { N: 0.85, L: 0.62, H: 0.27 }, UI: { N: 0.85, R: 0.62 }, CIA: { H: 0.56, L: 0.22, N: 0 } };
@@ -568,107 +708,11 @@ function scrFinding(id) {
   <span class="muted small">From ${f.source} · changes save automatically</span></div>`;
 }
 
-function scrHosts() {
-  const hosts = S.project === "homelab" ? HOSTS : [];
-  let out = head("Hosts and SSH", `Servers and devices you manage in ${proj().name}. Passwords and keys are encrypted on this device and never synced.`, `<button class="btn primary" data-act="addHost">${ic("plus")} Add host</button>`);
-  if (layout() === "phone") out = `<p class="lead">Passwords and keys are encrypted on this device and never synced.</p><button class="btn primary" data-act="addHost">${ic("plus")} Add host</button>`;
-  if (S.force === "empty" || !hosts.length) return out + emptyState("server", "No saved hosts", "Add a server or device to open a terminal, run commands or audit it. Hosts found by a scan can be saved with one tap.");
-  if (S.force === "loading") return out + skeleton(3);
-  if (S.force === "error") return out + errorCard("The vault is locked. Unlock FluidNettest to use saved passwords and keys.", "unlock");
-  out += hosts.map((h) => `<div class="card form"><div class="inline"><span class="ticon">${ic("server")}</span><div class="grow"><strong>${h.name}</strong><div class="muted small mono">${h.user}@${h.address}${h.port !== 22 ? ":" + h.port : ""} · ${h.auth === "key" ? "key" : "password"}</div><div class="muted small">${h.fp ? "Host key " + h.fp : "Host key not seen yet"} · ${h.tags.join(", ")}</div></div></div>
-  <div class="row-btns"><button class="btn sm" data-act="openTerm" data-id="${h.id}">${ic("terminal")} Terminal</button><button class="btn sm" data-act="runCmd" data-id="${h.id}">Run command</button><button class="btn sm" data-act="auditHost" data-id="${h.id}">Audit</button><button class="btn sm" data-act="toast" data-t="SFTP file browser is planned for v0.2">${ic("folder")} Files</button><button class="btn sm" data-act="toast" data-t="RDP and VNC launch are planned for v0.2">Remote desktop</button><button class="btn sm plain" data-act="addHost" data-id="${h.id}">Edit</button></div></div>`).join("");
-  out += `<p class="muted small" style="margin:0">${S.platform === "browser" || S.platform === "ios" ? "Here, single commands run through your Agent. The interactive terminal is in the desktop and Android apps." : "Jump hosts, port forwards and saved snippets are in each host's Edit screen."}</p>`;
-  return out;
-}
-function scrTerminal(id) {
-  const h = HOSTS.find((x) => x.id === id);
-  const t = S.term;
-  return `<div class="inline"><span class="ok">${h.user}@${h.name}</span><span class="grow"></span><button class="btn sm" data-act="toast" data-t="Snippets: saved commands for this host">Snippets</button><button class="btn sm danger" data-act="closeTerm">Disconnect</button></div>
-  <div class="term"><div class="lines">${t.lines.map((l) => (l.startsWith("$ ") ? `<span class="p">${esc(h.user)}@${esc(h.name)}</span>:~${esc(l)}` : esc(l))).join("\n")}</div>
-  <form data-act-submit="termCmd"><span class="p">${esc(h.user)}@${esc(h.name)}</span>:~$<input id="term-in" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Command" placeholder="try: help"></form></div>
-  ${layout() === "phone" ? `<div class="keybar">${["Esc", "Tab", "Ctrl", "↑", "↓", "←", "→", "|", "~", "/"].map((k) => `<button data-act="termKey" data-t="${k}">${k}</button>`).join("")}</div>` : ""}`;
-}
-
-function scrAudit() {
-  const a = S.audit;
-  const hosts = S.project === "homelab" ? HOSTS : [];
-  let out = head("Server audit", "A read-only review of a Linux server or its Docker containers over SSH. Nothing is installed or changed.");
-  if (layout() === "phone") out = `<p class="lead">A read-only review over SSH. Nothing is installed or changed on the server.</p>`;
-  out += `<div class="inline"><select class="field grow" data-bind="audit.host" aria-label="Host">${S.platform === "desktop" ? `<option value="local">This computer</option>` : ""}${hosts.map((h) => `<option value="${h.id}" ${a.host === h.id ? "selected" : ""}>${h.name} (${h.user}@${h.address})</option>`).join("")}</select></div>
-  <div class="seg-tabs"><button class="${a.tab === "server" ? "on" : ""}" data-act="auditTab" data-t="server">Server</button><button class="${a.tab === "docker" ? "on" : ""}" data-act="auditTab" data-t="docker">Docker</button><button class="${a.tab === "patch" ? "on" : ""}" data-act="auditTab" data-t="patch">Patches ${soon("v0.2")}</button></div>
-  <button class="btn primary lg" data-act="runAudit" ${a.status === "running" ? "disabled" : ""}>${a.status === "running" ? '<span class="spinner"></span> Auditing… reading settings over SSH' : "Run audit"}</button>`;
-  if (!hosts.length) return out + emptyState("server", "No hosts to audit", "Add a host first.", `<button class="btn sm" data-act="go" data-v="hosts">Add a host</button>`);
-  if (S.force === "error" || a.status === "error") return out + errorCard("SSH login to nas failed: permission denied (publickey). Check the key in Hosts and SSH.", "runAudit");
-  if (S.force === "loading" || a.status === "running") return out + skeleton(5);
-  if (a.status !== "done" || S.force === "empty") return out + emptyState("server", "Not audited yet", "Pick a host and run the audit. It takes about 20 seconds.");
-  if (a.tab === "docker") return out + `<div class="card"><strong>Docker 27.3</strong><div class="muted small">6 containers · 14 images · 2 compose projects</div></div>` + checksCard([["fail", "Docker API on tcp://0.0.0.0:2375 without TLS", "Anyone on the network controls this host"], ["warn", "2 containers run as root", "media-server, backup-agent"], ["warn", "Docker socket mounted into 'portal'", "The container can control Docker"], ["pass", "No privileged containers"], ["warn", "Secret in environment of 'db'", "POSTGRES_PASSWORD is set in plain text"]]) + `<h2>Containers</h2><div class="card flush">${[["media-server", "mediasrv:1.40", "running", "32400→32400"], ["portal", "portal:2.1", "running", "8080→80"], ["db", "postgres:16", "running", "—"], ["backup-agent", "restic:0.17", "exited", "—"]].map((c) => `<div class="list-row" style="cursor:default"><span class="txt"><strong>${c[0]}</strong><span class="sub mono">${c[1]} · ports ${c[3]}</span></span><span class="badge ${c[2] === "running" ? "sev-pass" : "sev-info"}">${c[2]}</span></div>`).join("")}</div>`;
-  if (a.tab === "patch") return out + `<div class="planned-banner">${ic("sparkle")}<span><strong>Planned for v0.2.</strong> Pending updates across all hosts, with security updates first. One-click patching comes in v0.4.</span></div>` + rowsCard([["nas", "23 updates", "4 security"], ["homeassistant", "Up to date"], ["vps-web", "7 updates", "2 security · reboot needed"]]);
-  return out + `<div class="tiles"><div class="tile"><strong>72</strong><span>hardening score</span></div><div class="tile bad"><strong>4</strong><span>security updates</span></div><div class="tile"><strong>41</strong><span>days up</span></div></div>
-  <div class="card"><strong>Debian 12.8</strong> · 6.1.0-28-amd64<div class="muted small">23 updates (4 security) · connected as root</div></div>` + checksCard([["fail", "SSH allows root login with a password", "PermitRootLogin yes"], ["warn", "No firewall rules", "nftables is installed but empty"], ["pass", "Automatic security updates are on"], ["warn", "Disk /srv is 91% full"], ["pass", "No users with empty passwords"], ["info", "3 users can use sudo", "admin, backup, dan"]]) + `<h2>Listening services</h2><div class="card flush">${[["22", "sshd", "0.0.0.0"], ["80", "nginx", "0.0.0.0"], ["445", "smbd", "0.0.0.0"], ["2375", "dockerd", "0.0.0.0"], ["5432", "postgres", "127.0.0.1"]].map((s) => `<div class="port"><span class="num">${s[0]}</span><span class="svc"><strong>${s[1]}</strong><span class="banner">${s[2]}</span></span>${s[2] === "0.0.0.0" && RISKY[+s[0]] ? `<span class="badge sev-${RISKY[+s[0]][1]}">${RISKY[+s[0]][1]}</span>` : ""}</div>`).join("")}</div><div class="row-btns"><button class="btn" data-act="toast" data-t="Added 3 findings">Add failed checks to findings</button></div>`;
-}
-
-function scrMonitor() {
-  let out = head("Monitoring and alerts", "Runs 24/7 on your Agent.");
-  out += `<div class="planned-banner">${ic("sparkle")}<span><strong>Planned for v0.3.</strong> Uptime and certificate checks, SNMP and host metrics, alerts when something goes down or a new device joins. Needs the Agent, because phones and laptops sleep.</span></div>`;
-  if (!S.agent.connected) out += `<div class="card note info">${ic("cloud")}<span>Monitoring runs on your Agent. <button class="link" data-act="go" data-v="setting" data-a="agent">Connect an Agent</button> to turn it on. Showing sample data below.</span></div>`;
-  if (S.force === "empty") return out + emptyState("pulse", "No checks yet", "Add an uptime check for a website, a port or a ping target.", `<button class="btn primary sm" data-act="toast" data-t="Add check (planned)">Add check</button>`);
-  const checks = [["maplehouse.example", "HTTPS · every 1 min", "up", "142 ms", [3, 3, 4, 3, 3, 5, 3, 3, 4, 3, 3, 3]], ["nas", "Ping · every 30 s", "up", "1.2 ms", [1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1]], ["vps-web:2222", "TCP · every 1 min", "down", "timeout", [3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0]], ["nas.home.arpa:443", "Certificate · daily", "warn", "23 days left", [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]]];
-  out += `<div class="card flush">${checks.map((c) => `<div class="list-row" style="cursor:default"><span class="badge ${c[2] === "up" ? "sev-pass" : c[2] === "down" ? "sev-high" : "sev-medium"}" style="min-width:52px">${c[2]}</span><span class="txt"><strong class="mono" style="font-size:14px">${c[0]}</strong><span class="sub">${c[1]} · ${c[3]}</span></span><span class="bars" style="height:22px;width:72px">${c[4].map((x) => `<span class="${x ? "" : "bad"}" style="height:${x ? x * 5 : 22}px"></span>`).join("")}</span></div>`).join("")}</div>
-  <h2>Alerts</h2><div class="card flush">${[["vps-web:2222 is down", "Since 05:52 · notified by push"], ["New device joined: cam-porch", "Yesterday 21:10 · Owlwatch"], ["Certificate for nas.home.arpa expires in 23 days", "Daily reminder"]].map((a) => `<div class="list-row" style="cursor:default"><span class="ticon">${ic("warning")}</span><span class="txt"><strong>${a[0]}</strong><span class="sub">${a[1]}</span></span></div>`).join("")}</div>`;
-  return out;
-}
-
-function scrEngagement() {
-  const p = proj();
-  const authorized = S.project !== "homelab" || S.scopeAsked;
-  let out = head("Scope and report", "", `<button class="btn sm" data-act="toast" data-t="Open a .fnt project file">${ic("folder")} Open file</button>`);
-  out += `<div class="form"><label class="lbl" for="e-name">Name</label><input id="e-name" class="field" value="${esc(p.name)}"><label class="lbl" for="e-client">Client or site</label><input id="e-client" class="field" value="${esc(p.client)}" placeholder="Optional"></div>
-  <h2>Scope</h2><p class="lead small">Networks and names you're authorized to test, one per line. Active tools ask before touching anything outside it.</p>
-  <div class="grid2"><div class="form"><label class="lbl">In scope</label><textarea class="field mono" rows="4">${esc((S.project === "homelab" && S.scopeAsked ? ["192.168.50.0/24"] : p.scope).join("\n"))}</textarea></div><div class="form"><label class="lbl">Excluded</label><textarea class="field mono" rows="4">${esc(p.exclude.join("\n"))}</textarea></div></div>
-  ${authorized ? `<div class="card note info">${ic("check")}<span class="grow">Authorized by <strong>${S.project === "homelab" ? "you (it's your own network)" : "R. Okafor, practice manager"}</strong> on 5 Dec 2026</span></div>` : `<div class="card note warn">${ic("warning")}<span class="grow">No authorization recorded.</span><button class="btn sm" data-act="authorize">Record authorization</button></div>`}
-  <h2>Report</h2><div class="row-btns">${[["Markdown", "md"], ["HTML (print to PDF)", "html"], ["CSV", "csv"], ["Project file", "fnt"]].map(([l, e]) => `<button class="btn" data-act="toast" data-t="Saved ${p.id}.${e}">${l}</button>`).join("")}<button class="btn" data-act="toast" data-t="Report templates are planned for v0.2">${ic("doc")} Templates ${soon("v0.2")}</button></div>
-  <div class="sec-head"><h2>Notes</h2><button class="btn sm" data-act="toast" data-t="Note added">${ic("plus")} Add note</button></div>
-  <div class="card form"><input class="field" value="Router admin page"><textarea class="field">Default admin page is on :80 only. Ask before changing the firmware, the ISP manages it.</textarea></div>`;
-  return out;
-}
-
-function scrSettings() {
-  let out = head("Settings");
-  out += `<div class="card flush">${SETTINGS_PAGES.map(([id, icon, t, s, pl]) => `<button class="list-row" data-act="go" data-v="setting" data-a="${id}"><span class="ticon ${pl ? "planned" : ""}">${ic(icon)}</span><span class="txt"><strong>${t}</strong><span class="sub">${s}</span></span>${id === "agent" && S.agent.connected ? '<span class="badge sev-pass">On</span>' : ""}${id === "about" && S.update.status === "available" ? '<span class="badge sev-open" style="background:var(--accent)">Update</span>' : ""}${soon(pl)}${ic("chevronRight")}</button>`).join("")}</div>
-  <p class="muted small" style="text-align:center;margin:0">FluidNettest 0.1.1 · <span class="mono">Ctrl+,</span> opens settings</p>`;
-  return out;
-}
 function sw(bind, on, dis = false) {
   return `<input type="checkbox" class="switch" data-bind="${bind}" data-live="1" ${on ? "checked" : ""} ${dis ? "disabled" : ""}>`;
 }
 function optRow(title, sub, control, first = false) {
   return `<label class="opt" ${first ? "" : 'style="border-top:.5px solid var(--separator)"'}><span class="txt"><span>${title}</span>${sub ? `<span class="sub">${sub}</span>` : ""}</span>${control}</label>`;
-}
-function scrSetting(id) {
-  const P = S.prefs;
-  const hd = head(SETTINGS_PAGES.find((p) => p[0] === id)[2]);
-  if (id === "general") return hd + `<div class="card flush">
-    <div class="opt"><span class="txt"><span>Appearance</span></span><div class="seg">${["system", "light", "dark"].map((t) => `<button class="${S.appearance === t ? "on" : ""}" data-act="appearance" data-t="${t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join("")}</div></div>
-    ${optRow("Show my public IP address", "Asks a lookup service which address your traffic comes from", sw("prefs.publicIp", P.publicIp))}
-    ${optRow("Background work only on Wi‑Fi", "Backups and sync on phones and tablets", sw("prefs.wifiOnly", P.wifiOnly))}
-    ${optRow("Background work only while charging", "Phones and tablets", sw("prefs.charging", P.charging))}
-    ${optRow("Terminal font size", "", `<input class="field" type="number" style="width:80px;min-height:36px" value="${P.fontSize}">`)}
-    ${optRow(`Notifications ${soon("v0.3")}`, "Alerts from your Agent: UnifiedPush on Android, native on desktop, Web Push in the browser", sw("x", false, true))}
-  </div><p class="muted small" style="margin:0">Language: English. Other languages can be added through the translation files.</p>`;
-  if (id === "agent") return hd + scrAgent();
-  if (id === "backups") return hd + scrBackups();
-  if (id === "security") return hd + `<div class="card flush">
-    ${optRow("Lock FluidNettest", "Ask for your fingerprint, face or passphrase when the app opens", sw("prefs.appLock", P.appLock), true)}
-    ${P.appLock ? optRow("Lock after", "", `<select class="field" style="width:130px;min-height:36px" data-bind="prefs.lockAfter">${[["0", "Immediately"], ["1", "1 minute"], ["5", "5 minutes"], ["60", "1 hour"]].map(([v, l]) => `<option value="${v}" ${P.lockAfter === v ? "selected" : ""}>${l}</option>`).join("")}</select>`) : ""}
-    ${optRow("Send crash reports", "Off by default. Reports leave out addresses, hosts and findings", sw("prefs.crash", P.crash))}
-  </div>
-  <h2>Vault</h2><div class="card note info">${ic("lock")}<span>Saved passwords, keys and projects are encrypted with XChaCha20‑Poly1305. The master key is held by ${S.platform === "android" ? "Android Keystore (StrongBox)" : S.platform === "ios" ? "the Secure Enclave" : S.platform === "desktop" ? "your system keychain" : "the browser, wrapped by your passphrase"}.</span></div>
-  <div class="row-btns"><button class="btn" data-act="passSheet">Set an app passphrase</button><button class="btn" data-act="toast" data-t="Diagnostics copied, with no addresses or names">Copy diagnostics</button></div>
-  <p class="muted small" style="margin:0">No telemetry. Update checks send no personal data.</p>`;
-  if (id === "integrations") return hd + `<div class="planned-banner">${ic("sparkle")}<span><strong>Planned for v0.3.</strong> Connect the services you run, so their devices, tunnels and alerts show up in FluidNettest. Tokens are stored in the vault.</span></div>
-  ${[["Networking", [["Cloudflare", "Tunnels, Access, DNS and Zero Trust review"], ["Tailscale", "Your tailnet's devices and ACLs"], ["WireGuard", "Peers, handshakes, config check"]]], ["Homelab", [["Proxmox VE", "Nodes, VMs and containers"], ["TrueNAS", "Pools, shares, alerts"], ["Unraid", "Array, Docker, VMs"], ["Pi‑hole", "Blocked queries per device"], ["UniFi", "Clients, APs and firewall rules"]]]].map(([g, items]) => `<h2>${g}</h2><div class="card flush">${items.map(([n, d]) => `<div class="list-row" style="cursor:default"><span class="ticon planned">${ic("plug")}</span><span class="txt"><strong>${n}</strong><span class="sub">${d}</span></span><button class="btn sm" disabled>Connect</button></div>`).join("")}</div>`).join("")}`;
-  if (id === "about") return hd + scrAbout();
-  return hd;
 }
 function scrAgent() {
   const a = S.agent;
@@ -730,119 +774,6 @@ function scrAbout() {
   <p class="muted small" style="margin:0">Licensed under the Apache License 2.0. Update checks send no personal data.</p>`;
 }
 
-/* ------------------------------------------------------------------ Sheets and palette */
-
-function sheetHtml() {
-  const s = S.sheet;
-  if (!s) return "";
-  let body = "";
-  if (s.kind === "scope") body = `<h2>Is this network yours to test?</h2><p>Scans send probes to <span class="mono">${esc(s.target)}</span>. Only scan networks you own or have written permission to test. FluidNettest will add it to “${proj().name}”'s scope and won't ask again.</p><div class="actions"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" data-act="scopeYes">Yes, it's mine. Scan it</button></div>`;
-  if (s.kind === "wifi") body = `<h2>Show the Wi‑Fi name?</h2><p>Android only gives apps the Wi‑Fi name when they have location permission. FluidNettest uses it for nothing else, and never sends it anywhere.</p><div class="actions"><button class="btn" data-act="closeSheet">Not now</button><button class="btn primary" data-act="wifiYes">Allow location</button></div>`;
-  if (s.kind === "device") {
-    const d = DEVICES.find((x) => x.ip === s.ip);
-    body = `<h2>${d.name || d.kind || "Unknown device"}</h2>${rowsCard([["IP", `<span class="mono">${d.ip}</span>`], ["Vendor", d.vendor || "—"], ["MAC", `<span class="mono">${d.mac || "Private on this device"}</span>`], ["Open ports", d.ports.length ? d.ports.map((p) => `<span class="mini ${RISKY[p] ? "risk" : ""}">${p}</span>`).join(" ") : "None found"], ["Services", d.svc.join(", ") || "—"]])}
-    ${d.isNew ? `<div class="card note info">${ic("info")}<span>First seen yesterday at 21:10.</span><button class="btn sm" data-act="toast" data-t="Marked as known">Mark as known</button></div>` : ""}
-    <div class="actions"><button class="btn" data-act="scanTarget" data-t="${d.ip}">${ic("radar")} Scan ports</button><button class="btn" data-act="toast" data-t="Saved ${d.name || d.ip} to Hosts">Save as host</button>${d.mac ? `<button class="btn" data-act="toast" data-t="Magic packet sent to ${d.mac}">Wake</button>` : ""}</div>`;
-  }
-  if (s.kind === "host") body = `<h2>${s.id ? "Edit host" : "Add host"}</h2><div class="form"><label class="lbl">Name</label><input class="field" value="${s.id ? "nas" : ""}" placeholder="nas"><label class="lbl">Address</label><input class="field mono" value="${s.id ? "192.168.50.10" : ""}" placeholder="192.168.50.20 or nas.lan"><div class="grid2"><div class="form"><label class="lbl">User</label><input class="field" value="${s.id ? "admin" : ""}"></div><div class="form"><label class="lbl">SSH port</label><input class="field" type="number" value="22"></div></div>
-    <span class="lbl">Sign in with</span><div class="seg-tabs"><button class="on">Key</button><button>Password</button></div><textarea class="field mono" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"></textarea>
-    <label class="lbl">Jump host ${soon("v0.2")}</label><select class="field" disabled><option>None</option></select><label class="lbl">MAC (for Wake-on-LAN)</label><input class="field mono"></div><div class="actions"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" data-act="saveHost">Save</button></div>`;
-  if (s.kind === "hostkey") body = `<h2>First connection to ${s.name}</h2><p>FluidNettest hasn't seen this server before. Check that this fingerprint matches the server's, then trust it. If it ever changes, you'll be warned.</p><div class="card mono small" style="overflow-wrap:anywhere">ED25519 SHA256:qX3fR8vN1kLm0pT6yZc2HbWd4sJ9eAu7Gi5oVx9Lw</div><div class="actions"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" data-act="trustHost" data-id="${s.id}">Trust and connect</button></div>`;
-  if (s.kind === "cmd") body = `<h2>Run a command on ${s.name}</h2><div class="inline"><input class="field mono grow" value="df -h /srv" aria-label="Command"><button class="btn primary" data-act="cmdRun">Run</button></div>${s.out ? `<pre class="out">Filesystem      Size  Used Avail Use% Mounted on\n/dev/md0        7.3T  6.6T  690G  91% /srv</pre>` : ""}<div class="actions"><button class="btn" data-act="closeSheet">Close</button></div>`;
-  if (s.kind === "confirm") body = `<h2>${s.title}</h2><p>${s.text}</p><div class="actions"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn primary ${s.danger ? "" : ""}" style="${s.danger ? "background:var(--red)" : ""}" data-act="${s.ok}" data-id="${s.id || ""}">${s.okLabel}</button></div>`;
-  if (s.kind === "prompt") body = `<h2>${s.title}</h2><p>${s.text}</p><input class="field" id="prompt-in" placeholder="${s.ph}"><div class="actions"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" data-act="${s.ok}">${s.okLabel}</button></div>`;
-  if (s.kind === "import") body = `<h2>Import results ${soon("v0.2")}</h2><p>Bring in hosts, ports and findings from other tools. Duplicates are merged, and each import is kept as evidence.</p><div class="presets">${["Nmap XML", "Nessus .nessus", "OpenVAS XML", "ZAP JSON", "Burp XML", "Nuclei JSONL"].map((f) => `<button class="preset" data-act="toast" data-t="${f} import is planned for v0.2"><strong>${f}</strong></button>`).join("")}</div><div class="actions"><button class="btn" data-act="closeSheet">Close</button></div>`;
-  if (s.kind === "restore") body = `<h2>Restore a backup</h2><p>Pick a backup. It's checked before anything changes, and you can try a dry run first.</p><div class="card flush">${[["Today 02:00", "Downloads folder · 1.2 MB · encrypted"], ["Yesterday 02:00", "Downloads folder · 1.1 MB · encrypted"], ["3 Dec 18:00", "Nextcloud · 1.1 MB · encrypted"]].map((b) => `<div class="list-row" style="cursor:default"><span class="txt"><strong>${b[0]}</strong><span class="sub">${b[1]}</span></span><button class="btn sm" data-act="toast" data-t="Dry run: 3 projects, 5 findings, 3 hosts would be restored">Dry run</button></div>`).join("")}</div><div class="actions"><button class="btn" data-act="closeSheet">Close</button></div>`;
-  if (s.kind === "pass") body = `<h2>Set an app passphrase</h2><p>Used to unlock FluidNettest and its vault. It's stretched with Argon2id, so guessing it is slow.</p><input class="field" type="password" id="pp-in" data-bind="sheet.pass" data-live="1" value="${esc(s.pass || "")}"><div class="meter s${strength(s.pass || "")}"><span></span><span></span><span></span><span></span></div><span class="muted small">${["At least 12 characters", "Weak", "Fair", "Good", "Strong"][strength(s.pass || "")]}</span><div class="actions"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" data-act="ppSave" ${strength(s.pass || "") < 3 ? "disabled" : ""}>Save</button></div>`;
-  return `<div class="scrim ${layout() === "desktop" ? "center" : ""}" data-act="scrim"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${body}</div></div>`;
-}
-
-function paletteItems() {
-  const items = [];
-  Object.entries(VIEWS).forEach(([v, d]) => d.icon && items.push({ g: "Screens", t: d.title, s: d.planned ? "Planned " + d.planned : "", icon: d.icon, act: () => go(v) }));
-  TOOLS.forEach((t) => items.push({ g: "Tools", t: t.title, s: t.planned ? "Planned " + t.planned : t.text, icon: t.icon, act: () => go("tool", t.id) }));
-  HOSTS.forEach((h) => items.push({ g: "Hosts", t: h.name, s: `${h.user}@${h.address} · open terminal`, icon: "terminal", act: () => openTerm(h.id) }));
-  FINDINGS.forEach((f) => items.push({ g: "Findings", t: f.title, s: f.target, icon: "warning", act: () => go("finding", String(f.id)) }));
-  items.push({ g: "Actions", t: "Quick scan of the router", s: NET.gateway, icon: "radar", act: () => { S.scan.target = NET.gateway; S.scan.preset = "quick"; go("scan", null, { tab: 1 }); startScan(); } });
-  items.push({ g: "Actions", t: "Find devices", s: NET.cidr, icon: "network", act: () => findDevices() });
-  items.push({ g: "Actions", t: "Switch to dark / light", s: "Appearance", icon: "eye", act: () => setAppearance(S.theme === "dark" ? "light" : "dark") });
-  items.push({ g: "Actions", t: "New finding", s: proj().name, icon: "plus", act: () => newFinding() });
-  SETTINGS_PAGES.forEach(([id, icon, t]) => items.push({ g: "Settings", t, s: "", icon, act: () => go("setting", id) }));
-  return items;
-}
-function paletteHtml() {
-  if (!S.palette) return "";
-  const q = S.palette.q.toLowerCase();
-  const list = paletteItems().filter((i) => !q || (i.t + " " + i.s + " " + i.g).toLowerCase().includes(q)).slice(0, 14);
-  S.palette.list = list;
-  S.palette.idx = Math.min(S.palette.idx, Math.max(0, list.length - 1));
-  let g = "";
-  return `<div class="scrim" style="align-items:flex-start;background:rgba(0,0,0,.25)" data-act="scrim"></div><div class="palette" role="dialog" aria-label="Search"><div class="searchbox">${ic("search")}<input id="pal-in" data-bind="palette.q" data-live="1" value="${esc(S.palette.q)}" placeholder="Search screens, tools, hosts and findings" autocomplete="off"><span class="kbd">Esc</span></div><div class="res">${list.length ? list.map((i, n) => { const h = i.g !== g ? `<div class="grp">${(g = i.g)}</div>` : ""; return `${h}<button class="list-row ${n === S.palette.idx ? "on" : ""}" data-act="palPick" data-i="${n}"><span class="ticon">${ic(i.icon)}</span><span class="txt"><strong style="font-size:14px">${esc(i.t)}</strong>${i.s ? `<span class="sub">${esc(i.s)}</span>` : ""}</span></button>`; }).join("") : `<div class="empty">Nothing matches “${esc(S.palette.q)}”.</div>`}</div></div>`;
-}
-
-/* ------------------------------------------------------------------ Shell */
-
-function screen() {
-  const { v, a } = S.route;
-  switch (v) {
-    case "network": return scrNetwork();
-    case "devices": return scrDevices();
-    case "scan": return scrScan();
-    case "tools": return scrTools();
-    case "tool": return scrTool(a);
-    case "project": return scrProject();
-    case "findings": return scrFindings();
-    case "finding": return scrFinding(a);
-    case "hosts": return scrHosts();
-    case "terminal": return scrTerminal(a);
-    case "audit": return scrAudit();
-    case "monitor": return scrMonitor();
-    case "engagement": return scrEngagement();
-    case "settings": return scrSettings();
-    case "setting": return scrSetting(a);
-  }
-  return "";
-}
-function appHtml() {
-  const L = layout();
-  const sec = VIEWS[S.route.v].section;
-  const nOpen = openFindings().length;
-  const hasParent = !!VIEWS[S.route.v].parent;
-  const content = `<main class="content" id="content"><div class="page">${screen()}</div></main>`;
-  const toasts = `<div class="toasts" aria-live="polite">${S.toasts.map((t) => `<div class="toast ${t.kind}">${ic(t.kind === "error" ? "warning" : "check")}${esc(t.text)}</div>`).join("")}</div>`;
-  if (L === "desktop") {
-    const crumbs = [];
-    let r = S.route;
-    crumbs.unshift(`<strong>${titleOf(r)}</strong>`);
-    let p = VIEWS[r.v].parent;
-    while (p) { crumbs.unshift(`<button data-act="go" data-v="${p}">${VIEWS[p].title}</button>`); p = VIEWS[p].parent; }
-    return `<div class="app"><aside class="side" aria-label="Sidebar"><div class="brand"><span class="logo">${ic("radar")}</span>FluidNettest</div>
-      <label class="proj-pick">Project<select class="field" style="min-height:32px;font-size:13px" data-bind="project">${PROJECTS.map((p) => `<option value="${p.id}" ${p.id === S.project ? "selected" : ""}>${p.name}</option>`).join("")}</select></label>
-      ${SIDEBAR.map(([g, items]) => `<nav class="side-group" aria-label="${g}"><span class="side-title">${g}</span>${items.map(([v, i, l]) => `<button class="nav-item ${S.route.v === v || (VIEWS[S.route.v].parent === v) || (v === "tools" && S.route.v === "tool") ? "on" : ""}" data-act="go" data-v="${v}" data-tab="1">${ic(i)}<span>${l}</span>${v === "findings" && nOpen ? `<span class="count">${nOpen}</span>` : ""}${VIEWS[v].planned ? soon(VIEWS[v].planned) : ""}</button>`).join("")}</nav>`).join("")}
-      <div class="side-foot"><button class="nav-item" data-act="palette">${ic("search")}<span>Search</span><span class="kbd" style="margin-left:auto">Ctrl K</span></button><button class="nav-item ${sec === "settings" ? "on" : ""}" data-act="go" data-v="settings" data-tab="1">${ic("gear")}<span>Settings</span></button></div></aside>
-      <div class="main"><div class="dtoolbar">${hasParent ? `<button class="icon-btn" style="width:32px;height:32px" aria-label="Back" data-act="back">${ic("chevronLeft")}</button>` : ""}<div class="crumbs">${crumbs.join(` ${ic("chevronRight", "").replace('class="i ', 'class="i " style="width:12px;height:12px"')} `)}</div><button class="search-pill" data-act="palette">${ic("search")} Search <span class="kbd">Ctrl K</span></button></div>${content}</div>
-      ${sheetHtml()}${paletteHtml()}${toasts}</div>`;
-  }
-  return `<div class="app"><div class="main">
-    <header class="appbar ${S.scrolled ? "scrolled" : ""}">${hasParent ? `<button class="icon-btn" aria-label="Back" data-act="back">${ic("chevronLeft")}</button>` : `<span class="icon-btn ghost"></span>`}<span class="ttl">${titleOf()}</span><button class="icon-btn" aria-label="Search" data-act="palette">${ic("search")}</button></header>
-    ${content}
-    <nav class="tabbar" aria-label="Sections">${TABS.map(([v, i, l]) => `<button class="tab ${sec === v ? "on" : ""}" ${sec === v ? 'aria-current="page"' : ""} data-act="tab" data-v="${v}"><span class="pill">${ic(i)}${v === "project" && nOpen ? `<span class="dot-count">${nOpen}</span>` : ""}</span><span>${l}</span></button>`).join("")}</nav>
-  </div>${sheetHtml()}${paletteHtml()}${toasts}</div>`;
-}
-function helpHtml() {
-  return `<aside class="mk-help"><h3>What to try</h3><ol>
-  <li>Network: tap <b>Show Wi‑Fi name</b>, copy an IP, then <b>Find devices</b> and tap a device.</li>
-  <li>Gateway <b>Scan</b>: answer the one-time scope question, watch it run, then <b>Add to findings</b>.</li>
-  <li>Scan: try <b>Whole network</b> with <b>IoT and cameras</b>.</li>
-  <li>Tools: open a few. Purple <span class="soon">Planned</span> tags are on the roadmap, not built yet.</li>
-  <li>Project › Hosts › <b>Terminal</b>, trust the key, type <span class="kbd">help</span>.</li>
-  <li>Settings › Agent and sync: connect to <span class="kbd">lab.home.arpa</span>, then switch Platform to iPhone or Browser.</li>
-  <li>Settings › About: <b>Check for updates</b> through to install.</li>
-  <li>Use <b>State</b> above to see each screen loading, empty or failing.</li>
-  </ol><h3 style="margin-top:10px">Keys and gestures</h3>
-  <span class="kbd">Ctrl K</span> search · <span class="kbd">Esc</span> close or back · <span class="kbd">Alt ←</span> back · <span class="kbd">Alt 1–5</span> sections · <span class="kbd">Ctrl ,</span> settings. On the phone, swipe from the left edge to go back, or use the Android back button under it.
-  <p class="muted small" style="margin:10px 0 0">Made-up data only. This page simulates the app; it doesn't scan anything.</p></aside>`;
-}
 function barHtml() {
   const seg = (name, cur, opts) => `<div class="seg" role="group" aria-label="${name}">${opts.map(([v, l]) => `<button class="${cur === v ? "on" : ""}" data-act="mk" data-k="${name}" data-t="${v}">${l}</button>`).join("")}</div>`;
   if (!wide() && !S.mkOpen) return `<div class="mk-bar"><strong>FluidNettest</strong><span class="mk-tag">Mockup · draft</span><button class="btn sm" style="margin-left:auto" data-act="mkToggle">Mockup controls</button></div>`;
@@ -854,7 +785,6 @@ function barHtml() {
   <button class="btn sm" data-act="mk" data-k="reset">Reset</button></div>`;
 }
 
-let root;
 function render() {
   const ae = document.activeElement;
   const focus = ae && ae.id ? { id: ae.id, s: ae.selectionStart, e: ae.selectionEnd } : null;
@@ -879,10 +809,9 @@ function render() {
   if (S.palette && document.activeElement?.id !== "pal-in") document.getElementById("pal-in")?.focus();
 }
 
-/* ------------------------------------------------------------------ Actions */
-
 function setPath(path, val) {
   const parts = path.split(".");
+  if (parts[0] === "watch") { S.watch[path.slice(6)] = val; return; }
   if (parts[0] === "tool") { S.tool[parts[1]] = S.tool[parts[1]] || { input: "", status: "idle" }; S.tool[parts[1]][parts[2]] = val; return; }
   if (parts[0] === "finding") { const f = FINDINGS.find((x) => x.id === +parts[1]); if (f) f[parts[2]] = val; return; }
   if (parts[0] === "cvss") { const f = FINDINGS.find((x) => x.id === +parts[1]); if (f) f.cvss[parts[2]] = val; return; }
@@ -931,16 +860,56 @@ function openTerm(id) {
   const h = HOSTS.find((x) => x.id === id);
   if (S.platform === "browser" || S.platform === "ios") { S.sheet = { kind: "cmd", name: h.name, id }; return render(); }
   if (!h.fp && !S.term.trusted[id]) { S.sheet = { kind: "hostkey", name: h.name, id }; return render(); }
-  S.term.lines = [`Connected to ${h.address} (${h.fp || "SHA256:qX3f…9Lw"}) · keys from the vault`, "Debian GNU/Linux 12 · last login: Fri Dec  5 21:16:02 2026", ""];
-  go("terminal", id);
+  S.term.host = id;
+  S.term.open = true;
+  S.term.lines = [`Connected to ${h.address} (${h.fp || "SHA256:qX3f…9Lw"}) · key from the vault`, "Debian GNU/Linux 12 · last login: Fri Dec  5 21:16:02 2026", ""];
+  render();
   setTimeout(() => document.getElementById("term-in")?.focus(), 30);
+}
+function openProject(id) {
+  S.project = id;
+  S.sheet = null;
+  S.stack = [{ v: "projects", a: null }];
+  S.route = { v: "overview", a: null };
+  S.findQ = "";
+  syncHash();
+  render();
 }
 function newFinding() {
   const id = Math.max(...FINDINGS.map((f) => f.id)) + 1;
   FINDINGS.unshift({ id, title: "New finding", target: "", sev: "medium", status: "open", cwe: "", source: "Manual", detail: "", fix: "", cvss: null, evidence: [] });
-  if (S.project !== "homelab") S.project = "homelab";
   go("finding", String(id));
   setTimeout(() => { const el = document.getElementById("f-title"); el?.focus(); el?.select(); }, 30);
+}
+function onClick(e) {
+  const el = e.target.closest("[data-act]");
+  if (!el || el.disabled) return;
+  if (el.tagName === "INPUT" || el.tagName === "SELECT") return;
+  const fn = ACT[el.dataset.act];
+  if (fn) { e.preventDefault(); fn({ ...el.dataset }, e); }
+}
+function onInput(e) {
+  const el = e.target;
+  const b = el.dataset?.bind;
+  if (!b) return;
+  setPath(b, el.type === "checkbox" ? el.checked : el.value);
+  if (b === "palette.q") S.palette.idx = 0;
+  if (b === "project") { S.findQ = ""; return render(); }
+  if (el.dataset.live || el.type === "checkbox" || el.tagName === "SELECT") render();
+}
+function onSubmit(e) {
+  const f = e.target.closest("[data-act-submit]");
+  if (!f) return;
+  e.preventDefault();
+  const inp = document.getElementById("term-in");
+  const cmd = inp.value.trim();
+  if (cmd === "clear") S.term.lines = [];
+  else if (cmd === "exit") { S.term.open = false; toast("Disconnected"); return render(); }
+  else if (cmd) S.term.lines.push("$ " + cmd, TERM[cmd] ?? `${cmd.split(" ")[0]}: simulated shell. Type help.`);
+  inp.value = "";
+  render();
+  const c = document.getElementById("term-scroll");
+  c && (c.scrollTop = c.scrollHeight);
 }
 const TERM = {
   help: "Try: uptime, whoami, df -h, docker ps, ls, ip a, clear, exit",
@@ -952,6 +921,137 @@ const TERM = {
   "ip a": "2: enp3s0: <BROADCAST,MULTICAST,UP> mtu 1500\n    inet 192.168.50.10/24 brd 192.168.50.255 scope global enp3s0",
 };
 
+/* ------------------------------------------------------------------ Sheets and palette */
+
+function sheetHtml() {
+  const s = S.sheet;
+  if (!s) return "";
+  let body = "";
+  const p = proj();
+  if (s.kind === "scope") body = `<h2>Is this network yours to test?</h2><p>Scans send probes to <span class="mono">${esc(s.target)}</span>. Only scan networks you own or have written permission to test. It's added to ${esc(p.name)}'s scope, so you won't be asked again.</p><div class="actions"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" data-act="scopeYes">Yes, it's mine. Scan it</button></div>`;
+  if (s.kind === "scopeEdit") body = `<h2>Scope of ${esc(p.name)}</h2><p>What you're allowed to test, one per line. Active tools ask before touching anything outside it.</p><div class="grid2"><div class="form"><label class="lbl">In scope</label><textarea class="field mono" rows="4">${esc((S.project === "homelab" && S.scopeAsked ? [NET.cidr] : p.scope).join("\n"))}</textarea></div><div class="form"><label class="lbl">Excluded</label><textarea class="field mono" rows="4">${esc(p.exclude.join("\n"))}</textarea></div></div>
+    ${S.project !== "homelab" || S.scopeAsked ? `<div class="card note info">${ic("check")}<span>Authorized by <strong>${S.project === "homelab" ? "you (your own network)" : "R. Okafor, practice manager"}</strong> on 5 Dec 2026</span></div>` : `<div class="card note warn">${ic("warning")}<span class="grow">No authorization recorded.</span><button class="btn sm" data-act="authorize">Record it</button></div>`}
+    <label class="lbl">Client or site</label><input class="field" value="${esc(p.client)}" placeholder="Optional"><div class="actions"><button class="btn primary" data-act="closeSheetSaved">Done</button></div>`;
+  if (s.kind === "switch") body = `<h2>Switch project</h2><div class="card flush">${PROJECTS.map((x) => `<button class="list-row" data-act="openProject" data-id="${x.id}"><span class="txt"><strong>${esc(x.name)}</strong><span class="sub">${x.kind || "Project"}</span></span>${x.id === S.project ? ic("check") : ""}</button>`).join("")}</div><div class="actions"><button class="btn" data-act="allProjects">All projects</button><button class="btn primary" data-act="newProject">${ic("plus")} New project</button></div>`;
+  if (s.kind === "newProject") body = `<h2>New project</h2><p>Pick a starting point. Everything can be changed later.</p>${templates()}<div class="actions"><button class="btn" data-act="closeSheet">Cancel</button></div>`;
+  if (s.kind === "report") body = `<h2>Report for ${esc(p.name)}</h2><p>Scope, findings with CVSS and evidence hashes, and your notes. Export it, or save it to the project.</p><div class="presets">${[["Markdown", "md"], ["PDF", "pdf"], ["HTML", "html"], ["CSV of findings", "csv"], ["Project file", "fnt"]].map(([l, e]) => `<button class="preset" data-act="toast" data-t="Saved ${p.id}.${e}"><strong>${l}</strong><span>.${e}</span></button>`).join("")}<button class="preset" data-act="toast" data-t="Report templates are planned for v0.2"><strong>Templates</strong><span>${soon("v0.2")}</span></button></div><div class="actions"><button class="btn" data-act="closeSheet">Close</button></div>`;
+  if (s.kind === "wifi") body = `<h2>Show the Wi‑Fi name?</h2><p>Android only gives apps the Wi‑Fi name when they have location permission. FluidNettest uses it for nothing else, and never sends it anywhere.</p><div class="actions"><button class="btn" data-act="closeSheet">Not now</button><button class="btn primary" data-act="wifiYes">Allow location</button></div>`;
+  if (s.kind === "host") body = `<h2>${s.id && s.id !== "new" ? "Edit login" : "Add a device or login"}</h2><div class="form"><label class="lbl">Name</label><input class="field" value="${s.id === "nas" ? "nas" : ""}" placeholder="nas"><label class="lbl">Address</label><input class="field mono" value="${s.id === "nas" ? "192.168.50.10" : ""}" placeholder="192.168.50.20 or nas.lan"><div class="grid2"><div class="form"><label class="lbl">User</label><input class="field" value="${s.id === "nas" ? "admin" : ""}"></div><div class="form"><label class="lbl">SSH port</label><input class="field" type="number" value="22"></div></div>
+    <span class="lbl">Sign in with</span><div class="seg-tabs"><button class="on">Key</button><button>Password</button></div><textarea class="field mono" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"></textarea>
+    <label class="lbl">Jump host ${soon("v0.2")}</label><select class="field" disabled><option>None</option></select></div><div class="actions"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" data-act="saveHost">Save</button></div>`;
+  if (s.kind === "hostkey") body = `<h2>First connection to ${s.name}</h2><p>FluidNettest hasn't seen this server before. Check that this fingerprint matches the server's, then trust it. If it ever changes, you'll be warned.</p><div class="card mono small" style="overflow-wrap:anywhere">ED25519 SHA256:qX3fR8vN1kLm0pT6yZc2HbWd4sJ9eAu7Gi5oVx9Lw</div><div class="actions"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" data-act="trustHost" data-id="${s.id}">Trust and connect</button></div>`;
+  if (s.kind === "cmd") body = `<h2>Run a command on ${s.name}</h2><div class="inline"><input class="field mono grow" value="df -h /srv" aria-label="Command"><button class="btn primary" data-act="cmdRun">Run</button></div>${s.out ? `<pre class="out">Filesystem      Size  Used Avail Use% Mounted on\n/dev/md0        7.3T  6.6T  690G  91% /srv</pre>` : ""}<div class="actions"><button class="btn" data-act="closeSheet">Close</button></div>`;
+  if (s.kind === "confirm") body = `<h2>${s.title}</h2><p>${s.text}</p><div class="actions"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" style="${s.danger ? "background:var(--red)" : ""}" data-act="${s.ok}" data-id="${s.id || ""}">${s.okLabel}</button></div>`;
+  if (s.kind === "import") body = `<h2>Import results ${soon("v0.2")}</h2><p>Bring in hosts, ports and findings from other tools. Duplicates are merged, and each import is kept as evidence.</p><div class="presets">${["Nmap XML", "Nessus .nessus", "OpenVAS XML", "ZAP JSON", "Burp XML", "Nuclei JSONL", "pcap / pcapng"].map((f) => `<button class="preset" data-act="toast" data-t="${f} import is planned for v0.2"><strong>${f}</strong></button>`).join("")}</div><div class="actions"><button class="btn" data-act="closeSheet">Close</button></div>`;
+  if (s.kind === "restore") body = `<h2>Restore a backup</h2><p>Pick a backup. It's checked before anything changes, and you can try a dry run first.</p><div class="card flush">${[["Today 02:00", "Downloads folder · 1.2 MB · encrypted"], ["Yesterday 02:00", "Downloads folder · 1.1 MB · encrypted"], ["3 Dec 18:00", "Nextcloud · 1.1 MB · encrypted"]].map((b) => `<div class="list-row" style="cursor:default"><span class="txt"><strong>${b[0]}</strong><span class="sub">${b[1]}</span></span><button class="btn sm" data-act="toast" data-t="Dry run: 3 projects, 5 findings, 3 logins would be restored">Dry run</button></div>`).join("")}</div><div class="actions"><button class="btn" data-act="closeSheet">Close</button></div>`;
+  if (s.kind === "pass") body = `<h2>Set an app passphrase</h2><p>Used to unlock FluidNettest and its vault. It's stretched with Argon2id, so guessing it is slow.</p><input class="field" type="password" id="pp-in" data-bind="sheet.pass" data-live="1" value="${esc(s.pass || "")}"><div class="meter s${strength(s.pass || "")}"><span></span><span></span><span></span><span></span></div><span class="muted small">${["At least 12 characters", "Weak", "Fair", "Good", "Strong"][strength(s.pass || "")]}</span><div class="actions"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" data-act="ppSave" ${strength(s.pass || "") < 3 ? "disabled" : ""}>Save</button></div>`;
+  if (s.kind === "follow") body = `<h2>TCP stream: 192.168.50.23 ↔ 192.168.50.52:23</h2><pre class="out"><span style="color:#ff6961">cam-porch login: </span>admin\n<span style="color:#ff6961">Password: </span>admin123\n<span style="color:#ff6961">BusyBox v1.31 built-in shell (ash)\n# </span></pre><p>Red is what the device sent, white is what this phone sent.</p><div class="actions"><button class="btn" data-act="toast" data-t="Added as a finding with this stream as evidence">Add to findings</button><button class="btn primary" data-act="closeSheet">Close</button></div>`;
+  return `<div class="scrim ${layout() === "desktop" ? "center" : ""}" data-act="scrim"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${body}</div></div>`;
+}
+
+function paletteItems() {
+  const items = [];
+  PROJECTS.forEach((p) => items.push({ g: "Projects", t: p.name, s: p.kind || "", icon: "layers", act: () => openProject(p.id) }));
+  TABS.forEach(([v, i, l]) => items.push({ g: "Go to", t: l, s: proj().name, icon: i, act: () => go(v, null, { tab: 1 }) }));
+  TOOLS.forEach((t) => items.push({ g: "Tools", t: t.title, s: t.planned ? "Planned " + t.planned : t.text, icon: t.icon, act: () => go("tool", t.id) }));
+  projDevices().forEach((d) => items.push({ g: "Devices", t: d.name || d.ip, s: d.ip + (loginOf(d) ? " · saved login" : ""), icon: "server", act: () => go("device", d.ip) }));
+  projFindings().forEach((f) => items.push({ g: "Findings", t: f.title, s: f.target, icon: "warning", act: () => go("finding", String(f.id)) }));
+  items.push({ g: "Actions", t: "Quick scan of the router", s: NET.gateway, icon: "radar", act: () => { S.scan.target = NET.gateway; S.scan.preset = "quick"; go("scan", null, { tab: 1 }); startScan(); } });
+  items.push({ g: "Actions", t: "Start a capture", s: "Capture", icon: "packet", act: () => { go("capture", null, { tab: 1 }); ACT.capStart(); } });
+  items.push({ g: "Actions", t: "Find devices", s: NET.cidr, icon: "network", act: () => { go("overview", null, { tab: 1 }); findDevices(); } });
+  items.push({ g: "Actions", t: "New finding", s: proj().name, icon: "plus", act: () => newFinding() });
+  items.push({ g: "Actions", t: "Settings", s: "Theme, Agent, backups, updates", icon: "gear", act: () => go("settings") });
+  return items;
+}
+function paletteHtml() {
+  if (!S.palette) return "";
+  const q = S.palette.q.toLowerCase();
+  const list = paletteItems().filter((i) => !q || (i.t + " " + i.s + " " + i.g).toLowerCase().includes(q)).slice(0, 14);
+  S.palette.list = list;
+  S.palette.idx = Math.min(S.palette.idx, Math.max(0, list.length - 1));
+  let g = "";
+  return `<div class="scrim" style="align-items:flex-start;background:rgba(0,0,0,.25)" data-act="scrim"></div><div class="palette" role="dialog" aria-label="Search"><div class="searchbox">${ic("search")}<input id="pal-in" data-bind="palette.q" data-live="1" value="${esc(S.palette.q)}" placeholder="Search projects, devices, tools, findings" autocomplete="off"><span class="kbd">Esc</span></div><div class="res">${list.length ? list.map((i, n) => { const h = i.g !== g ? `<div class="grp">${(g = i.g)}</div>` : ""; return `${h}<button class="list-row ${n === S.palette.idx ? "on" : ""}" data-act="palPick" data-i="${n}"><span class="ticon">${ic(i.icon)}</span><span class="txt"><strong style="font-size:14px">${esc(i.t)}</strong>${i.s ? `<span class="sub">${esc(i.s)}</span>` : ""}</span></button>`; }).join("") : `<div class="empty">Nothing matches “${esc(S.palette.q)}”.</div>`}</div></div>`;
+}
+function termOverlay() {
+  if (!S.term.open) return "";
+  const h = HOSTS.find((x) => x.id === S.term.host);
+  return `<div class="term-full"><header class="appbar"><button class="icon-btn" aria-label="Close terminal" data-act="closeTerm">${ic("close")}</button><span class="ttl">${h.user}@${h.name}</span><button class="icon-btn" aria-label="Snippets" title="Snippets" data-act="toast" data-t="Snippets: saved commands for this host">${ic("list")}</button></header>
+  <div class="term" style="flex:1;border-radius:0;min-height:0;overflow:auto" id="term-scroll"><div class="lines">${S.term.lines.map((l) => (l.startsWith("$ ") ? `<span class="p">${esc(h.user)}@${esc(h.name)}</span>:~${esc(l)}` : esc(l))).join("\n")}</div>
+  <form data-act-submit="termCmd"><span class="p">${esc(h.user)}@${esc(h.name)}</span>:~$<input id="term-in" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Command" placeholder="try: help"></form></div>
+  ${layout() === "phone" ? `<div class="keybar">${["Esc", "Tab", "Ctrl", "↑", "↓", "←", "→", "|", "~", "/"].map((k) => `<button data-act="termKey" data-t="${k}">${k}</button>`).join("")}</div>` : ""}</div>`;
+}
+
+/* ------------------------------------------------------------------ Shell */
+
+function screen() {
+  const { v, a } = S.route;
+  switch (v) {
+    case "projects": return scrProjects();
+    case "overview": return scrOverview();
+    case "device": return scrDevice(a);
+    case "scan": return scrScan();
+    case "capture": return scrCapture();
+    case "tools": return scrTools();
+    case "tool": return scrTool(a);
+    case "findings": return scrFindings();
+    case "finding": return scrFinding(a);
+    case "settings": return scrSettings();
+  }
+  return "";
+}
+function appHtml() {
+  const L = layout();
+  const sec = VIEWS[S.route.v].section;
+  const nOpen = openFindings().length;
+  const parent = VIEWS[S.route.v].parent;
+  const content = `<main class="content" id="content"><div class="page">${screen()}</div></main>`;
+  const toasts = `<div class="toasts" aria-live="polite">${S.toasts.map((t) => `<div class="toast ${t.kind}">${ic(t.kind === "error" ? "warning" : "check")}${esc(t.text)}</div>`).join("")}</div>`;
+  const overlays = `${termOverlay()}${sheetHtml()}${paletteHtml()}${toasts}`;
+  if (L === "desktop") {
+    const side = inProject() || S.route.v === "settings"
+      ? `<aside class="side" aria-label="Sidebar"><button class="nav-item" data-act="allProjects">${ic("chevronLeft")}<span>All projects</span></button>
+        <button class="proj-switch" data-act="switchSheet"><span class="logo">${ic("layers")}</span><span class="txt grow"><strong>${esc(proj().name)}</strong><span class="sub">${proj().kind || ""}</span></span>${ic("chevronDown")}</button>
+        <nav class="side-group" aria-label="Project">${TABS.map(([v, i, l]) => `<button class="nav-item ${sec === v ? "on" : ""}" data-act="go" data-v="${v}" data-tab="1">${ic(i)}<span>${l}</span>${v === "findings" && nOpen ? `<span class="count">${nOpen}</span>` : ""}</button>`).join("")}</nav>
+        <div class="side-foot"><button class="nav-item" data-act="palette">${ic("search")}<span>Search</span><span class="kbd" style="margin-left:auto">Ctrl K</span></button><button class="nav-item ${S.route.v === "settings" ? "on" : ""}" data-act="go" data-v="settings">${ic("gear")}<span>Settings</span></button></div></aside>`
+      : "";
+    const bar = `<div class="dtoolbar">${parent ? `<button class="icon-btn" style="width:32px;height:32px" aria-label="Back" data-act="back">${ic("chevronLeft")}</button><span class="crumbs"><button data-act="back">${VIEWS[parent].title}</button>${ic("chevronRight").replace('class="i ', 'style="width:12px;height:12px" class="i ')}<strong>${esc(titleOf())}</strong></span>` : side ? `<span class="crumbs"><strong>${esc(titleOf())}</strong></span>` : `<span class="brand grow"><span class="logo">${ic("radar")}</span>FluidNettest</span>`}<button class="search-pill" data-act="palette">${ic("search")} Search <span class="kbd">Ctrl K</span></button>${side ? "" : `<button class="icon-btn" aria-label="Settings" data-act="go" data-v="settings">${ic("gear")}</button>`}</div>`;
+    return `<div class="app">${side}<div class="main">${bar}${content}</div>${overlays}</div>`;
+  }
+  let left, title;
+  if (parent || S.route.v === "settings") { left = `<button class="icon-btn" aria-label="Back" data-act="back">${ic("chevronLeft")}</button>`; title = `<span class="ttl">${esc(titleOf())}</span>`; }
+  else if (inProject()) { left = `<button class="icon-btn" aria-label="All projects" title="All projects" data-act="allProjects">${ic("chevronLeft")}</button>`; title = `<button class="ttl ttl-btn" data-act="switchSheet" aria-label="Switch project">${esc(proj().name)} ${ic("chevronDown")}</button>`; }
+  else { left = `<span class="icon-btn ghost"></span>`; title = `<span class="ttl">FluidNettest</span>`; }
+  const right = S.route.v === "projects" ? `<button class="icon-btn" aria-label="Settings" data-act="go" data-v="settings">${ic("gear")}</button>` : `<button class="icon-btn" aria-label="Search" data-act="palette">${ic("search")}</button>`;
+  return `<div class="app"><div class="main">
+    <header class="appbar ${S.scrolled ? "scrolled" : ""}">${left}${title}${right}</header>
+    ${content}
+    ${inProject() ? `<nav class="tabbar" aria-label="Project sections">${TABS.map(([v, i, l]) => `<button class="tab ${sec === v ? "on" : ""}" ${sec === v ? 'aria-current="page"' : ""} data-act="tab" data-v="${v}"><span class="pill">${ic(i)}${v === "findings" && nOpen ? `<span class="dot-count">${nOpen}</span>` : ""}</span><span>${l}</span></button>`).join("")}</nav>` : ""}
+  </div>${overlays}</div>`;
+}
+function helpHtml() {
+  return `<aside class="mk-help"><h3>Draft 2: what changed</h3><ul>
+  <li>Opens on <b>Projects</b>. Everything lives inside a project.</li>
+  <li>Inside a project: 5 tabs, and nothing is more than one tap below a tab.</li>
+  <li>Devices and saved logins are one list. Terminal, audit and watching are on each device.</li>
+  <li><b>Capture</b> is built in, like Wireshark: filters, decoded layers, hex, follow stream.</li>
+  <li>Report, import and notes are in <b>Findings</b>. Settings is one page.</li></ul>
+  <h3 style="margin-top:10px">What to try</h3><ol>
+  <li>Open <b>Homelab</b>. Tap the project name at the top to switch.</li>
+  <li><b>Find devices</b>, then tap <b>nas</b>: Terminal, Run audit, Watch.</li>
+  <li><b>Scan</b> the router and answer the one-time scope question.</li>
+  <li><b>Capture</b>: start, try the Clear text filter, tap packet 9, Follow stream.</li>
+  <li>Switch Platform to iPhone or Browser, then connect an Agent in Settings.</li>
+  <li>Use <b>State</b> to see loading, empty and error.</li></ol>
+  <h3 style="margin-top:10px">On Android</h3>
+  <p class="small" style="margin:0">Everything here runs on Android without root. Capture uses Android's VPN slot (one VPN at a time). Scans use plain TCP connects. Wi‑Fi scans are paced to Android's limit. Background checks run every 15 minutes without an Agent. Android hides other devices' MAC addresses. Cellular and NFC are Android-only. Each tool says how it works on Android when you pick Android above.</p>
+  <h3 style="margin-top:10px">Keys and gestures</h3>
+  <span class="kbd">Ctrl K</span> search · <span class="kbd">Esc</span> close or back · <span class="kbd">Alt ←</span> back · <span class="kbd">Alt 1–5</span> tabs. Swipe from the left edge or use Android back.
+  <p class="muted small" style="margin:10px 0 0">Made-up data only. This page doesn't scan or capture anything.</p></aside>`;
+}
+
+/* ------------------------------------------------------------------ Actions */
+
+let root;
 const ACT = {
   mk(d) {
     if (d.k === "reset") { location.hash = ""; location.reload(); return; }
@@ -979,12 +1079,11 @@ const ACT = {
   refreshNet: () => toast("Network refreshed"),
   retry: () => { S.force = "live"; render(); toast("Worked this time", "success"); },
   unlock: () => { S.force = "live"; toast("Unlocked", "success"); },
-  toggleAll: () => { S.showAll = !S.showAll; render(); },
+  toggleNet: () => { S.showNet = !S.showNet; render(); },
   askWifi: () => { S.sheet = { kind: "wifi" }; render(); },
   wifiYes: () => { S.sheet = null; S.wifiName = true; toast("Wi‑Fi name shown", "success"); },
   publicOn: () => { S.prefs.publicIp = true; render(); },
   findDevices: () => { S.force = "live"; findDevices(); },
-  device: (d) => { S.sheet = { kind: "device", ip: d.ip }; render(); },
   devView: (d) => { S.devView = d.t; render(); },
   scanTarget: (d) => { S.sheet = null; S.scan.target = d.t; S.scan.status = "idle"; go("scan", null, { tab: 1 }); },
   scanChip: (d) => { S.scan.target = d.t; render(); },
@@ -1006,29 +1105,61 @@ const ACT = {
     st.status = "running"; render();
     setTimeout(() => { st.status = /^(nope|bad|x)$/.test(st.input) ? "error" : "done"; render(); }, id === "speed" || id === "wifi" ? 1600 : 900);
   },
-  vpnYes: () => { S.tool.traffic.vpnOk = true; S.sheet = null; ACT.runTool({ id: "traffic" }); },
-  newProject: () => { S.sheet = { kind: "prompt", title: "New project", text: "A client, a site or your homelab. Hosts, findings and scope are kept per project.", ph: "Birchwood Dental", ok: "projCreate", okLabel: "Create" }; render(); setTimeout(() => document.getElementById("prompt-in")?.focus(), 20); },
-  projCreate: () => { const n = document.getElementById("prompt-in").value.trim() || "New project"; const id = "p" + Date.now(); PROJECTS.push({ id, name: n, client: "", scope: [], exclude: [] }); S.project = id; S.sheet = null; toast(`Created ${n}`, "success"); },
+  newProject: () => { S.sheet = { kind: "newProject" }; render(); },
+  createProject: (d) => {
+    const id = "p" + Date.now();
+    const home = d.t === "My home network";
+    PROJECTS.push({ id, name: home ? "Maple House" : d.t === "Blank" ? "New project" : d.t, kind: d.t === "Blank" ? "Project" : d.t, client: "", scope: home ? [NET.cidr] : [], exclude: [], updated: "just now" });
+    S.sheet = null; S.project = id; S.stack = [{ v: "projects", a: null }]; S.route = { v: "overview", a: null }; syncHash();
+    toast(home ? `Created with ${NET.cidr} in scope` : "Project created", "success");
+  },
+  openProject: (d) => openProject(d.id),
+  allProjects: () => { S.sheet = null; S.stack = []; S.route = { v: "projects", a: null }; syncHash(); render(); },
+  switchSheet: () => { S.sheet = { kind: "switch" }; render(); },
+  scopeSheet: () => { S.sheet = { kind: "scopeEdit" }; render(); },
+  closeSheetSaved: () => { S.sheet = null; toast("Scope saved", "success"); },
+  reportSheet: () => { S.sheet = { kind: "report" }; render(); },
+  settingsAt: (d) => { go("settings"); setTimeout(() => document.getElementById("set-" + d.t)?.scrollIntoView({ block: "start" }), 30); },
+  jump: (d) => document.getElementById("set-" + d.t)?.scrollIntoView({ block: "start", behavior: "smooth" }),
+  goTool: (d) => { S.tool[d.t] = { input: d.x, status: "idle" }; go("tool", d.t); },
+  capSource: (d) => { if (d.t === "app") return toast("Pick an app: only its traffic is captured"); S.cap.source = d.t; render(); },
+  capStart: () => {
+    const c = S.cap;
+    S.force = "live";
+    if (S.platform === "android" && !c.vpnOk) { S.sheet = { kind: "confirm", title: "Let FluidNettest capture traffic?", text: "Android will ask to let FluidNettest set up a VPN connection. That's how it sees packets without root. Traffic still goes where it was going, nothing leaves the phone, and a notification shows while it runs.", ok: "vpnYes", okLabel: "Continue" }; return render(); }
+    Object.assign(c, { status: "running", n: 0, sel: null, saved: false });
+    render();
+    clearInterval(c.iv);
+    c.iv = setInterval(() => { c.n++; if (c.n >= PACKETS.length) { clearInterval(c.iv); c.status = "done"; } render(); }, 220);
+  },
+  vpnYes: () => { S.cap.vpnOk = true; S.sheet = null; ACT.capStart(); },
+  capStop: () => { clearInterval(S.cap.iv); S.cap.status = "done"; render(); },
+  capOpen: () => { clearInterval(S.cap.iv); Object.assign(S.cap, { status: "done", n: PACKETS.length, sel: null }); toast("Opened capture-2026-12-05.pcapng · 16 packets"); },
+  capFilter: (d) => { S.cap.filter = d.t; S.cap.view = "packets"; render(); },
+  capView: (d) => { S.cap.view = d.t; render(); },
+  capSel: (d) => { S.cap.sel = d.i ? +d.i : null; render(); },
+  capFollow: () => { S.sheet = { kind: "follow" }; render(); },
+  capSave: () => { S.cap.saved = true; toast("Saved to the project · SHA-256 3f9a…c21e", "success"); },
+  capDevice: (d) => { S.cap.filter = "ip.addr == " + d.t; go("capture", null, { tab: 1 }); },
   newFinding: () => newFinding(),
   findSev: (d) => { S.findSev = d.t; render(); },
   addCvss: (d) => { FINDINGS.find((f) => f.id === +d.id).cvss = { AV: "N", AC: "L", PR: "N", UI: "N", C: "L", I: "L", A: "N" }; render(); },
   delFinding: (d) => { S.sheet = { kind: "confirm", title: "Delete this finding?", text: "Its evidence is deleted too. You can undo for a few seconds.", ok: "delYes", okLabel: "Delete", id: d.id, danger: true }; render(); },
   delYes: (d) => { FINDINGS = FINDINGS.filter((f) => f.id !== +d.id); S.sheet = null; S.stack = S.stack.filter((r) => r.v !== "finding"); S.route = { v: "findings", a: null }; toast("Finding deleted · Undo"); },
   addHost: (d) => { S.sheet = { kind: "host", id: d.id }; render(); },
-  saveHost: () => { S.sheet = null; toast("Host saved. Password and key are in the vault", "success"); },
+  saveHost: () => { S.sheet = null; toast("Saved. The password or key is in the vault", "success"); },
   openTerm: (d) => openTerm(d.id),
   trustHost: (d) => { S.term.trusted[d.id] = true; S.sheet = null; openTerm(d.id); },
-  closeTerm: () => { toast("Disconnected"); back(); },
+  closeTerm: () => { S.term.open = false; toast("Disconnected"); },
   termKey: (d) => { toast(`${d.t} sent`); document.getElementById("term-in")?.focus(); },
   runCmd: (d) => { const h = HOSTS.find((x) => x.id === d.id); S.sheet = { kind: "cmd", name: h.name, id: h.id }; render(); },
   cmdRun: () => { S.sheet.out = true; render(); },
-  auditHost: (d) => { S.audit.host = d.id; S.audit.status = "idle"; go("audit"); },
-  auditTab: (d) => { S.audit.tab = d.t; render(); },
-  runAudit: () => { S.force = "live"; S.audit.status = "running"; render(); setTimeout(() => { S.audit.status = "done"; render(); }, 1600); },
+  auditTab: (d) => { S.audit[d.id].tab = d.t; render(); },
+  runAudit: (d) => { const a = S.audit[d.id || S.route.a]; S.force = "live"; a.status = "running"; render(); setTimeout(() => { a.status = "done"; render(); }, 1600); },
   authorize: () => { S.scopeAsked = true; toast("Authorization recorded", "success"); },
   appearance: (d) => setAppearance(d.t),
   agentCheck: () => { if (!S.agent.url) S.agent.url = "lab.home.arpa"; S.force = "live"; S.agent.step = "checking"; render(); setTimeout(() => { S.agent.step = "login"; render(); }, 900); },
-  agentLogin: () => { S.agent.connected = true; toast("Signed in. Your projects are syncing", "success"); go("settings", null, { tab: 1 }); },
+  agentLogin: () => { S.agent.connected = true; toast("Signed in. Your projects are syncing", "success");  render(); },
   agentOff: () => { S.agent = { connected: false, step: "server", url: "", pass: "" }; toast("Sync is off on this device"); },
   bdraft: (d) => { S.bdraft = d.t === "cancel" ? null : {}; render(); },
   bkind: (d) => { S.bdraft = { kind: d.t }; render(); },
@@ -1049,36 +1180,6 @@ const ACT = {
   channel: (d) => { S.update.channel = d.t; render(); },
 };
 
-function onClick(e) {
-  const el = e.target.closest("[data-act]");
-  if (!el || el.disabled) return;
-  if (el.tagName === "INPUT" || el.tagName === "SELECT") return;
-  const fn = ACT[el.dataset.act];
-  if (fn) { e.preventDefault(); fn({ ...el.dataset }, e); }
-}
-function onInput(e) {
-  const el = e.target;
-  const b = el.dataset?.bind;
-  if (!b) return;
-  setPath(b, el.type === "checkbox" ? el.checked : el.value);
-  if (b === "palette.q") S.palette.idx = 0;
-  if (b === "project") { S.findQ = ""; return render(); }
-  if (el.dataset.live || el.type === "checkbox" || el.tagName === "SELECT") render();
-}
-function onSubmit(e) {
-  const f = e.target.closest("[data-act-submit]");
-  if (!f) return;
-  e.preventDefault();
-  const inp = document.getElementById("term-in");
-  const cmd = inp.value.trim();
-  if (cmd === "clear") S.term.lines = [];
-  else if (cmd === "exit") { toast("Disconnected"); return back(); }
-  else if (cmd) S.term.lines.push("$ " + cmd, TERM[cmd] ?? `${cmd.split(" ")[0]}: simulated shell. Type help.`);
-  inp.value = "";
-  render();
-  const c = document.getElementById("content");
-  c && (c.scrollTop = c.scrollHeight);
-}
 function onKey(e) {
   const m = e.metaKey || e.ctrlKey;
   if (m && e.key.toLowerCase() === "k") { e.preventDefault(); S.palette = S.palette ? null : { q: "", idx: 0 }; return render(); }
@@ -1089,7 +1190,7 @@ function onKey(e) {
   }
   if (e.key === "Escape") { e.preventDefault(); return back(); }
   if (e.altKey && e.key === "ArrowLeft") { e.preventDefault(); return back(); }
-  if (e.altKey && /^[1-5]$/.test(e.key)) { e.preventDefault(); return go(TABS[+e.key - 1][0], null, { tab: 1 }); }
+  if (e.altKey && /^[1-5]$/.test(e.key) && inProject()) { e.preventDefault(); return go(TABS[+e.key - 1][0], null, { tab: 1 }); }
   if (e.key === "Enter" && e.target.id === "scan-target") { e.preventDefault(); return ACT.startScan(); }
   if (e.key === "Enter" && e.target.id === "tool-in") { e.preventDefault(); return ACT.runTool({}); }
   if (e.key === "Enter" && e.target.id === "prompt-in") { e.preventDefault(); return ACT.projCreate(); }
