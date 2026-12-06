@@ -18,6 +18,7 @@ Object.assign(ICONS, {
   packet: "M4 7l8-3.5L20 7v10l-8 3.5L4 17zM4 7l8 3.5L20 7M12 10.5v10",
   battery: "M3.5 8h15v8h-15zM20.5 10.5v3M6 10.5h5v3H6z",
   pin: "M9 4h6l-1 5 3 3v1.5H7V12l3-3zM12 13.5V20",
+  edit: "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4",
 });
 
 const ic = (n, cls = "") => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n] || ICONS.info}"/></svg>`;
@@ -67,6 +68,11 @@ const PRESETS = [
   { id: "custom", title: "Custom", text: "Your own list or range", time: "", ms: 2000, ports: [] },
 ];
 
+const ALERTS = [
+  { id: "down", icon: "warning", sev: "bad", title: "vps-web isn't answering on port 2222", sub: "Since 05:52 · uptime check · down 4 h 12 min", open: ["device", "198.51.100.20"], acts: [["Check now", "recheck"], ["Open terminal", "term"]] },
+  { id: "new", icon: "network", sev: "info", title: "New device joined: cam-porch", sub: "Yesterday 21:10 · Owlwatch camera · Telnet open", open: ["device", "192.168.50.52"], acts: [["Name it", "name"], ["It's mine", "known"], ["Scan it", "scan"]] },
+  { id: "cert", icon: "lock", sev: "warn", title: "nas.home.arpa certificate expires in 23 days", sub: "Daily check · expires 29 Dec 2026", open: ["finding", "3"], acts: [["How to renew", "finding"], ["Check TLS", "tls"]] },
+];
 let FINDINGS = [
   { id: 1, title: "Telnet open on cam-porch", target: "192.168.50.52:23", sev: "high", status: "open", cwe: "CWE-319", source: "Port scan", detail: "The camera accepts Telnet logins. Telnet sends the username and password in clear text, so anyone on the network can read them.", fix: "Turn off Telnet in the camera's settings, or update its firmware. Put cameras on their own network.", cvss: { AV: "A", AC: "L", PR: "N", UI: "N", C: "H", I: "H", A: "L" }, evidence: [["Port scan", "2026-12-05 21:14", "9f2c1a7e44b0d3c8", "23/tcp open telnet\nBanner: BusyBox telnetd (login:)"]] },
   { id: 2, title: "Docker API exposed without TLS", target: "nas:2375", sev: "high", status: "open", cwe: "CWE-306", source: "Port scan", detail: "Port 2375 answers Docker API calls with no TLS and no authentication.", fix: "Bind the Docker API to a Unix socket only, or require TLS client certificates on port 2376.", cvss: { AV: "A", AC: "L", PR: "N", UI: "N", C: "H", I: "H", A: "H" }, evidence: [["Port scan", "2026-12-05 21:14", "4b8a0c9d21e7f560", "2375/tcp open docker\nBanner: Docker Engine API 27.3 (no TLS)"]] },
@@ -97,6 +103,7 @@ const HISTORY = [
 /* ------------------------------------------------------------------ Navigation */
 // Projects first. Inside a project, five tabs; every other screen is one step from a tab.
 
+Object.assign(DEVICES[1], { label: "Basement NAS", note: "Plex and nightly backups. Don't reboot on Sunday nights, the backup runs then." });
 DEVICES.push({ ip: "198.51.100.20", name: "vps-web", kind: "Server (internet)", vendor: "Example Hosting", mac: "", ports: [80, 443, 2222], svc: ["SSH", "HTTPS"], remote: true });
 SERVICES[2222] = "SSH (alt port)";
 BANNERS[2222] = "SSH-2.0-OpenSSH_9.2p1";
@@ -293,10 +300,12 @@ function toast(text, kind = "") {
 }
 function titleOf(r = S.route) {
   if (r.v === "tool") return toolById(r.a)?.title || "Tool";
-  if (r.v === "device") { const d = DEVICES.find((x) => x.ip === r.a); return d ? d.name || d.ip : "Device"; }
+  if (r.v === "device") { const d = DEVICES.find((x) => x.ip === r.a); return d ? dn(d) : "Device"; }
   return VIEWS[r.v].title;
 }
 // Tab screens show a large title on every layout. Detail screens put the title in the top bar on phones.
+// Your own name for a device wins over its hostname; the hostname stays visible underneath.
+function dn(d) { return d.label || d.name || d.kind || "Unknown device"; }
 function head(title, sub = "", actions = "") {
   const big = !VIEWS[S.route.v].parent || layout() === "desktop";
   return `<div class="head"><div class="titles">${big ? `<h1>${title}</h1>` : ""}${sub ? `<span class="muted">${sub}</span>` : ""}</div>${actions}</div>`;
@@ -382,7 +391,7 @@ function scrOverview() {
   out += devicesSection();
   const of = openFindings();
   if (of.length) out += `<button class="card list-row" style="border:0" data-act="go" data-v="findings" data-tab="1">${ic("warning")}<span class="txt"><strong>${of.length} open findings</strong><span class="sub">Tap to review and report</span></span><span class="sev-row">${countSev(of)}</span>${ic("chevronRight")}</button>`;
-  out += `<div class="sec-head"><h2>Alerts ${soon("v0.3")}</h2></div><div class="card flush">${[["warning", "vps-web isn't answering on port 2222", "Since 05:52 · uptime check"], ["network", "New device joined: cam-porch", "Yesterday 21:10 · Owlwatch"], ["lock", "nas.home.arpa certificate expires in 23 days", "Daily check"]].map((a) => `<div class="list-row" style="cursor:default"><span class="ticon">${ic(a[0])}</span><span class="txt"><strong>${a[1]}</strong><span class="sub">${a[2]}</span></span></div>`).join("")}</div>
+  out += alertsSection() + `
   <p class="muted small" style="margin:0">${S.agent.connected ? "Checks run around the clock on your Agent." : S.platform === "android" ? "Without an Agent, Android runs these checks every 15 minutes in the background (WorkManager). An Agent checks every minute." : "Checks run on your Agent once it's connected."} Turn on watching per device.</p>`;
   out += `<h2>Recent activity</h2><section class="card flush">${HISTORY.slice(0, 3).map((h) => `<div class="list-row" style="cursor:default;min-height:48px"><span class="muted small" style="width:40px">${h[0]}</span><span class="txt"><strong style="font-size:14px">${h[1]} <span class="mono small muted">${h[2]}</span></strong><span class="sub">${h[3]}</span></span></div>`).join("")}</section>`;
   return out;
@@ -402,13 +411,20 @@ function netCard() {
     ${NET.ifaces.map((i) => `<div class="kv"><span class="k">${i[0]}</span><span class="v mono small" style="white-space:pre-line">${i[1]}<span class="sub">${i[2]}</span></span></div>`).join("")}` : ""}
   </section>`;
 }
+// Every alert opens the page it's about, and offers the one action that fixes or answers it.
+function alertsSection() {
+  const list = ALERTS.filter((a) => !a.done);
+  let out = `<div class="sec-head"><h2>Alerts ${soon("v0.3")} ${list.length ? `<span class="muted">${list.length}</span>` : ""}</h2></div>`;
+  if (!list.length) return out + `<div class="card note">${ic("check")}<span>No alerts. Everything you watch is answering.</span></div>`;
+  return out + `<div class="card flush">${list.map((a) => `<div class="alert-row"><button class="list-row" data-act="alertOpen" data-id="${a.id}"><span class="ticon ${a.sev}">${ic(a.icon)}</span><span class="txt"><strong>${a.title}</strong><span class="sub">${a.sub}</span></span>${ic("chevronRight")}</button><div class="alert-acts">${a.acts.map(([label, act], i) => `<button class="btn sm ${i === 0 ? "primary" : ""}" data-act="alertDo" data-id="${a.id}" data-t="${act}">${label}</button>`).join("")}<button class="btn sm plain" data-act="alertDo" data-id="${a.id}" data-t="snooze">Snooze 1 day</button></div></div>`).join("")}</div>`;
+}
 function devicesSection() {
   const all = projDevices();
   let out = `<div class="sec-head"><h2>Devices ${all.length ? `<span class="muted">${all.length}</span>` : ""}</h2><button class="btn sm plain" data-act="addHost">${ic("plus")} Add</button></div>`;
   if (S.discovering) return out + `<div class="card note"><span class="spinner"></span><span>Looking for devices on ${NET.cidr}… ${Math.min(9, Math.floor((Date.now() - S.discT0) / 300))} found. About 10 to 30 seconds.</span></div>`;
   if (!all.length || S.force === "empty" || !S.devicesFound) return out + emptyState("network", "No devices yet", `Find devices lists everything on ${NET.cidr}. Or add a server by its address.`);
   const q = S.devFilter.toLowerCase();
-  const shown = all.filter((d) => !q || [d.ip, d.name, d.vendor, d.kind, ...d.ports].join(" ").toLowerCase().includes(q));
+  const shown = all.filter((d) => !q || [d.ip, d.name, d.label, d.note, d.vendor, d.kind, ...d.ports].join(" ").toLowerCase().includes(q));
   out += `<div class="inline"><div class="searchbox grow">${ic("search")}<input id="dev-filter" data-bind="devFilter" data-live="1" placeholder="Filter by name, IP, vendor or port" value="${esc(S.devFilter)}"></div><div class="seg" role="group" aria-label="View"><button class="${S.devView === "list" ? "on" : ""}" data-act="devView" data-t="list">List</button><button class="${S.devView === "map" ? "on" : ""}" data-act="devView" data-t="map">Map</button></div></div>`;
   if (S.devView === "map") return out + netMap();
   out += `<section class="card flush">${shown.length ? shown.map(devRow).join("") : `<div class="empty">No devices match “${esc(S.devFilter)}”.</div>`}</section>`;
@@ -419,8 +435,8 @@ function devRow(d) {
   const login = loginOf(d);
   return `<button class="list-row" data-act="go" data-v="device" data-a="${d.ip}">
     <span class="ticon ${d.remote ? "" : ""}">${ic(login ? "terminal" : d.kind === "Router" ? "network" : d.kind === "Phone" ? "phone" : d.remote ? "cloud" : "server")}</span>
-    <span class="txt"><strong>${d.name || d.kind || "Unknown device"}${d.self ? ' <span class="muted" style="font-weight:500">(this device)</span>' : ""}${d.isNew ? ' <span class="soon" style="color:var(--accent);background:var(--accent-soft)">New</span>' : ""}</strong>
-    <span class="sub"><span class="mono">${d.ip}</span>${d.vendor ? " · " + d.vendor : ""}${d.ports.length ? ` · ${d.ports.length} open` : ""}${login ? " · saved login" : ""}${S.watch[d.ip] ? " · watched" : ""}</span></span>
+    <span class="txt"><strong>${esc(dn(d))}${d.self ? ' <span class="muted" style="font-weight:500">(this device)</span>' : ""}${d.isNew ? ' <span class="soon" style="color:var(--accent);background:var(--accent-soft)">New</span>' : ""}</strong>
+    <span class="sub"><span class="mono">${d.ip}</span>${d.label && d.name ? ` · <span class="mono">${d.name}</span>` : d.vendor ? " · " + d.vendor : ""}${d.ports.length ? ` · ${d.ports.length} open` : ""}${login ? " · saved login" : ""}${S.watch[d.ip] ? " · watched" : ""}</span>${d.note ? `<span class="sub dnote">${ic("note")}${esc(d.note)}</span>` : ""}</span>
     ${r.length ? `<span class="badge sev-${worst(r)}">${r.length} risk${r.length > 1 ? "s" : ""}</span>` : ""}${ic("chevronRight")}</button>`;
 }
 
@@ -432,14 +448,16 @@ function scrDevice(ip) {
   const login = loginOf(d);
   const a = (S.audit[ip] = S.audit[ip] || { tab: "server", status: "idle" });
   const fs = FINDINGS.filter((f) => f.target.startsWith(d.ip) || (d.name && f.target.startsWith(d.name)));
-  let out = head(d.name || d.ip, `${d.kind || "Unknown device"}${d.vendor ? " · " + d.vendor : ""}`);
+  let out = head(esc(dn(d)), `${d.kind || "Unknown device"}${d.vendor ? " · " + d.vendor : ""}${d.label && d.name ? ` · hostname <span class="mono">${d.name}</span>` : ""}`, d.label || d.name ? `<button class="btn sm" data-act="labelSheet" data-ip="${d.ip}">${ic("edit")} Rename</button>` : "");
+  if (!d.label && !d.name && !d.self) out += `<div class="card note info">${ic("info")}<span class="grow"><strong>What is this?</strong> It has no hostname and an unknown vendor. Give it a name once you know, so you'll recognize it next time.</span><button class="btn sm primary" data-act="labelSheet" data-ip="${d.ip}">Name it</button></div>`;
+  out += d.note ? `<button class="card note-card" data-act="labelSheet" data-ip="${d.ip}" data-focus="note">${ic("note")}<span class="grow"><span class="lbl" style="margin:0">Your notes</span><span class="note-text">${esc(d.note)}</span></span>${ic("edit")}</button>` : (d.self ? "" : `<button class="btn plain sm add-note" data-act="labelSheet" data-ip="${d.ip}" data-focus="note">${ic("plus")} Add a note</button>`);
   out += `<div class="actions3">
     <button class="btn primary" data-act="scanTarget" data-t="${d.ip}">${ic("radar")} Scan</button>
     <button class="btn" data-act="${login ? "openTerm" : "addHost"}" data-id="${login?.id || ""}">${ic("terminal")} ${login ? "Terminal" : "Add login"}</button>
     <button class="btn" data-act="capDevice" data-t="${d.ip}">${ic("packet")} Capture</button>
   </div>`;
   out += rowsCard([["IP", `<span class="mono">${d.ip}</span>`], ["MAC", d.mac ? `<span class="mono">${d.mac}</span>` : `<span class="muted">${d.remote ? "Not on this network" : "Hidden by Android"}</span>`, !d.mac && !d.remote ? "Android 10+ hides other devices' MACs. The Agent or desktop app shows them." : ""], ["Open ports", d.ports.length ? `<span class="chips" style="gap:4px">${d.ports.map((p) => `<span class="mini ${RISKY[p] ? "risk" : ""}">${p} ${SERVICES[p] || ""}</span>`).join("")}</span>` : "None found yet"], ["Login", login ? `<span class="mono">${login.user}@${login.address}${login.port !== 22 ? ":" + login.port : ""}</span>` : `<span class="muted">None saved</span>`, login ? `${login.auth === "key" ? "SSH key" : "Password"} · encrypted on this device, never synced` : ""]]);
-  if (d.isNew) out += `<div class="card note info">${ic("info")}<span class="grow">First seen yesterday at 21:10.</span><button class="btn sm" data-act="toast" data-t="Marked as known">Mark as known</button></div>`;
+  if (d.isNew) out += `<div class="card note info">${ic("info")}<span class="grow">First seen yesterday at 21:10.</span><button class="btn sm" data-act="labelSheet" data-ip="${d.ip}" data-known="1">Name it and mark as known</button><button class="btn sm" data-act="markKnown" data-ip="${d.ip}">Mark as known</button></div>`;
   if (fs.length) out += `<h2>Findings</h2><div class="card flush">${fs.map((f) => `<button class="list-row" data-act="go" data-v="finding" data-a="${f.id}"><span class="badge sev-${f.sev}">${f.sev}</span><span class="txt"><strong>${esc(f.title)}</strong></span>${ic("chevronRight")}</button>`).join("")}</div>`;
   out += `<h2>More actions</h2><div class="chips">${d.mac ? `<button class="chip" data-act="toast" data-t="Magic packet sent to ${d.mac}">${ic("power")} Wake</button>` : ""}<button class="chip" data-act="goTool" data-t="ping" data-x="${d.ip}">${ic("bolt")} Ping</button>${d.ports.includes(443) ? `<button class="chip" data-act="goTool" data-t="tls" data-x="${d.ip}:443">${ic("lock")} Check TLS</button>` : ""}${login ? `<button class="chip" data-act="runCmd" data-id="${login.id}">Run a command</button><button class="chip" data-act="toast" data-t="SFTP file browser is planned for v0.2">${ic("folder")} Files ${soon("v0.2")}</button>` : ""}${d.ports.includes(3389) ? `<button class="chip" data-act="toast" data-t="Opens your RDP app (planned v0.2)">Remote desktop ${soon("v0.2")}</button>` : ""}<button class="chip" data-act="addHost" data-id="${login?.id || "new"}">Edit</button></div>`;
   out += `<div class="card flush">${optRow(`Watch this device ${soon("v0.3")}`, S.agent.connected ? "Your Agent checks it every minute and alerts you" : S.platform === "android" ? "Checked every 15 minutes in the background, or every minute by an Agent" : "Checked by your Agent once it's connected", sw(`watch.${d.ip}`, !!S.watch[d.ip]), true)}
@@ -608,7 +626,7 @@ function netMap() {
   return `<div class="planned-banner">${ic("sparkle")}<span><strong>Planned for v0.3.</strong> A live map from the Agent, with change detection: new devices glow until you mark them as known. Tap a device.</span></div>
   <svg class="map" viewBox="0 0 400 300" role="img" aria-label="Network map">${nodes.map((n) => `<line x1="${cx}" y1="${cy}" x2="${n.x}" y2="${n.y}"/>`).join("")}
   <circle class="gw" cx="${cx}" cy="${cy}" r="16" data-act="device" data-ip="${NET.gateway}"/><text x="${cx}" y="${cy + 30}" text-anchor="middle">gateway.lan</text>
-  ${nodes.map((n) => `<circle class="${riskyPorts(n.d).length ? "risk" : ""}" cx="${n.x}" cy="${n.y}" r="${n.d.isNew ? 13 : 10}" data-act="device" data-ip="${n.d.ip}"/><text x="${n.x}" y="${n.y + 23}" text-anchor="middle">${n.d.name || n.d.ip}</text>`).join("")}</svg>`;
+  ${nodes.map((n) => `<circle class="${riskyPorts(n.d).length ? "risk" : ""}" cx="${n.x}" cy="${n.y}" r="${n.d.isNew ? 13 : 10}" data-act="device" data-ip="${n.d.ip}"/><text x="${n.x}" y="${n.y + 23}" text-anchor="middle">${esc(n.d.label || n.d.name || n.d.ip)}</text>`).join("")}</svg>`;
 }
 
 function scanHosts(target) {
@@ -628,7 +646,7 @@ function presetPorts(id, all) {
 function computeRun() {
   const hosts = scanHosts(S.scan.target);
   const rows = [];
-  hosts.forEach((h) => presetPorts(S.scan.preset, h.ports).forEach((port) => rows.push({ host: h.name || h.ip, ip: h.ip, port })));
+  hosts.forEach((h) => presetPorts(S.scan.preset, h.ports).forEach((port) => rows.push({ host: h.label || h.name || h.ip, ip: h.ip, port })));
   return { target: S.scan.target, preset: PRESETS.find((p) => p.id === S.scan.preset).title, rows, hosts: new Set(rows.map((r) => r.host)).size, at: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) };
 }
 function scanResults(run) {
@@ -979,6 +997,12 @@ function sheetHtml() {
   if (s.kind === "scopeEdit") body = `<h2>Scope of ${esc(p.name)}</h2><p>What you're allowed to test, one per line. Active tools ask before touching anything outside it.</p><div class="grid2"><div class="form"><label class="lbl">In scope</label><textarea class="field mono" rows="4">${esc((S.project === "homelab" && S.scopeAsked ? [NET.cidr] : p.scope).join("\n"))}</textarea></div><div class="form"><label class="lbl">Excluded</label><textarea class="field mono" rows="4">${esc(p.exclude.join("\n"))}</textarea></div></div>
     ${S.project !== "homelab" || S.scopeAsked ? `<div class="card note info">${ic("check")}<span>Authorized by <strong>${S.project === "homelab" ? "you (your own network)" : "R. Okafor, practice manager"}</strong> on 5 Dec 2026</span></div>` : `<div class="card note warn">${ic("warning")}<span class="grow">No authorization recorded.</span><button class="btn sm" data-act="authorize">Record it</button></div>`}
     <label class="lbl">Client or site</label><input class="field" value="${esc(p.client)}" placeholder="Optional"><div class="actions"><button class="btn primary" data-act="closeSheetSaved">Done</button></div>`;
+  if (s.kind === "label") { const d = DEVICES.find((x) => x.ip === s.ip); body = `<h2>${d.label || d.name ? "Rename" : "Name"} this device</h2><p>Only you see this name. It's used everywhere in the project: lists, the map, scans, captures and reports. ${d.name ? `Its hostname <span class="mono">${d.name}</span> stays visible underneath.` : ""}</p>
+    <label class="lbl" for="lbl-name">Name</label><input class="field" id="lbl-name" value="${esc(s.name ?? d.label ?? "")}" placeholder="${esc(d.name || "For example: Kitchen speaker")}">
+    <label class="lbl">Type</label><div class="chips scroll-x">${["Router", "Computer", "Phone", "Server", "NAS", "Camera", "TV", "Printer", "Smart home hub", "IoT"].map((k) => `<button class="chip ${(s.kind2 ?? d.kind) === k ? "on" : ""}" data-act="labelKind" data-t="${k}">${k}</button>`).join("")}</div>
+    <label class="lbl" for="lbl-note">Notes</label><textarea class="field" id="lbl-note" rows="3" placeholder="Where it is, who owns it, what it's for…">${esc(s.note ?? d.note ?? "")}</textarea>
+    <p class="muted small" style="margin:6px 0 0">Names and notes sync with the project, and go into reports only if you choose.</p>
+    <div class="actions">${d.label || d.note ? `<button class="btn danger" data-act="labelClear">Clear</button>` : ""}<span class="grow"></span><button class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" data-act="labelSave">Save</button></div>`; }
   if (s.kind === "discard") body = `<h2>Keep this quick test?</h2><p>Quick tests aren't saved. ${S.scratchFound ? "The devices found, " : ""}${S.cap.n ? "the capture, " : ""}${S.scan.run ? "the scan results, " : ""}and anything else from it will be gone.</p><div class="actions"><button class="btn danger" data-act="discardYes" data-id="${s.next || ""}">Discard</button><button class="btn primary" data-act="keepSheet" data-id="${s.next || ""}">Keep as a project</button></div>`;
   if (s.kind === "keep") body = `<h2>Keep as a project</h2><p>Everything from this quick test moves into a new saved project. Add a scope so active tools stay inside it.</p><label class="lbl" for="keep-name">Name</label><input class="field" id="keep-name" value="Test ${new Date().toLocaleDateString([], { month: "short", day: "numeric" })}"><label class="lbl">Type</label><div class="chips">${["Home network", "Client engagement", "Servers"].map((k, n) => `<button class="chip ${n === 0 ? "on" : ""}">${k}</button>`).join("")}</div><div class="actions"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" data-act="keepYes" data-id="${s.next || ""}">Save project</button></div>`;
   if (s.kind === "switch") body = `<h2>Switch project</h2><div class="card flush"><div class="searchbox">${ic("search")}<input id="sw-q" data-bind="sheet.q" data-live="1" value="${esc(s.q || "")}" placeholder="Search projects"></div>${PROJECTS.filter((x) => !x.archived && x.name.toLowerCase().includes((s.q || "").toLowerCase())).sort((a, b) => a.age - b.age).slice(0, 8).map((x) => `<button class="list-row" data-act="openProject" data-id="${x.id}"><span class="txt"><strong>${esc(x.name)}</strong><span class="sub">${x.kind || "Project"}</span></span>${x.id === S.project ? ic("check") : ""}</button>`).join("")}</div><div class="actions"><button class="btn" data-act="allProjects">All projects</button><button class="btn" data-act="quickTest">${ic("bolt")} Quick test</button><button class="btn primary" data-act="newProject">${ic("plus")} New</button></div>`;
@@ -1003,7 +1027,7 @@ function paletteItems() {
   PROJECTS.forEach((p) => items.push({ g: "Projects", t: p.name, s: p.kind || "", icon: "layers", act: () => openProject(p.id) }));
   TABS.forEach(([v, i, l]) => items.push({ g: "Go to", t: l, s: proj().name, icon: i, act: () => go(v, null, { tab: 1 }) }));
   TOOLS.forEach((t) => items.push({ g: "Tools", t: t.title, s: t.planned ? "Planned " + t.planned : t.text, icon: t.icon, act: () => go("tool", t.id) }));
-  projDevices().forEach((d) => items.push({ g: "Devices", t: d.name || d.ip, s: d.ip + (loginOf(d) ? " · saved login" : ""), icon: "server", act: () => go("device", d.ip) }));
+  projDevices().forEach((d) => items.push({ g: "Devices", t: dn(d), s: d.ip + (d.note ? " · " + d.note.slice(0, 40) : "") + (loginOf(d) ? " · saved login" : ""), icon: "server", act: () => go("device", d.ip) }));
   projFindings().forEach((f) => items.push({ g: "Findings", t: f.title, s: f.target, icon: "warning", act: () => go("finding", String(f.id)) }));
   items.push({ g: "Actions", t: "Quick scan of the router", s: NET.gateway, icon: "radar", act: () => { S.scan.target = NET.gateway; S.scan.preset = "quick"; go("scan", null, { tab: 1 }); startScan(); } });
   items.push({ g: "Actions", t: "Start a capture", s: "Capture", icon: "packet", act: () => { go("capture", null, { tab: 1 }); ACT.capStart(); } });
@@ -1082,7 +1106,10 @@ function appHtml() {
   </div>${overlays}</div>`;
 }
 function helpHtml() {
-  return `<aside class="mk-help"><h3>Draft 3: new</h3><ul>
+  return `<aside class="mk-help"><h3>Draft 4: new</h3><ul>
+  <li><b>Name devices and add notes.</b> Open a device and tap Rename or Add a note. Your name shows everywhere, with the hostname kept underneath. Try the unknown device at .77.</li>
+  <li><b>Alerts lead somewhere.</b> Tap an alert to open its device or finding, or use its buttons: Check now, Name it, It's mine, How to renew, Snooze.</li></ul>
+  <h3 style="margin-top:10px">Draft 3</h3><ul>
   <li><b>Search projects</b> by name, client, IP or range. Filters, sort, pins, and only 12 shown until you ask for all 40.</li>
   <li><b>Quick test</b>: an empty project that isn't saved. Leaving asks whether to keep it.</li></ul>
   <h3 style="margin-top:10px">Draft 2</h3><ul>
@@ -1132,6 +1159,33 @@ const ACT = {
   palPick: (d) => { const it = S.palette.list[+d.i]; S.palette = null; it.act(); render(); },
   scrim: (d, e) => { if (e.target.classList.contains("scrim")) { S.sheet = null; S.palette = null; render(); } },
   closeSheet: () => { S.sheet = null; render(); },
+  labelSheet: (d) => { S.sheet = { kind: "label", ip: d.ip, known: !!d.known }; render(); setTimeout(() => { const el = document.getElementById(d.focus === "note" ? "lbl-note" : "lbl-name"); if (el) { el.focus(); el.select?.(); } }, 20); },
+  labelKind: (d) => { S.sheet.kind2 = d.t; S.sheet.name = document.getElementById("lbl-name").value; S.sheet.note = document.getElementById("lbl-note").value; render(); },
+  labelSave: () => {
+    const dev = DEVICES.find((x) => x.ip === S.sheet.ip);
+    dev.label = document.getElementById("lbl-name").value.trim();
+    dev.note = document.getElementById("lbl-note").value.trim();
+    if (S.sheet.kind2) dev.kind = S.sheet.kind2;
+    if (S.sheet.known) { dev.isNew = false; ALERTS.forEach((a) => { if (a.open[1] === dev.ip && a.id === "new") a.done = true; }); }
+    S.sheet = null; toast(dev.label ? `Saved as “${dev.label}”` : "Saved", "success");
+  },
+  labelClear: () => { const dev = DEVICES.find((x) => x.ip === S.sheet.ip); dev.label = ""; dev.note = ""; S.sheet = null; toast("Name and notes cleared"); },
+  alertOpen: (d) => { const a = ALERTS.find((x) => x.id === d.id); go(a.open[0], a.open[1]); },
+  alertDo: (d) => {
+    const a = ALERTS.find((x) => x.id === d.id);
+    const done = (msg) => { a.done = true; toast(msg, "success"); };
+    switch (d.t) {
+      case "snooze": return done("Snoozed until tomorrow");
+      case "recheck": toast("Checking vps.example.net:2222…"); return setTimeout(() => toast("Still not answering. Port 80 and 443 are up, so the server is on: SSH may have stopped."), 1200);
+      case "term": return ACT.openTerm({ id: "vps" });
+      case "name": return ACT.labelSheet({ ip: "192.168.50.52", known: "1" });
+      case "known": { const dev = DEVICES.find((x) => x.ip === "192.168.50.52"); dev.isNew = false; return done("cam-porch marked as yours"); }
+      case "scan": return ACT.scanTarget({ t: "192.168.50.52" });
+      case "finding": return go("finding", "3");
+      case "tls": return ACT.goTool({ t: "tls", x: "nas.home.arpa:443" });
+    }
+  },
+  markKnown: (d) => { const dev = DEVICES.find((x) => x.ip === d.ip); dev.isNew = false; ALERTS.forEach((a) => { if (a.open[1] === dev.ip && a.id === "new") a.done = true; }); toast(`${dn(dev)} marked as known`); },
   toast: (d) => toast(d.t),
   copy: (d) => toast(`Copied ${d.t}`, "success"),
   refreshNet: () => toast("Network refreshed"),

@@ -16,8 +16,8 @@
   ],
   "screens": [
     "Projects (start screen: search by name, client, IP or range; filters, sort, pins, show all; quick test; new project from a template)",
-    "Overview tab (scope, your network, find devices, devices and saved logins in one list, alerts, recent activity)",
-    "Device (ports, login, findings, terminal, audit of server/Docker/updates, watching)",
+    "Overview tab (scope, your network, find devices, devices and saved logins in one list, alerts that each open their page and offer an action, recent activity)",
+    "Device (your own name and notes, ports, login, findings, terminal, audit of server/Docker/updates, watching)",
     "Scan tab (targets, presets, scope question, progress, results)",
     "Capture tab (built-in packet capture and inspection: display filters, decoded layers, hex, follow stream, apps, conversations, protocols)",
     "Tools tab (ping, Wake-on-LAN, TLS, website security, HTTP request, DNS, domain and email, RDAP, subnet; planned: traceroute, speed test, passive recon, Wi-Fi survey, Bluetooth, cellular, NFC, leak test, breach check, default credentials, vulnerability feed)",
@@ -35,6 +35,8 @@
     "Every feature has to work on Android; each tool says how it works there",
     "Settings is one page instead of nested sub-pages",
     "Draft 3 (Dan, 6 Dec): Projects screen built for 40+ projects with search, filter chips, sort and pins; the project switcher searches too",
-    "Quick test: an empty scratch project that isn't saved; leaving it asks to discard it or keep it as a project"
+    "Quick test: an empty scratch project that isn't saved; leaving it asks to discard it or keep it as a project",
+    "Draft 4 (Dan, 6 Dec): you can name any device and add notes; your name is used everywhere, and the hostname stays visible underneath",
+    "Draft 4: every alert opens the device or finding it's about and has its own action buttons (check now, name it, it's mine, scan, how to renew, snooze)"
   ]
 }

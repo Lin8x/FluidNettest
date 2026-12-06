@@ -415,3 +415,18 @@ button.list-row:hover { background: var(--fill); }
 .sort { border: 0; background: var(--fill); border-radius: 8px; min-height: 30px; padding: 0 8px; font-size: 13px; color: var(--label); }
 .quick-btn { min-height: 40px; }
 .here { align-items: center; }
+
+/* Draft 4: device names and notes, actionable alerts */
+.ticon.bad { background: color-mix(in srgb, var(--red) 14%, transparent); color: var(--red); }
+.ticon.warn { background: color-mix(in srgb, var(--orange) 16%, transparent); color: var(--orange-text); }
+.alert-row { border-bottom: .5px solid var(--separator); }
+.alert-row:last-child { border-bottom: 0; }
+.alert-row .list-row { border-bottom: 0; padding-bottom: 4px; }
+.alert-acts { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 12px 64px; }
+.list-row .txt .sub.dnote { display: flex; gap: 4px; align-items: flex-start; font-style: italic; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; }
+.list-row .txt .sub.dnote svg.i { width: 12px; height: 12px; vertical-align: -2px; margin-right: 3px; }
+.note-card { display: flex; gap: 10px; align-items: flex-start; width: 100%; text-align: left; border: 0; cursor: pointer; color: inherit; font: inherit; background: color-mix(in srgb, #ffcc00 14%, var(--elevated)); }
+.note-card > .grow { display: flex; flex-direction: column; gap: 2px; }
+.note-card .note-text { white-space: pre-wrap; font-size: 14px; }
+.note-card > svg.i:last-child { color: var(--tertiary); width: 16px; height: 16px; }
+.add-note { width: 100%; justify-content: flex-start; margin-bottom: 8px; }
