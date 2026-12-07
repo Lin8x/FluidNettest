@@ -274,6 +274,7 @@
     <main class="content scroll" bind:this={scroller}>
       {#if !app.loaded}
         <p class="muted pad">{t("app.opening")}</p>
+      {:else if app.view === "settings"}<Settings />
       {:else if app.view === "projects" || !app.projects.length}<Projects />
       {:else if app.view === "overview"}<Overview />
       {:else if app.view === "device"}<Device />

@@ -41,7 +41,7 @@ try {
 
   // Use the app's own updater the way the About and updates screen does.
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("tab", { name: "About and updates" }).click();
+  await page.locator(".page").getByRole("button", { name: /^About and updates/ }).click();
   await page.locator(".page").getByRole("button", { name: "Check for updates" }).click();
   await page.getByText("Version 99.0.0 is available").first().waitFor({ timeout: 10000 });
   ok("finds the new version");

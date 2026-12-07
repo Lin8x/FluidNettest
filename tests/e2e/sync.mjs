@@ -18,7 +18,7 @@ const check = (cond, m) => (cond ? console.log(`\x1b[32m✓\x1b[0m ${m}`) : (con
 
 async function settings(page) {
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("tab", { name: "Agent and sync" }).click();
+  await page.locator(".page").getByRole("button", { name: /^Agent and sync/ }).click();
 }
 async function signIn(page, how) {
   await settings(page);
@@ -36,7 +36,11 @@ try {
   a.on("pageerror", (e) => errors.push(e.message));
   await a.goto(url);
   const labName = "Office audit";
-  await a.getByRole("button", { name: "Scope and report", exact: true }).click();
+  // The app opens on Projects: make a blank project, then fill in its scope page.
+  await a.getByRole("button", { name: /^Blank/ }).click();
+  await a.locator(".modal input").fill(labName);
+  await a.locator(".modal").getByRole("button", { name: "OK" }).click();
+  await a.getByRole("button", { name: /Scope and report/ }).first().click();
   await a.locator("#e-name").fill(labName);
   await a.locator("#e-client").fill("Secret client name");
   await signIn(a, "Create account");
@@ -59,6 +63,7 @@ try {
   check(true, "the engagement shows under Synced engagements on device B");
   await synced.getByRole("button", { name: "Open" }).click();
   await b.waitForFunction((n) => document.title.includes(n), labName);
+  await b.getByRole("button", { name: /Scope and report/ }).first().click();
   check((await b.locator("#e-client").inputValue()) === "Secret client name", `device B opened and decrypted “${labName}”`);
   check(errors.length === 0, `no page errors${errors.length ? ": " + errors.join("; ") : ""}`);
 } catch (e) {
