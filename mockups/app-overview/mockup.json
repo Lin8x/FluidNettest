@@ -5,7 +5,7 @@
   "status": "approved",
   "approved": "2026-12-06",
   "app_version": "0.1.1",
-  "commit": "d97d67c",
+  "commit": "24677d0",
   "sources": [
     "src/ui/App.svelte",
     "src/ui/nav.ts",
@@ -47,6 +47,7 @@
     "Draft 5 (Dan): settings grouped into categories with search instead of one long page, and reachable from every screen",
     "Approved by Dan on 6 Dec 2026 (\"looks good, lets make the real app now\"), at Draft 5",
     "Built, part 1 (d97d67c, 6 Dec): Projects screen with search, filters, sort, pins, menu and quick test; five project tabs; Overview with alerts and one list of devices and logins; Device page with names, notes, known/unknown, linked addresses, follow by MAC and Forget; Capture opens and decodes .pcap/.pcapng files; grouped settings with search. Files: src/ui/views/{Projects,Overview,Device,Capture,Settings}.svelte, src/core/{devices,projects,pcap}.ts",
-    "Not built yet (still shown in the mockup as the target): live packet capture (desktop adapter, Android VPN slot, Agent for iPhone and browser), per-device monitoring, finding detail with CVSS editor, and the planned tools"
+    "Not built yet (still shown in the mockup as the target): live packet capture (desktop adapter, Android VPN slot, Agent for iPhone and browser), per-device monitoring, finding detail with CVSS editor, and the planned tools",
+    "Brought in line at 24677d0: Security and privacy and Agent and sync gained the app lock, pairing codes and two-step sign-in, which mockups/security-linking details"
   ]
 }

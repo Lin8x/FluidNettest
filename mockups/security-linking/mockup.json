@@ -5,7 +5,7 @@
   "status": "approved",
   "approved": "2026-12-06",
   "app_version": "0.1.2",
-  "commit": "fce77b5",
+  "commit": "24677d0",
   "sources": [
     "src/lock/lock.ts",
     "src/ui/lock.svelte.ts",
