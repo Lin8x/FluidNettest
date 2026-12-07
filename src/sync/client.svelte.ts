@@ -3,7 +3,7 @@
 // is reachable again.
 
 import { SyncEngine } from "./engine";
-import { AuthError, IdbStore, Server, normalizeServer, type LinkedDevice, type ServerInfo } from "./http";
+import { AuthError, IdbStore, Server, normalizeServer, type LinkedDevice, type ServerInfo, type Session } from "./http";
 import type { Conflict } from "./ops";
 import type { ProjectFile } from "../core/project";
 import { encrypted, keyFromBytes, resolveSyncKey, sealedKid, type SyncKey } from "./e2ee";
@@ -160,18 +160,33 @@ class SyncClient {
     return info;
   }
 
-  async signIn(how: "login" | "signup" | "sso", url: string, name: string, password: string, deviceName = defaultDeviceName(), passphrase = "") {
+  async signIn(how: "login" | "signup" | "sso", url: string, name: string, password: string, deviceName = defaultDeviceName(), passphrase = "", code = "") {
     const server = new Server(normalizeServer(url));
-    const s = how === "sso" ? await server.sso(deviceName) : how === "signup" ? await server.signup(name, password, deviceName) : await server.login(name, password, deviceName);
-    this.saved = { server: server.url, token: s.token, device: s.device, user: s.user.name, admin: s.user.admin };
+    const s = how === "sso" ? await server.sso(deviceName) : how === "signup" ? await server.signup(name, password, deviceName) : await server.login(name, password, deviceName, code);
+    await this.adopt(server.url, s, passphrase);
+  }
+
+  /** Links this device with a one-time pairing code shown on another signed-in device. */
+  async pair(url: string, code: string, deviceName = defaultDeviceName(), passphrase = "") {
+    const server = new Server(normalizeServer(url));
+    await this.adopt(server.url, await server.pair(code.trim(), deviceName), passphrase);
+  }
+
+  private async adopt(url: string, s: Session, passphrase: string) {
+    this.saved = { server: url, token: s.token, device: s.device, user: s.user.name, admin: s.user.admin };
     if (passphrase) {
-      const authed = new Server(server.url, s.token);
-      this.key = await resolveSyncKey(passphrase, server.url, s.user.name, async () => sealedKid(await authed.firstOp()));
+      const authed = new Server(url, s.token);
+      this.key = await resolveSyncKey(passphrase, url, s.user.name, async () => sealedKid(await authed.firstOp()));
       await this.storeKey(this.key);
     }
     localStorage.setItem(KEY, JSON.stringify(this.saved));
     this.lastCommitted = "";
     if (this.host) await this.start(this.host);
+  }
+
+  /** The server API for this signed-in device (pairing codes, two-step sign-in, devices). */
+  account() {
+    return this.api();
   }
 
   /** Signs this device out. Synced labs stay on the server; local labs aren't touched. */

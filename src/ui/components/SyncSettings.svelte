@@ -1,6 +1,8 @@
 <script lang="ts">
   import { sync, defaultDeviceName } from "../../sync/client.svelte";
-  import type { LinkedDevice, ServerInfo } from "../../sync/http";
+  import { TwoFactorNeeded, type LinkedDevice, type ServerInfo } from "../../sync/http";
+  import LinkDevice from "./LinkDevice.svelte";
+  import TwoStepSettings from "./TwoStepSettings.svelte";
   import type { Conflict } from "../../sync/ops";
   import { app } from "../state.svelte";
 
@@ -14,6 +16,10 @@
   let busy = $state(false);
   let message = $state<string | null>(null);
   let devices = $state<LinkedDevice[]>([]);
+  let how = $state<"account" | "code">("account");
+  let pairCode = $state("");
+  let twofa = $state(false);
+  let code = $state("");
 
   // Served by a FluidNettest server? Then offer it straight away.
   $effect(() => {
@@ -49,14 +55,44 @@
     message = null;
     busy = true;
     try {
-      await sync.signIn(how, url, name, password, deviceName.trim() || defaultDeviceName(), passphrase);
+      await sync.signIn(how, url, name, password, deviceName.trim() || defaultDeviceName(), passphrase, code.trim());
       password = "";
       passphrase = "";
+      code = "";
+      twofa = false;
       app.toast(info?.sync ? "Signed in. The open engagement now syncs end to end encrypted." : "Signed in. Tools can now run on your Agent.", "success");
+    } catch (e) {
+      if (e instanceof TwoFactorNeeded) twofa = true;
+      message = e instanceof Error ? e.message : String(e);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function pair() {
+    message = null;
+    busy = true;
+    try {
+      await sync.pair(url, pairCode, deviceName.trim() || defaultDeviceName(), passphrase);
+      pairCode = "";
+      passphrase = "";
+      app.toast("Linked. This device now syncs end to end encrypted.", "success");
     } catch (e) {
       message = e instanceof Error ? e.message : String(e);
     } finally {
       busy = false;
+    }
+  }
+
+  async function signOutOthers() {
+    const others = devices.filter((d) => !d.current).length;
+    if (!others || !(await app.confirm(`Sign out ${others} other device${others === 1 ? "" : "s"}?`, "They lose access right away. Their projects stay on them, but they stop syncing until you link them again.", "Sign out", "Cancel", true))) return;
+    try {
+      await sync.account().revokeOthers();
+      await loadDevices();
+      app.toast("Every other device was signed out");
+    } catch (e) {
+      app.toast(e instanceof Error ? e.message : String(e), "error");
     }
   }
 
@@ -120,11 +156,20 @@
     </div>
     {#if info}
       <div class="row"><span class="muted small">FluidNettest server {info.version}{info.sso ? " · single sign-on" : ""}{info.signup ? " · new accounts allowed" : ""}</span></div>
+      {#if info.sync}<div class="row"><span class="label">Link with</span><div class="seg" role="group" aria-label="Link with">{#each [["account", "Name and password"], ["code", "Use a pairing code"]] as [k, l] (k)}<button class:on={how === k} onclick={() => { how = k as "account" | "code"; message = null; }}>{l}</button>{/each}</div></div>{/if}
+    {/if}
+    {#if info && how === "code"}
+      <div class="row"><label class="label" for="sync-pair">Pairing code</label><input id="sync-pair" class="field mono" style="width:160px;text-transform:uppercase" placeholder="XXXX-XXXX" bind:value={pairCode} autocomplete="one-time-code" spellcheck="false" /></div>
+      <div class="row"><span class="muted small">On a device that's already linked: Settings › Agent and sync › Link another device. A code works once, for 10 minutes.</span></div>
+      <div class="row"><label class="label" for="sync-pp2">Sync passphrase</label><input id="sync-pp2" class="field" style="width:220px" type="password" bind:value={passphrase} autocomplete="current-password" /></div>
+      <div class="row"><label class="label" for="sync-dev2">This device</label><input id="sync-dev2" class="field" style="width:220px" bind:value={deviceName} /></div>
+    {:else if info}
       <div class="row"><label class="label" for="sync-name">Name</label><input id="sync-name" class="field" style="width:220px" bind:value={name} autocomplete="username" /></div>
       <div class="row"><label class="label" for="sync-pw">Password</label><input id="sync-pw" class="field" style="width:220px" type="password" bind:value={password} autocomplete={info.signup ? "new-password" : "current-password"} /></div>
       {#if info.sync}<div class="row"><label class="label" for="sync-pp">Sync passphrase</label><input id="sync-pp" class="field" style="width:220px" type="password" bind:value={passphrase} autocomplete="new-password" /></div>
       <div class="row"><span class="muted small">Use the same passphrase on every device. It never leaves this device and can't be recovered, so keep it in your password manager. At least 12 characters.</span></div>{/if}
       <div class="row"><label class="label" for="sync-dev">This device</label><input id="sync-dev" class="field" style="width:220px" bind:value={deviceName} /></div>
+      {#if twofa}<div class="row"><label class="label" for="sync-code">Two-step code</label><input id="sync-code" class="field mono" style="width:160px" bind:value={code} autocomplete="one-time-code" inputmode="numeric" placeholder="123456" /><span class="muted small">From your authenticator app, or a recovery code</span></div>{/if}
     {/if}
   </div>
   {#if message}<p class="error" role="alert">{message}</p>{/if}
@@ -132,7 +177,11 @@
     {#if info?.sso}<button class="btn" disabled={busy || (!!info?.sync && passphrase.length < 12)} onclick={() => go("sso")}>Sign in with single sign-on</button>{/if}
     <span style="flex:1"></span>
     {#if info?.signup}<button class="btn" disabled={busy || !name || password.length < 8 || (!!info?.sync && passphrase.length < 12)} onclick={() => go("signup")}>Create account</button>{/if}
-    <button class="btn primary" disabled={busy || !info || !name || !password || (!!info?.sync && passphrase.length < 12)} onclick={() => go("login")}>Sign in</button>
+    {#if how === "code" && info}
+      <button class="btn primary" disabled={busy || pairCode.replace(/[^a-z0-9]/gi, "").length !== 8 || passphrase.length < 12} onclick={pair}>Link this device</button>
+    {:else}
+      <button class="btn primary" disabled={busy || !info || !name || !password || (!!info?.sync && passphrase.length < 12) || (twofa && !code.trim())} onclick={() => go("login")}>Sign in</button>
+    {/if}
   </div>
 {:else}
   {#if sync.status === "locked"}
@@ -191,8 +240,11 @@
       <div class="row"><span class="muted small">Can't list devices while offline.</span></div>
     {/each}
   </div>
+  <div class="group"><LinkDevice onLinked={loadDevices} /></div>
+  <TwoStepSettings />
   <div class="foot">
     <button class="btn" onclick={() => sync.signOut()}>Turn off sync on this device</button>
+    {#if devices.some((d) => !d.current)}<button class="btn danger" onclick={signOutOthers}>Sign out all other devices</button>{/if}
   </div>
 {/if}
 
@@ -203,6 +255,9 @@
     margin-top: 16px;
     align-items: center;
   }
+  .seg { display: inline-flex; background: var(--fill); border-radius: 8px; padding: 2px; }
+  .seg button { border: 0; background: transparent; padding: 4px 10px; border-radius: 6px; font: inherit; font-size: 13px; color: var(--label); cursor: pointer; }
+  .seg button.on { background: var(--elevated); box-shadow: var(--shadow-sm); font-weight: 600; }
   .error {
     color: var(--red);
     margin: 8px 0 0;

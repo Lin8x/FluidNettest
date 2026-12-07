@@ -5,6 +5,13 @@ import type { Transport, SyncStore } from "./engine";
 import type { Op } from "./ops";
 
 export class AuthError extends Error {}
+/** The password was right; the account also needs a two-step code. */
+export class TwoFactorNeeded extends Error {}
+
+export interface TwoFactorSetup {
+  secret: string;
+  uri: string;
+}
 
 export interface ServerInfo {
   name: string;
@@ -73,7 +80,9 @@ export class Server {
     }
     if (res.status === 204) return undefined as T;
     const data = await res.json().catch(() => ({}));
+    if (res.status === 401 && data.twofa) throw new TwoFactorNeeded(data.error ?? "Enter your two-step code.");
     if (res.status === 401 && this.token) throw new AuthError(data.error ?? "This device was signed out.");
+    if (res.status === 404 && path.startsWith("/api/v1/") && !data.error) throw new Error("This server is too old for that. Update it first.");
     if (!res.ok) throw new Error(data.error ?? `The server answered ${res.status}.`);
     return data as T;
   }
@@ -84,8 +93,33 @@ export class Server {
   signup(name: string, password: string, device: string) {
     return this.call<Session>("POST", "/api/v1/auth/signup", { name, password, device });
   }
-  login(name: string, password: string, device: string) {
-    return this.call<Session>("POST", "/api/v1/auth/login", { name, password, device });
+  login(name: string, password: string, device: string, code = "") {
+    return this.call<Session>("POST", "/api/v1/auth/login", { name, password, device, code });
+  }
+  /** Links this device with a one-time pairing code from another signed-in device. */
+  pair(code: string, device: string) {
+    return this.call<Session>("POST", "/api/v1/auth/pair", { code, device });
+  }
+  createPairing() {
+    return this.call<{ code: string; expires: number }>("POST", "/api/v1/pairing");
+  }
+  twoFactor() {
+    return this.call<{ enabled: boolean; recoveryCodesLeft: number }>("GET", "/api/v1/auth/2fa");
+  }
+  twoFactorSetup() {
+    return this.call<TwoFactorSetup>("POST", "/api/v1/auth/2fa/setup");
+  }
+  twoFactorEnable(code: string) {
+    return this.call<{ recoveryCodes: string[] }>("POST", "/api/v1/auth/2fa/enable", { code });
+  }
+  twoFactorDisable(password: string, code: string) {
+    return this.call<void>("POST", "/api/v1/auth/2fa/disable", { password, code });
+  }
+  twoFactorRecovery(password: string, code: string) {
+    return this.call<{ recoveryCodes: string[] }>("POST", "/api/v1/auth/2fa/recovery", { password, code });
+  }
+  revokeOthers() {
+    return this.call<{ revoked: number }>("DELETE", "/api/v1/devices/others");
   }
   sso(device: string) {
     return this.call<Session>("POST", "/api/v1/auth/sso", { device });

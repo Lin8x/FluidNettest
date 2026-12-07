@@ -101,10 +101,30 @@ docker exec -e FNT_PASSWORD='…' fluidnettest /fluidnettest-server user add sam
 docker exec -it fluidnettest /fluidnettest-server user passwd sam
 docker exec fluidnettest /fluidnettest-server device list sam
 docker exec fluidnettest /fluidnettest-server device revoke sam <id>
+docker exec fluidnettest /fluidnettest-server user reset-2fa sam    # locked out of two-step sign-in
 docker exec fluidnettest /fluidnettest-server backup /data/backup.db   # consistent copy while running
 ```
 
-People can see and sign out their own devices in *Settings > Sync > Linked devices*.
+People can see and sign out their own devices in *Settings › Agent and sync › Linked devices*,
+including "Sign out all other devices".
+
+### Linking more devices
+
+Sign in once with a name and password, then link every other device with a **pairing code**: on a
+linked device, *Settings › Agent and sync › Link another device* shows the address and a code like
+`K7QM-4XRT`. On the new device, choose *Use a pairing code* and enter them with the same sync
+passphrase. A code works once, for 10 minutes, and is stored only as a hash. Each device gets its
+own token, so linking one never signs out another. Scanning a QR code and finding servers nearby
+on the network are planned; for now, type the address and code.
+
+### Two-step sign-in
+
+*Settings › Agent and sync › Two-step sign-in* adds a code from an authenticator app (TOTP,
+6 digits, 30 seconds) to password sign-ins. Setup shows the key in groups of 4 and an
+`otpauth://` link, then gives 10 one-time recovery codes (stored as hashes). Each code works once,
+and one step of clock drift is allowed. Linked devices use their own tokens and are never asked
+for codes. Turning it off needs the password and a code. If someone loses their phone and their
+recovery codes, an admin runs `fluidnettest-server user reset-2fa NAME`.
 
 Back up the `/data` volume (or the file the `backup` command writes). Everything else can be
 recreated.
