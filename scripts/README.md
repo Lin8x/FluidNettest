@@ -20,7 +20,8 @@ Plain bash scripts for testing and releasing. Run them from anywhere.
 | `./scripts/docker.sh [up\|pull\|down\|logs\|test]` | Run or smoke-test the container |
 | `./scripts/backup-it.sh [--keep]` | Test S3, WebDAV, SFTP and FTP backups against servers in Docker |
 | `./scripts/version.sh [x.y.z\|patch\|minor\|major]` | Show or set the version everywhere |
-| `./scripts/release.sh [version] [--dry]` | Ship a release in one step: checks, version bump, changelog, tag, push, then waits for GitHub to build and publish it |
+| `./scripts/release.sh [version] [--dry]` | Ship a release in one step from a clean `main`: pulls (fast-forward only), checks, version bump, changelog, tag, push, waits for GitHub to build and publish it, then shows the status |
+| `./scripts/status.sh [--json] [--no-fetch]` | Read-only overview: your checkout, main on GitHub, the latest release and its files, and what's waiting to be released |
 | `./scripts/verify.sh FILE` | Check a release file against the signed `SHA256SUMS` |
 | `./scripts/keys.sh` | Create the release, updater and Android signing keys (maintainers, once) |
 | `./scripts/install.sh`, `install.ps1` | The one-line installers published with each release |

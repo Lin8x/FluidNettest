@@ -60,6 +60,35 @@ export function assetNames(platform, arch) {
   };
 }
 
+/**
+ * Every file a complete release has, in one place: status.sh checks releases against it.
+ * `downloads` are the apps; `verification` are the checksums, signatures and update metadata.
+ */
+export function expectedAssets() {
+  const downloads = [];
+  const verification = ["SHA256SUMS", "SHA256SUMS.asc", "BINARIES.sha256", "latest.json", "FluidNettest-sbom.spdx.json"];
+  const signed = (f) => {
+    downloads.push(f);
+    verification.push(f + ".sig");
+  };
+  const mac = assetNames("macos");
+  downloads.push(mac.dmg);
+  signed(mac.app);
+  for (const arch of ["x86_64", "aarch64"]) {
+    const w = assetNames("windows", arch);
+    signed(w.nsis);
+    downloads.push(w.portable);
+    if (arch === "x86_64") signed(w.msi);
+    const l = assetNames("linux", arch);
+    signed(l.appimage);
+    signed(l.deb);
+    signed(l.rpm);
+    downloads.push(l.tarball);
+  }
+  downloads.push("FluidNettest.apk", "FluidNettest-iOS.ipa", "FluidNettest-iOS-Xcode.zip", "FluidNettest-web.zip", "install.sh", "install.ps1", "io.github.lin8x.fluidnettest.metainfo.xml");
+  return { downloads, verification };
+}
+
 /** Keys the Tauri updater looks up in latest.json: {os}-{arch}-{bundle} and {os}-{arch}. */
 function updaterKeys(platform, arch, bundle) {
   const osName = { macos: "darwin", windows: "windows", linux: "linux" }[platform];
@@ -239,5 +268,9 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   if (cmd === "bundle") bundle();
   else if (cmd === "metadata") metadata();
   else if (cmd === "altstore") altstore();
-  else die("Usage: release-assets.mjs bundle|metadata [options]");
+  else if (cmd === "expected") {
+    const e = expectedAssets();
+    if (args.includes("--json")) console.log(JSON.stringify(e));
+    else for (const [kind, list] of Object.entries(e)) for (const f of list) console.log(`${kind}\t${f}`);
+  } else die("Usage: release-assets.mjs bundle|metadata|altstore|expected [options]");
 }

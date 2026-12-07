@@ -14,7 +14,7 @@ Discover devices, scan ports, check TLS, DNS, web and email security, manage ser
 
 <br>
 
-<a href="#android"><img src="docs/images/get-android.svg" height="56" alt="Get it for Android"></a> <a href="#windows"><img src="docs/images/get-windows.svg" height="56" alt="Get it for Windows"></a> <a href="#mac"><img src="docs/images/get-mac.svg" height="56" alt="Get it for macOS"></a><br><a href="#linux"><img src="docs/images/get-linux.svg" height="56" alt="Get it for Linux"></a> <a href="#iphone-and-ipad"><img src="docs/images/get-iphone.svg" height="56" alt="Get it for iPhone and iPad"></a> <a href="#docker-and-self-hosting"><img src="docs/images/get-docker.svg" height="56" alt="Run it with Docker"></a>
+<a href="#android"><img src="docs/images/get-android.svg" height="56" alt="Get it for Android"></a> <a href="#windows"><img src="docs/images/get-windows.svg" height="56" alt="Get it for Windows"></a> <a href="#mac"><img src="docs/images/get-mac.svg" height="56" alt="Get it for macOS"></a><br><a href="#linux"><img src="docs/images/get-linux.svg" height="56" alt="Get it for Linux"></a> <a href="#iphone-and-ipad"><img src="docs/images/get-iphone.svg" height="56" alt="Get it for iPhone and iPad"></a> <a href="#docker-and-self-hosting"><img src="docs/images/get-docker.svg" height="56" alt="Run it with Docker"></a><br><a href="https://github.com/Lin8x/FluidNettest/releases"><img src="docs/images/get-releases.svg" height="56" alt="All releases and downloads"></a>
 
 </div>
 
@@ -102,6 +102,8 @@ Free. No account. No ads. File names stay the same in every release, so these li
   <a href="#iphone-and-ipad"><img src="docs/images/get-iphone.svg" height="60" alt="Get it for iPhone and iPad"></a>
   <a href="#web-app-pwa"><img src="docs/images/get-web.svg" height="60" alt="The web app files"></a>
   <a href="#docker-and-self-hosting"><img src="docs/images/get-docker.svg" height="60" alt="Run it with Docker"></a>
+  <br>
+  <a href="https://github.com/Lin8x/FluidNettest/releases"><img src="docs/images/get-releases.svg" height="60" alt="All releases and downloads"></a>
 </p>
 
 Or with a package manager or app store:
