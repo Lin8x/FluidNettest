@@ -3,6 +3,7 @@
 // The workspace is saved encrypted: in the desktop and mobile app through the OS keychain
 // (src-tauri: workspace_save), in the browser with the device key (src/backup/vault.ts).
 
+import { appLock, lockUi } from "./lock.svelte";
 import { newProject, sha256, uid, validateProject, inScope, type FindingRec, type ProjectFile, type ProjectKind, type Severity } from "../core/project";
 import { mergeSeen, sortDevices, type Seen } from "../core/devices";
 import { ACTIVE_TOOLS, runTool } from "../core/api";
@@ -334,6 +335,7 @@ class AppState {
   // ------------------------------------------------------------ persistence
 
   async load() {
+    if (lockUi.locked) return; // the lock screen calls load() again once unlocked
     try {
       let text: string | null = null;
       if (isTauri) {
@@ -343,6 +345,7 @@ class AppState {
         const stored = localStorage.getItem(LS_KEY);
         text = stored && vaultAvailable() ? await openSealed(stored) : stored;
       }
+      if (text) text = appLock.open(text);
       if (text) {
         const w = JSON.parse(text) as Workspace;
         const projects = this.ensureIds((w.projects ?? []).map(validateProject));
@@ -367,10 +370,11 @@ class AppState {
   }
 
   async save() {
-    if (!this.loaded) return;
+    if (!this.loaded || lockUi.locked) return; // stays dirty and saves after unlocking
     const w: Workspace = { format: "fluidnettest-workspace", version: 1, current: this.currentId, projects: ($state.snapshot(this.projects) as ProjectFile[]).filter((p) => !isTemp(p)), history: this.history.slice(0, 300) };
-    const text = JSON.stringify(w);
+    let text = JSON.stringify(w);
     try {
+      text = appLock.seal(text);
       if (isTauri) {
         const { invoke } = await import("@tauri-apps/api/core");
         await invoke("workspace_save", { data: text });

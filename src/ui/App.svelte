@@ -14,6 +14,8 @@
   import Palette from "./components/Palette.svelte";
   import Toasts from "./components/Toasts.svelte";
   import WelcomeUpdate from "./components/WelcomeUpdate.svelte";
+  import LockScreen from "./components/LockScreen.svelte";
+  import { lockUi } from "./lock.svelte";
   import Projects from "./views/Projects.svelte";
   import Overview from "./views/Overview.svelte";
   import Device from "./views/Device.svelte";
@@ -125,6 +127,8 @@
 
   onMount(() => {
     window.addEventListener("popstate", fromHash);
+    lockUi.onUnlock = () => void (app.loaded ? app.dirty && app.save() : app.load());
+    lockUi.wire();
     void app.load();
 
     const timer = setInterval(() => {
@@ -296,6 +300,7 @@
   </div>
 </div>
 
+{#if lockUi.locked}<LockScreen />{/if}
 {#if app.palette}<Palette />{/if}
 
 {#if app.confirmBox}

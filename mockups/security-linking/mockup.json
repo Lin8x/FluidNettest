@@ -6,7 +6,12 @@
   "approved": "2026-12-06",
   "app_version": "0.1.2",
   "commit": "fce77b5",
-  "sources": [],
+  "sources": [
+    "src/lock/lock.ts",
+    "src/ui/lock.svelte.ts",
+    "src/ui/components/LockScreen.svelte",
+    "src/ui/components/AppLockSettings.svelte"
+  ],
   "screens": [
     "Settings › Security and privacy (from the current real screen, plus app lock: PIN or password, change it, biometric unlock, lock timing, optional erase after 10 wrong tries, recovery words)",
     "Set or change a PIN or password (live counter, the rule not met yet, common-password refusal, weak warning, type it twice, recovery words)",
@@ -20,6 +25,7 @@
     "Draft 1 (6 Dec 2026): new flows the project standard asks for; the rest of Settings stays as approved in app-overview",
     "A PIN unlocks as soon as its last digit is typed; a password needs Enter or Unlock",
     "Waits after wrong tries: 30 s after 5 misses, doubling up to 15 min",
-    "Approved by Dan on 6 Dec 2026 (\"it looks good\") at draft 1"
+    "Approved by Dan on 6 Dec 2026 (\"it looks good\") at draft 1",
+    "Built (app lock): PIN or password, change, lock timing, erase after 10, recovery words, lock screen. Not built yet: biometric unlock, the numpad when setting a PIN (a numeric keyboard is used), device linking, two-step sign-in"
   ]
 }

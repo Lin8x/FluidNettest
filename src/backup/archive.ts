@@ -157,6 +157,12 @@ function storedIterations(memoryKiB: number): number {
   }
 }
 
+/** Argon2id settings for a new key on this device: its memory size, tuned to about a second. */
+export function deviceKdfParams(): KdfParams {
+  const memoryKiB = deviceKdfMemoryKiB();
+  return { memoryKiB, iterations: storedIterations(memoryKiB), parallelism: 1 };
+}
+
 /**
  * Root keys derived from one passphrase, kept only as long as a backup run or a restore needs
  * them. Call wipe() when done. Writing uses one Argon2id salt for the whole session; every file

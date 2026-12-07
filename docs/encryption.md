@@ -35,6 +35,28 @@ or crash the app). The number of passes is tuned on each device so it takes abou
 the memory and passes are written in the header, so any device can open a backup made on another; HKDF-SHA256 with a random per-file salt gives each file its own XChaCha20-Poly1305 key,
 and a separate key ID. Every header field is authenticated. See [backup-format.md](backup-format.md).
 
+## App lock
+
+With **Settings › Security and privacy › Lock FluidNettest** on, the workspace gets one more layer
+on top of the keychain or device key: a random 256-bit data key seals it with
+**XChaCha20-Poly1305** (header `fluidnettest-locked`, version 1, key ID). That data key is wrapped
+twice, by a key **Argon2id** derives from your PIN (4 to 12 digits) or password (12 to 64
+characters), and by one derived from 12 recovery words (96 bits, from a fixed list of 256 words).
+The Argon2id settings are this device's (see Backups) and are stored next to each wrapped key.
+
+- Unlocking is unwrapping: a wrong PIN fails the authentication check, with the same work whatever
+  was typed. Nothing about the PIN is stored except its wrapped key.
+- Changing the PIN or password re-wraps the data key; the data isn't re-encrypted, and the old one
+  works until the new one is saved.
+- Wrong tries: after 5, a 30-second wait, doubling every 5 more, up to 15 minutes. The optional
+  erase (off by default) wipes this device's FluidNettest data on the 10th wrong try. These slow
+  down someone at the screen; against a copied disk, the protection is Argon2id plus the keychain
+  or device key underneath.
+- Locking forgets the data key; the lock screen asks again when the app starts, or after the
+  chosen time in the background.
+- Saved SSH passwords and keys stay in their own store (below), not under the app lock yet.
+  Fingerprint and face unlock aren't available yet.
+
 ## Saved credentials and the workspace
 
 - **Desktop:** SSH passwords and keys and the workspace are sealed with a key kept in the OS

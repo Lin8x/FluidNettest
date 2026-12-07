@@ -4,6 +4,7 @@
   import { prefs, savePrefs } from "../prefs.svelte";
   import { secrets, type SecretsProtection } from "../../backup/env";
   import SyncSettings from "../components/SyncSettings.svelte";
+  import AppLockSettings from "../components/AppLockSettings.svelte";
   import BackupDestinations from "../components/BackupDestinations.svelte";
   import AboutUpdates from "../components/AboutUpdates.svelte";
   import Icon from "../components/Icon.svelte";
@@ -18,7 +19,7 @@
     ["alerts", "Notifications and background", "pulse", "Alerts, battery and data"],
     ["agent", "Agent and sync", "cloud", "Your Agent, linked devices, sync"],
     ["backups", "Backups", "save", "Where and when, restore"],
-    ["security", "Security and privacy", "lock", "Encryption, saved passwords"],
+    ["security", "Security and privacy", "lock", "App lock, encryption, saved passwords"],
     ["integrations", "Integrations", "plug", "Cloudflare, Tailscale, Proxmox, UniFi…"],
     ["about", "About and updates", "info", "Version, updates, licenses"],
   ];
@@ -28,7 +29,7 @@
     ["alerts", "Notifications"], ["alerts", "Background work only on Wi‑Fi"], ["alerts", "Background work only while charging"],
     ["agent", "Connect an Agent"], ["agent", "Linked devices"], ["agent", "Sync now"], ["agent", "Sign out"], ["agent", "Server"],
     ["backups", "Back up now"], ["backups", "Restore"], ["backups", "Backup schedule"], ["backups", "Backup destination"], ["backups", "Local backups to keep"],
-    ["security", "Encryption"], ["security", "Saved passwords and keys"], ["security", "Telemetry"],
+    ["security", "Lock FluidNettest"], ["security", "App PIN or password"], ["security", "Recovery words"], ["security", "Encryption"], ["security", "Saved passwords and keys"], ["security", "Telemetry"],
     ["integrations", "Cloudflare"], ["integrations", "Tailscale"], ["integrations", "WireGuard"], ["integrations", "Proxmox VE"], ["integrations", "TrueNAS"], ["integrations", "Pi‑hole"], ["integrations", "UniFi"], ["integrations", "Router"],
     ["about", "Version"], ["about", "Check for updates"], ["about", "Licenses"], ["about", "Source code"],
   ];
@@ -160,9 +161,12 @@
         </div>
         <BackupDestinations />
       {:else if cat === "security"}
+        <h3 class="sub-h">App lock</h3>
+        <AppLockSettings />
+        <h3 class="sub-h">Encryption</h3>
         <div class="card">
           <dl class="kv">
-            <dt>Workspace</dt><dd>Encrypted with XChaCha20-Poly1305. Each save uses a fresh data key, wrapped by a master key held by {protection?.protection === "keychain" ? "the system keychain" : "this device"}.</dd>
+            <dt>Workspace</dt><dd>Encrypted with XChaCha20-Poly1305. Each save uses a fresh data key, wrapped by a master key held by {protection?.protection === "keychain" ? "the system keychain" : "this device"}. With the app lock on, it's sealed again with a key only your PIN, password or recovery words unwrap.</dd>
             <dt>Saved passwords and keys</dt><dd>{protection ? (protection.protection === "keychain" ? "Encrypted with a key in the system keychain." : "Kept in a file only your account can read.") : "Checking…"} {protection?.note ?? ""}</dd>
             <dt>Sync</dt><dd>End-to-end encrypted with a key from your sync passphrase (Argon2id). The server only stores ciphertext.</dd>
             <dt>Backups</dt><dd>Encrypted by default (Argon2id and XChaCha20-Poly1305), with a key ID and version header.</dd>
@@ -192,6 +196,7 @@
   .list-row.on { background: var(--accent-soft); }
   .list-row.static { cursor: default; }
   .sub { display: block; font-size: 12px; }
+  .sub-h { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--secondary); }
   .planned { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, var(--purple, #af52de) 18%, transparent); color: var(--purple, #af52de); }
   @media (max-width: 760px) {
     .cats :global(h1) { display: none; }
