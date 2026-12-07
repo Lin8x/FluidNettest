@@ -75,12 +75,24 @@ export class PasswordNeeded extends Error {
   }
 }
 
-/** 256 MiB. Iterations are tuned on each device so a key takes about a second (see KeySession). */
+/** 256 MiB on desktop. Iterations are tuned on each device so a key takes about a second (see KeySession). */
 export const KDF_MEMORY_KIB = 262144;
+/** 64 MiB on phones and in browsers, where 256 MiB can stall or crash the app. More passes make up the time. */
+export const KDF_MEMORY_KIB_LIGHT = 65536;
 const MIN_ITERATIONS = 2;
-const MAX_ITERATIONS = 10;
 const TARGET_MS = 1000;
 const ITER_KEY = "fluidnettest.kdfIterations";
+
+/** The Argon2id memory this device uses for new keys: 64 MiB on Android, iOS and the web app, else 256 MiB. */
+export function deviceKdfMemoryKiB(): number {
+  if (typeof window === "undefined") return KDF_MEMORY_KIB;
+  const native = "__TAURI_INTERNALS__" in window;
+  const mobile = /Android|iPhone|iPad|iPod/i.test(globalThis.navigator?.userAgent ?? "");
+  return native && !mobile ? KDF_MEMORY_KIB : KDF_MEMORY_KIB_LIGHT;
+}
+
+const maxIterations = (memoryKiB: number) => (memoryKiB < KDF_MEMORY_KIB ? 16 : 10);
+const iterKey = (memoryKiB: number) => (memoryKiB === KDF_MEMORY_KIB ? ITER_KEY : `${ITER_KEY}.${memoryKiB}`);
 /** Refuse absurd settings in a file, so a crafted header can't hang or crash the app. */
 const MAX_FILE_MEMORY_KIB = 4 * 1024 * 1024;
 const MAX_FILE_ITERATIONS = 64;
@@ -135,12 +147,13 @@ export async function hkdf(ikm: Uint8Array, salt: Uint8Array, info: string, leng
 const keyIdOf = async (root: Uint8Array) => hex(await hkdf(root, new Uint8Array(0), "fluidnettest-backup v3 key id", 8));
 const dataKeyOf = (root: Uint8Array, fileSalt: Uint8Array) => hkdf(root, fileSalt, "fluidnettest-backup v3 data key", 32);
 
-function storedIterations(): number {
+function storedIterations(memoryKiB: number): number {
+  const fallback = memoryKiB < KDF_MEMORY_KIB ? 4 : 3;
   try {
-    const n = Number(globalThis.localStorage?.getItem(ITER_KEY));
-    return n >= MIN_ITERATIONS && n <= MAX_ITERATIONS ? n : 3;
+    const n = Number(globalThis.localStorage?.getItem(iterKey(memoryKiB)));
+    return n >= MIN_ITERATIONS && n <= maxIterations(memoryKiB) ? n : fallback;
   } catch {
-    return 3;
+    return fallback;
   }
 }
 
@@ -158,7 +171,8 @@ export class KeySession {
     private password: string,
     params?: Partial<KdfParams>,
   ) {
-    this.params = { memoryKiB: KDF_MEMORY_KIB, iterations: storedIterations(), parallelism: 1, ...params };
+    const memoryKiB = params?.memoryKiB ?? deviceKdfMemoryKiB();
+    this.params = { memoryKiB, iterations: storedIterations(memoryKiB), parallelism: 1, ...params };
   }
 
   async root(salt: Uint8Array, p: KdfParams): Promise<Uint8Array> {
@@ -167,12 +181,12 @@ export class KeySession {
     if (hit) return hit;
     const t0 = performance.now();
     const r = await argon2idRaw(this.password, salt, p);
-    // Tune the next sessions on this device toward about a second at 256 MiB.
-    if (p.memoryKiB === KDF_MEMORY_KIB && p === this.params) {
+    // Tune the next sessions on this device toward about a second at this device's memory size.
+    if (p.memoryKiB === deviceKdfMemoryKiB() && p === this.params) {
       const per = (performance.now() - t0) / p.iterations;
-      const next = Math.min(MAX_ITERATIONS, Math.max(MIN_ITERATIONS, Math.round(TARGET_MS / Math.max(per, 1))));
+      const next = Math.min(maxIterations(p.memoryKiB), Math.max(MIN_ITERATIONS, Math.round(TARGET_MS / Math.max(per, 1))));
       try {
-        globalThis.localStorage?.setItem(ITER_KEY, String(next));
+        globalThis.localStorage?.setItem(iterKey(p.memoryKiB), String(next));
       } catch {
         /* no storage */
       }

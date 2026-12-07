@@ -6,7 +6,7 @@ import { SyncEngine } from "./engine";
 import { AuthError, IdbStore, Server, normalizeServer, type LinkedDevice, type ServerInfo } from "./http";
 import type { Conflict } from "./ops";
 import type { ProjectFile } from "../core/project";
-import { deriveSyncKey, encrypted, keyFromBytes, type SyncKey } from "./e2ee";
+import { encrypted, keyFromBytes, resolveSyncKey, sealedKid, type SyncKey } from "./e2ee";
 import { seal as sealLocal, open as openLocal, available as vaultAvailable } from "../backup/vault";
 import { logger } from "../ui/log";
 
@@ -126,7 +126,8 @@ class SyncClient {
   /** Enters the sync passphrase on a device that is signed in but doesn't have the key yet. */
   async unlock(passphrase: string) {
     if (!this.saved) throw new Error("Sign in first.");
-    this.key = await deriveSyncKey(passphrase, this.saved.server, this.saved.user);
+    const api = this.api();
+    this.key = await resolveSyncKey(passphrase, this.saved.server, this.saved.user, async () => sealedKid(await api.firstOp()));
     await this.storeKey(this.key);
     if (this.host) await this.start(this.host);
   }
@@ -164,7 +165,8 @@ class SyncClient {
     const s = how === "sso" ? await server.sso(deviceName) : how === "signup" ? await server.signup(name, password, deviceName) : await server.login(name, password, deviceName);
     this.saved = { server: server.url, token: s.token, device: s.device, user: s.user.name, admin: s.user.admin };
     if (passphrase) {
-      this.key = await deriveSyncKey(passphrase, server.url, s.user.name);
+      const authed = new Server(server.url, s.token);
+      this.key = await resolveSyncKey(passphrase, server.url, s.user.name, async () => sealedKid(await authed.firstOp()));
       await this.storeKey(this.key);
     }
     localStorage.setItem(KEY, JSON.stringify(this.saved));

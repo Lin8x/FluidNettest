@@ -64,8 +64,9 @@ integrity instead.
 5. `body = XChaCha20-Poly1305-Decrypt(key, nonce, data, aad)`.
 6. If `compression` is `gzip`, gunzip `body`. Its length must equal `size`. Decode as UTF-8.
 
-Writers choose `memoryKiB = 262144` (256 MiB), `parallelism = 1`, and `iterations` tuned on each
-device so that deriving a key takes about one second (at least 2, at most 10). Readers refuse
+Writers choose `memoryKiB = 262144` (256 MiB) in the desktop app and `65536` (64 MiB) on Android,
+iPhone and in the browser, `parallelism = 1`, and `iterations` tuned on each device so that deriving
+a key takes about one second (at least 2; at most 10 at 256 MiB or 16 at 64 MiB). Readers refuse
 files asking for more than 4 GiB or 64 passes, so a crafted header can't hang the app.
 
 ### Older formats

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MemoryStore, SyncEngine, type Transport } from "../src/sync/engine";
-import { deriveSyncKey, encrypted, openOp, sealOp, isSealed, WrongSyncKey, E2EE_TAG } from "../src/sync/e2ee";
+import { deriveSyncKey, encrypted, openOp, sealOp, isSealed, WrongSyncKey, E2EE_TAG, resolveSyncKey, sealedKid, SYNC_KDF, SYNC_KDF_V1 } from "../src/sync/e2ee";
 import type { Op } from "../src/sync/ops";
 import type { ProjectFile } from "../src/core/project";
 
@@ -58,5 +58,28 @@ describe("end-to-end encrypted sync", () => {
     expect(() => openOp({ ...sealed, lab: "L2" }, k)).toThrow(/altered/);
     expect(() => openOp(op, k)).toThrow(/unencrypted/);
     expect((sealed.value as { $e: string }).$e).toBe(E2EE_TAG);
+  });
+
+  it("keeps accounts made with the old 256 MiB settings working, and uses 64 MiB for new ones", async () => {
+    expect(SYNC_KDF.memoryKiB).toBe(65536);
+    expect(SYNC_KDF_V1.memoryKiB).toBe(262144);
+    const kdf = { current: FAST, v1: { memoryKiB: 2048, iterations: 1, parallelism: 1 } };
+    const pass = "correct horse battery staple";
+    const current = await deriveSyncKey(pass, "https://srv", "dan", kdf.current);
+    const old = await deriveSyncKey(pass, "https://srv", "dan", kdf.v1);
+    expect(old.id).not.toBe(current.id);
+    const op: Op = { id: "o1", lab: "L", entity: "host", key: "h1", field: "notes", value: "x", hlc: "000000000000001-0000-A", node: "A" };
+    // A new, empty account gets the current settings.
+    expect((await resolveSyncKey(pass, "https://srv", "dan", async () => null, kdf)).id).toBe(current.id);
+    // An account whose changes were sealed with the old key keeps using it.
+    const oldKid = sealedKid(sealOp(op, old));
+    expect((await resolveSyncKey(pass, "https://srv", "dan", async () => oldKid, kdf)).id).toBe(old.id);
+    // An account on the current settings stays on them.
+    expect((await resolveSyncKey(pass, "https://srv", "dan", async () => sealedKid(sealOp(op, current)), kdf)).id).toBe(current.id);
+    // A wrong passphrase falls through to the current key, and sync then reports it.
+    const wrong = await resolveSyncKey("wrong passphrase here", "https://srv", "dan", async () => oldKid, kdf);
+    expect(() => openOp(sealOp(op, old), wrong)).toThrow(WrongSyncKey);
+    // An unreachable server doesn't block unlocking.
+    expect((await resolveSyncKey(pass, "https://srv", "dan", async () => Promise.reject(new Error("offline")), kdf)).id).toBe(current.id);
   });
 });

@@ -103,6 +103,11 @@ export class Server {
     return this.call<void>("PATCH", `/api/v1/devices/${encodeURIComponent(id)}`, { name });
   }
 
+  /** The first stored change, to tell which key settings an account uses (see resolveSyncKey). */
+  async firstOp(): Promise<Op | undefined> {
+    return (await this.call<{ ops: Op[] }>("GET", "/api/v1/sync/pull?since=0&limit=1")).ops[0];
+  }
+
   transport(): Transport {
     return {
       push: async (ops: Op[]) => {

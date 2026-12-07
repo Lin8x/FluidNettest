@@ -2,7 +2,7 @@
 // passwords are refused, and the passphrase strength meter flags weak passphrases.
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { argon2idRaw, describeArchive, isEncrypted, KDF_MEMORY_KIB, KeySession, pack, unpack, PasswordNeeded } from "../src/backup/archive";
+import { argon2idRaw, describeArchive, deviceKdfMemoryKiB, isEncrypted, KDF_MEMORY_KIB, KDF_MEMORY_KIB_LIGHT, KeySession, pack, unpack, PasswordNeeded } from "../src/backup/archive";
 import { xchacha20poly1305 } from "@noble/ciphers/chacha.js";
 import { passphraseStrength, WEAK_BELOW } from "../src/backup/strength";
 
@@ -56,6 +56,29 @@ describe("format 3 (XChaCha20-Poly1305, Argon2id, key ID)", () => {
     expect(describeArchive(e)).toMatchObject({ version: 3, encrypted: true, alg: "XChaCha20-Poly1305", keyId: env.encryption.keyId });
     expect(e).not.toContain("Fixture");
     expect(await unpack(e, PW)).toBe(lab);
+  }, 60_000);
+
+  it("uses 64 MiB on phones and in browsers, 256 MiB in the desktop app, and still opens either", async () => {
+    const g = globalThis as { window?: unknown; navigator?: unknown };
+    const had = { window: g.window, navigator: Object.getOwnPropertyDescriptor(globalThis, "navigator") };
+    const as = (win: object, ua: string) => {
+      g.window = win;
+      Object.defineProperty(globalThis, "navigator", { value: { userAgent: ua }, configurable: true });
+      return deviceKdfMemoryKiB();
+    };
+    try {
+      expect(as({ __TAURI_INTERNALS__: {} }, "Mozilla/5.0 (X11; Linux x86_64)")).toBe(KDF_MEMORY_KIB);
+      expect(as({ __TAURI_INTERNALS__: {} }, "Mozilla/5.0 (Linux; Android 14)")).toBe(KDF_MEMORY_KIB_LIGHT);
+      expect(as({}, "Mozilla/5.0 (Windows NT 10.0)")).toBe(KDF_MEMORY_KIB_LIGHT);
+      expect(as({}, "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0)")).toBe(KDF_MEMORY_KIB_LIGHT);
+    } finally {
+      g.window = had.window;
+      if (had.navigator) Object.defineProperty(globalThis, "navigator", had.navigator);
+    }
+    // The settings travel in the header, so a 64 MiB backup opens on a 256 MiB device and back.
+    const light = await pack(lab, { compress: true, password: PW, keys: new KeySession(PW, { memoryKiB: KDF_MEMORY_KIB_LIGHT, iterations: 2 }) });
+    expect(JSON.parse(light).encryption.memoryKiB).toBe(KDF_MEMORY_KIB_LIGHT);
+    expect(await unpack(light, PW)).toBe(lab);
   }, 60_000);
 
   it("gives every file its own key, salt and nonce, even within one run", async () => {

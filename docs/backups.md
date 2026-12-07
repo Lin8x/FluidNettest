@@ -36,7 +36,7 @@ system allows, optionally only on Wi-Fi or while charging.
 - **Compress** (on for new destinations) makes `.fntbackup` files, usually a fifth of the size.
   Turn it off to keep plain `.fnt` files that any copy of FluidNettest opens directly.
 - **Encrypt** (on for new destinations) protects the backup with your passphrase:
-  XChaCha20-Poly1305 with a separate key for every file, derived by Argon2id (256 MiB, tuned to
+  XChaCha20-Poly1305 with a separate key for every file, derived by Argon2id (256 MiB on desktop, 64 MiB on phones and in the browser, tuned to
   take about a second on your device). A meter warns about weak passphrases. The passphrase is
   stored only on this device, encrypted (see below). **Without it, nobody can open these backups,
   including you**, so keep it in your password manager. Turn Encrypt off to keep unencrypted copies.

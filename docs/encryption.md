@@ -6,9 +6,12 @@ design is described here so anyone can review it.
 
 ## Sync (end to end)
 
-- **Key:** your sync passphrase goes through **Argon2id** (256 MiB memory, 3 passes) with a salt
+- **Key:** your sync passphrase goes through **Argon2id** (64 MiB memory, 4 passes) with a salt
   made from the server address and account name. Every device with the same passphrase derives the
-  same 256-bit key. The passphrase and key never leave the device.
+  same 256-bit key, so these settings are fixed for the account rather than tuned per device, and
+  are sized so phones and browsers can run them in about a second. Accounts made before v0.1.3 use
+  256 MiB and 3 passes; a device checks which key the account's existing changes were sealed with
+  and uses that one, so older accounts keep working. The passphrase and key never leave the device.
 - **Values:** every change is sealed with **XChaCha20-Poly1305** under a fresh random 192-bit nonce.
   The change's ID, engagement, record, field, clock and device are bound as associated data, so the
   server can't move a value to another field or replay it elsewhere.
@@ -26,8 +29,10 @@ The test suite checks that the server's stored data never contains the engagemen
 
 ## Backups
 
-Backups can be compressed and encrypted (format 3): Argon2id (256 MiB) turns the passphrase into a
-root key; HKDF-SHA256 with a random per-file salt gives each file its own XChaCha20-Poly1305 key,
+Backups can be compressed and encrypted (format 3): Argon2id turns the passphrase into a root key
+(256 MiB in the desktop app; 64 MiB on Android, iPhone and in the browser, where 256 MiB can stall
+or crash the app). The number of passes is tuned on each device so it takes about a second, and
+the memory and passes are written in the header, so any device can open a backup made on another; HKDF-SHA256 with a random per-file salt gives each file its own XChaCha20-Poly1305 key,
 and a separate key ID. Every header field is authenticated. See [backup-format.md](backup-format.md).
 
 ## Saved credentials and the workspace
