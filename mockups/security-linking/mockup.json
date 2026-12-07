@@ -2,10 +2,10 @@
   "name": "security-linking",
   "title": "App lock (PIN or password), linking devices to your server, two-step sign-in",
   "artifact": "https://claude.ai/artifact/LKxMMkJgPKthS47eJx5E7L",
-  "status": "draft",
-  "approved": null,
+  "status": "approved",
+  "approved": "2026-12-06",
   "app_version": "0.1.2",
-  "commit": null,
+  "commit": "fce77b5",
   "sources": [],
   "screens": [
     "Settings › Security and privacy (from the current real screen, plus app lock: PIN or password, change it, biometric unlock, lock timing, optional erase after 10 wrong tries, recovery words)",
@@ -19,6 +19,7 @@
   "notes": [
     "Draft 1 (6 Dec 2026): new flows the project standard asks for; the rest of Settings stays as approved in app-overview",
     "A PIN unlocks as soon as its last digit is typed; a password needs Enter or Unlock",
-    "Waits after wrong tries: 30 s after 5 misses, doubling up to 15 min"
+    "Waits after wrong tries: 30 s after 5 misses, doubling up to 15 min",
+    "Approved by Dan on 6 Dec 2026 (\"it looks good\") at draft 1"
   ]
 }

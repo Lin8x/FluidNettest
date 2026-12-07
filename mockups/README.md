@@ -12,7 +12,7 @@ stale, trust the real app instead, then update the mockup or mark it superseded.
 | Mockup | What it covers | Status | Approved | Link |
 | --- | --- | --- | --- | --- |
 | [app-overview](app-overview/) | The whole app, projects first: current screens plus planned features | approved | 2026-12-06 | [Open](https://claude.ai/artifact/6mjoPLTpGwkeGvSrxfWGuA) |
-| [security-linking](security-linking/) | App lock with a PIN or password, linking devices to your server (Find nearby, QR code, type it in), two-step sign-in on the server | draft | | [Open](https://claude.ai/artifact/LKxMMkJgPKthS47eJx5E7L) |
+| [security-linking](security-linking/) | App lock with a PIN or password, linking devices to your server (Find nearby, QR code, type it in), two-step sign-in on the server | approved | 2026-12-06 | [Open](https://claude.ai/artifact/LKxMMkJgPKthS47eJx5E7L) |
 
 ## How it works
 
