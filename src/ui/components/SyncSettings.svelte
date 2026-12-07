@@ -2,6 +2,9 @@
   import { sync, defaultDeviceName } from "../../sync/client.svelte";
   import { TwoFactorNeeded, type LinkedDevice, type ServerInfo } from "../../sync/http";
   import LinkDevice from "./LinkDevice.svelte";
+  import QrScanner from "./QrScanner.svelte";
+  import Icon from "./Icon.svelte";
+  import { parsePairLink } from "../../core/pairlink";
   import TwoStepSettings from "./TwoStepSettings.svelte";
   import type { Conflict } from "../../sync/ops";
   import { app } from "../state.svelte";
@@ -20,6 +23,8 @@
   let pairCode = $state("");
   let twofa = $state(false);
   let code = $state("");
+  let scanning = $state(false);
+  const canScan = typeof window !== "undefined" && "BarcodeDetector" in window && !!navigator.mediaDevices?.getUserMedia;
 
   // Served by a FluidNettest server? Then offer it straight away.
   $effect(() => {
@@ -158,8 +163,11 @@
       <div class="row"><span class="muted small">FluidNettest server {info.version}{info.sso ? " · single sign-on" : ""}{info.signup ? " · new accounts allowed" : ""}</span></div>
       {#if info.sync}<div class="row"><span class="label">Link with</span><div class="seg" role="group" aria-label="Link with">{#each [["account", "Name and password"], ["code", "Use a pairing code"]] as [k, l] (k)}<button class:on={how === k} onclick={() => { how = k as "account" | "code"; message = null; }}>{l}</button>{/each}</div></div>{/if}
     {/if}
-    {#if info && how === "code"}
-      <div class="row"><label class="label" for="sync-pair">Pairing code</label><input id="sync-pair" class="field mono" style="width:160px;text-transform:uppercase" placeholder="XXXX-XXXX" bind:value={pairCode} autocomplete="one-time-code" spellcheck="false" /></div>
+    {#if info && how === "code" && scanning}
+      <div class="row col-scan"><QrScanner onScan={(p) => { url = p.server; pairCode = p.code; scanning = false; info = null; void check(); how = "code"; }} onCancel={() => (scanning = false)} /></div>
+    {:else if info && how === "code"}
+      {#if canScan}<div class="row"><span class="label"></span><button class="btn" onclick={() => (scanning = true)}><Icon name="grid" size={15} /> Scan QR code</button></div>{/if}
+      <div class="row"><label class="label" for="sync-pair">Pairing code</label><input id="sync-pair" class="field mono" style="width:160px;text-transform:uppercase" placeholder="XXXX-XXXX" bind:value={pairCode} oninput={() => { const p = parsePairLink(pairCode); if (p) { url = p.server; pairCode = p.code; } }} autocomplete="one-time-code" spellcheck="false" /></div>
       <div class="row"><span class="muted small">On a device that's already linked: Settings › Agent and sync › Link another device. A code works once, for 10 minutes.</span></div>
       <div class="row"><label class="label" for="sync-pp2">Sync passphrase</label><input id="sync-pp2" class="field" style="width:220px" type="password" bind:value={passphrase} autocomplete="current-password" /></div>
       <div class="row"><label class="label" for="sync-dev2">This device</label><input id="sync-dev2" class="field" style="width:220px" bind:value={deviceName} /></div>
@@ -255,6 +263,7 @@
     margin-top: 16px;
     align-items: center;
   }
+  .col-scan { flex-direction: column; align-items: flex-start; gap: 8px; }
   .seg { display: inline-flex; background: var(--fill); border-radius: 8px; padding: 2px; }
   .seg button { border: 0; background: transparent; padding: 4px 10px; border-radius: 6px; font: inherit; font-size: 13px; color: var(--label); cursor: pointer; }
   .seg button.on { background: var(--elevated); box-shadow: var(--shadow-sm); font-weight: 600; }

@@ -5,6 +5,8 @@
   import { sync } from "../../sync/client.svelte";
   import { app } from "../state.svelte";
   import Icon from "./Icon.svelte";
+  import QrCode from "./QrCode.svelte";
+  import { pairLink } from "../../core/pairlink";
 
   let { onLinked }: { onLinked?: () => void } = $props();
   let pairing = $state<{ code: string; expires: number } | null>(null);
@@ -49,11 +51,12 @@
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 {:else}
   <div class="pair card">
+    {#if left}<QrCode text={pairLink({ server: sync.saved?.server ?? "", code: pairing.code })} label="Pairing QR code" />{/if}
     <strong>On the other device</strong>
     <ol class="small">
       <li>Open FluidNettest › Settings › Agent and sync</li>
-      <li>Choose <b>Use a pairing code</b></li>
-      <li>Enter the address and this code, and the same sync passphrase you use here</li>
+      <li>Choose <b>Use a pairing code</b>, then scan this QR code, or type the address and code</li>
+      <li>Enter the same sync passphrase you use here</li>
     </ol>
     <div class="kv"><span class="k">Address</span><span class="v mono">{sync.saved?.server}</span><button class="btn sm" onclick={() => copy("Address", sync.saved?.server ?? "")} aria-label="Copy address"><Icon name="copy" size={14} /></button></div>
     <div class="kv"><span class="k">Pairing code</span><span class="v mono code">{left ? pairing.code : "Expired"}</span>{#if left}<button class="btn sm" onclick={() => copy("Code", pairing!.code)} aria-label="Copy pairing code"><Icon name="copy" size={14} /></button>{/if}</div>

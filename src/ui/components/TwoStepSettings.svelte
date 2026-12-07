@@ -5,6 +5,7 @@
   import type { TwoFactorSetup } from "../../sync/http";
   import { app } from "../state.svelte";
   import Icon from "./Icon.svelte";
+  import QrCode from "./QrCode.svelte";
 
   let status = $state<{ enabled: boolean; recoveryCodesLeft: number } | null>(null);
   let unsupported = $state(false);
@@ -87,7 +88,8 @@
       </div>
     {:else if setup}
       <div class="row col">
-        <span class="muted small">Add this key to an authenticator app (Aegis, 2FAS, Google Authenticator, 1Password…), or open the link on the phone that has the app.</span>
+        <span class="muted small">Scan this with an authenticator app (Aegis, 2FAS, Google Authenticator, 1Password…), or enter the key.</span>
+        <QrCode text={setup.uri} size={176} label="Two-step sign-in QR code" />
         <div class="key mono">{groups(setup.secret)}</div>
         <div class="btns"><button class="btn sm" onclick={() => copy(setup!.secret)}><Icon name="copy" size={14} /> Copy key</button><a class="btn sm" href={setup.uri}>Open in authenticator app</a></div>
         <label class="small muted" for="tfa-code">Then enter the 6-digit code it shows</label>
