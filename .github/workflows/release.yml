@@ -336,6 +336,8 @@ jobs:
           merge-multiple: true
       - name: Installers and metadata
         run: |
+          # The Android launch check's logs are build artifacts, not release files.
+          rm -f assets/logcat.txt assets/screen.png
           fpr="$(tr -d ' \n' < docs/release-key.fingerprint)"
           sed "s/__RELEASE_FINGERPRINT__/$fpr/" scripts/install.sh > assets/install.sh
           sed "s/__RELEASE_FINGERPRINT__/$fpr/" scripts/install.ps1 > assets/install.ps1
@@ -359,7 +361,8 @@ jobs:
           export GNUPGHOME="$(mktemp -d)"
           printf '%s' "$KEY" | gpg --batch --import
           fpr="$(tr -d ' \n' < docs/release-key.fingerprint)"
-          gpg --batch --yes --pinentry-mode loopback --passphrase "$PASS" --local-user "$fpr" --armor --detach-sign -o assets/SHA256SUMS.asc assets/SHA256SUMS
+          # The passphrase goes in on a file descriptor, never as an argument (visible in the process list).
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 3<<<"$PASS" --local-user "$fpr" --armor --detach-sign -o assets/SHA256SUMS.asc assets/SHA256SUMS
           gpg --verify assets/SHA256SUMS.asc assets/SHA256SUMS
           (cd assets && sha256sum -c SHA256SUMS)
           rm -rf "$GNUPGHOME"
