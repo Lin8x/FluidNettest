@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # One command to ship a release:
-#   ./scripts/release.sh            release the version in package.json (or the next patch if it's already out)
-#   ./scripts/release.sh 1.2.0      release a specific version (or: patch, minor, major)
+#   ./scripts/release.sh            release the version in package.json, or if that's already out, the
+#                                   next one from the commits (feat: minor, fix and others: patch)
+#   ./scripts/release.sh 1.2.0      release a specific version (or: patch, minor, major, auto)
+#   node scripts/fnt.mjs changelog  preview the version and the CHANGELOG section the commits make
 #
 # It needs a clean checkout of main. It updates main with git pull --ff-only (and stops if that
 # can't be done cleanly: it never merges, resets or forces anything), installs dependencies, runs
@@ -53,7 +55,7 @@ run git fetch --tags --quiet origin
 
 if [[ -z "$target" ]]; then
   cur="$(version)"
-  if git rev-parse -q --verify "refs/tags/v$cur" >/dev/null; then target=patch; else target="$cur"; fi
+  if git rev-parse -q --verify "refs/tags/v$cur" >/dev/null; then target=auto; else target="$cur"; fi
 fi
 
 need_deps

@@ -39,8 +39,45 @@ function out(cmd) {
 const SEMVER = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 const currentVersion = () => JSON.parse(read("package.json")).version;
 
+/** Commits since the last release tag, read as Conventional Commits (feat:, fix:, perf:, ...). */
+function commitsSinceRelease() {
+  const tag = out("git describe --tags --abbrev=0 --match v[0-9]*");
+  const raw = out(`git log --format=%s%x1f%b%x1e ${tag ? `${tag}..HEAD` : "HEAD"}`) ?? "";
+  return raw
+    .split("\x1e")
+    .map((r) => r.trim())
+    .filter(Boolean)
+    .map((r) => {
+      const [subject, body = ""] = r.split("\x1f");
+      const m = /^(\w+)(?:\(([^)]*)\))?(!)?:\s*(.+)$/.exec(subject);
+      return { subject, type: m ? m[1].toLowerCase() : "other", scope: m?.[2] ?? "", text: m ? m[4] : subject, breaking: !!m?.[3] || /BREAKING[ -]CHANGE/.test(body) };
+    })
+    .filter((c) => !/^Release v\d/.test(c.subject) && !/^(Merge|Changes before the release|Publish the release public keys|Update package manifests)/.test(c.subject));
+}
+
+/** feat -> minor, fix and others -> patch, breaking -> major (minor before 1.0). */
+function autoBump(commits) {
+  if (commits.some((c) => c.breaking)) return currentVersion().startsWith("0.") ? "minor" : "major";
+  if (commits.some((c) => c.type === "feat")) return "minor";
+  return "patch";
+}
+
+/** Keep a Changelog sections made from the commits; hand-written lines under Unreleased are kept. */
+function changelogFromCommits(commits) {
+  const heads = { feat: "Added", fix: "Fixed", perf: "Changed", refactor: "Changed", other: "Changed" };
+  const groups = {};
+  for (const c of commits) {
+    const h = c.breaking ? "Changed" : heads[c.type];
+    if (!h) continue; // docs, test, chore, ci, build, style: not user-facing
+    const line = `- ${c.text.charAt(0).toUpperCase() + c.text.slice(1)}${c.breaking ? " (breaking)" : ""}`;
+    (groups[h] ??= []).push(line);
+  }
+  return ["Added", "Changed", "Fixed"].filter((h) => groups[h]).map((h) => `### ${h}\n${groups[h].join("\n")}`).join("\n\n");
+}
+
 function nextVersion(spec) {
   const cur = currentVersion();
+  if (spec === "auto") spec = autoBump(commitsSinceRelease());
   if (SEMVER.test(spec)) return spec;
   const [maj, min, pat] = cur.split("-")[0].split(".").map(Number);
   if (spec === "major") return `${maj + 1}.0.0`;
@@ -252,11 +289,11 @@ const commands = {
   },
 
   release: {
-    args: "<version|patch|minor|major>",
-    desc: "Check, bump, date the CHANGELOG, commit, tag, push. Flags: --no-push, --skip-checks",
+    args: "<version|patch|minor|major|auto>",
+    desc: "Check, bump (auto: from the commits), write the CHANGELOG from the commits, commit, tag, push. Flags: --no-push, --skip-checks",
     run(args) {
       const spec = args.find((a) => !a.startsWith("--"));
-      if (!spec) die("Usage: fnt release <x.y.z|major|minor|patch>");
+      if (!spec) die("Usage: fnt release <x.y.z|major|minor|patch|auto>");
       const v = nextVersion(spec);
       const branch = out("git rev-parse --abbrev-ref HEAD");
       if (branch !== "main") die(`Releases are cut from main (you are on ${branch}).`);
@@ -270,6 +307,13 @@ const commands = {
       if (fs.existsSync(rel("CHANGELOG.md"))) {
         const date = new Date().toISOString().slice(0, 10);
         let log = read("CHANGELOG.md");
+        // Generated from the commit messages; anything already written under Unreleased stays first.
+        const generated = changelogFromCommits(commitsSinceRelease());
+        if (generated) {
+          const m = /^## \[?Unreleased\]?.*\n([\s\S]*?)(?=^## )/im.exec(log);
+          const manual = m?.[1].trim() ?? "";
+          if (m) log = log.replace(m[0], `## [Unreleased]\n\n${[manual, generated].filter(Boolean).join("\n\n")}\n\n`);
+        }
         if (/^## \[?Unreleased\]?/im.test(log)) log = log.replace(/^## \[?Unreleased\]?.*$/im, `## [Unreleased]\n\n## [${v}] - ${date}`);
         else log = log.replace(/^(# .*\n)/, `$1\n## [${v}] - ${date}\n`);
         write("CHANGELOG.md", log);
@@ -288,6 +332,16 @@ const commands = {
       const remote = out("git remote get-url origin")?.replace(/\.git$/, "");
       console.log(green(`\n✓ Pushed v${v}. The Release workflow is building installers:`));
       if (remote?.startsWith("https://github.com/")) console.log(`  ${remote}/actions/workflows/release.yml`);
+    },
+  },
+
+  changelog: {
+    args: "",
+    desc: "Preview the next version and the CHANGELOG section the commits since the last release make",
+    run() {
+      const c = commitsSinceRelease();
+      console.log(`Next version: ${nextVersion("auto")} (${c.length} commit${c.length === 1 ? "" : "s"} since the last release)\n`);
+      console.log(changelogFromCommits(c) || "(nothing user-facing yet)");
     },
   },
 
