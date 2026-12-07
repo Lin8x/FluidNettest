@@ -24,6 +24,16 @@
       },
       "versions": [
         {
+          "version": "0.2.0",
+          "buildVersion": "2000",
+          "date": "2026-12-07",
+          "localizedDescription": "### Added\n- Camera permission for scanning pairing QR codes\n- MacOS and Windows server downloads\n- Write the changelog and pick the version from Conventional Commits\n- Find nearby, the server announces itself and apps list it\n- QR codes for pairing and two-step setup, scan to link\n- Seal saved SSH passwords, keys and backup credentials under the app lock\n- Link devices with pairing codes, two-step sign-in settings\n- Two-step sign-in, one-time pairing codes, sign out other devices\n- App lock with a PIN or password that also protects the workspace\n- Linux .deb, .rpm and tarballs with a hardened systemd service\n- Add status.sh, start releases from a clean main, Releases button\n- Use 64 MiB Argon2id on phones and in browsers\n\n### Fixed\n- Open Settings with no projects; update browser tests for the projects-first UI\n- Pass the GPG passphrase on a file descriptor, keep debug files out",
+          "downloadURL": "https://github.com/Lin8x/FluidNettest/releases/download/v0.2.0/FluidNettest-iOS.ipa",
+          "size": 6352406,
+          "minOSVersion": "17.0",
+          "sha256": "afefb6e59bbd418e243e391e867c4f093727c378e61f458c642985736264cc3f"
+        },
+        {
           "version": "0.1.2",
           "buildVersion": "1002",
           "date": "2026-12-07",
