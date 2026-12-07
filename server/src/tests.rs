@@ -31,6 +31,7 @@ fn cfg() -> Config {
         watchtower_image: "nickfedor/watchtower:latest".into(),
         release_url: String::new(),
         agent: true,
+        discovery: false,
         agent_all_users: false,
         agent_allow: vec![],
     }

@@ -43,6 +43,8 @@ pub struct Config {
     pub release_url: String,
     /// Run network tools for signed-in admins (the Agent).
     pub agent: bool,
+    /// Announce this server on the local network (mDNS, `_fluidnettest._tcp`) so apps can find it.
+    pub discovery: bool,
     /// Let every signed-in user run tools, not only admins.
     pub agent_all_users: bool,
     /// When set, active tools may only reach these networks.
@@ -118,6 +120,7 @@ impl Config {
             docker_socket: PathBuf::from(var("FNT_DOCKER_SOCKET").unwrap_or_else(|| "/var/run/docker.sock".into())),
             watchtower_image: var("FNT_WATCHTOWER_IMAGE").unwrap_or_else(|| "nickfedor/watchtower:latest".into()),
             agent: flag("FNT_AGENT", true)?,
+            discovery: flag("FNT_DISCOVERY", true)?,
             agent_all_users: var("FNT_AGENT_USERS")
                 .map(|v| v.eq_ignore_ascii_case("all"))
                 .unwrap_or(false),

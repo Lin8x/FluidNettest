@@ -835,6 +835,7 @@ dependencies = [
  "hex",
  "hmac 0.12.1",
  "http-body-util",
+ "mdns-sd",
  "rand 0.9.5",
  "reqwest",
  "rusqlite",

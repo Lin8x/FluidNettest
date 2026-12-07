@@ -62,6 +62,8 @@ says, and load it as a per-user agent (steps in the file). There's no prebuilt m
 | `FNT_WEB_DIR` | `/web` (image) | The web app's files; without it only the API is served |
 | `FNT_SYNC` | `true` | `false` turns off sync |
 | `FNT_AGENT` | `true` | The Agent: signed-in admins can run FluidNettest's tools from this server. `false` turns it off |
+| `FNT_DISCOVERY` | `true` | Announce the server on the local network so apps can *Find nearby* it (mDNS, UDP 5353) |
+| `FNT_NAME` | the host name | The name shown in *Find nearby* |
 | `FNT_AGENT_USERS` | `admins` | `all` lets every account use the Agent |
 | `FNT_AGENT_ALLOW` | (any) | Comma-separated CIDRs the Agent may touch, e.g. `192.168.1.0/24,10.0.0.0/8`. Names are resolved first, then checked |
 | `FNT_SIGNUP` | `first` | `first`: only the first account; `open`: anyone; `closed`: admins add accounts with the CLI |
@@ -114,8 +116,19 @@ Sign in once with a name and password, then link every other device with a **pai
 linked device, *Settings › Agent and sync › Link another device* shows the address and a code like
 `K7QM-4XRT`. On the new device, choose *Use a pairing code* and enter them with the same sync
 passphrase. A code works once, for 10 minutes, and is stored only as a hash. Each device gets its
-own token, so linking one never signs out another. Scanning a QR code and finding servers nearby
-on the network are planned; for now, type the address and code.
+own token, so linking one never signs out another. The linked device also shows a QR code of the
+same link (`fluidnettest://pair?u=…&c=…`) that the new device can scan where its browser has a
+built-in QR reader (Chrome and Edge, Android); otherwise type it in.
+
+### Find nearby
+
+The server announces itself on the local network with mDNS/DNS-SD (`_fluidnettest._tcp.local`,
+with its version and name; never codes or keys). In the desktop and Android apps, *Find nearby* on
+the sign-in screen lists servers on the same network (private addresses only) and fills in the
+address. It needs UDP 5353 and the server's port open on the LAN. In Docker it only reaches the
+LAN with host networking (see `compose.yaml`). Turn it off with `FNT_DISCOVERY=off`; `FNT_NAME`
+sets the name shown. Addresses found this way are plain `http://`, so the app warns you; prefer
+your server's https address where you have one. The browser version can't search the network.
 
 ### Two-step sign-in
 

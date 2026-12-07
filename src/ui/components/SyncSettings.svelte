@@ -24,6 +24,31 @@
   let twofa = $state(false);
   let code = $state("");
   let scanning = $state(false);
+  type Nearby = { name: string; version: string; port: number; addresses: string[] };
+  let nearby = $state<Nearby[] | null>(null);
+  let looking = $state(false);
+  const canFind = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+
+  async function findNearby() {
+    looking = true;
+    message = null;
+    try {
+      const { invoke } = await import("@tauri-apps/api/core");
+      nearby = await invoke<Nearby[]>("discover_servers", { timeoutMs: 3000 });
+    } catch (e) {
+      message = e instanceof Error ? e.message : String(e);
+    } finally {
+      looking = false;
+    }
+  }
+
+  function pickNearby(n: Nearby) {
+    const a = n.addresses.find((x) => !x.includes(":")) ?? `[${n.addresses[0]}]`;
+    url = `http://${a}:${n.port}`;
+    nearby = null;
+    info = null;
+    void check();
+  }
   const canScan = typeof window !== "undefined" && "BarcodeDetector" in window && !!navigator.mediaDevices?.getUserMedia;
 
   // Served by a FluidNettest server? Then offer it straight away.
@@ -158,7 +183,18 @@
       <label class="label" for="sync-url">Server</label>
       <input id="sync-url" class="field" style="width:260px" placeholder="lab.example.com" bind:value={url} onchange={() => (info = null)} autocomplete="url" />
       <button class="btn" disabled={busy || !url} onclick={check}>Check</button>
+      {#if canFind}<button class="btn" disabled={looking} onclick={findNearby}>{looking ? "Looking…" : "Find nearby"}</button>{/if}
     </div>
+    {#if nearby}
+      {#each nearby as n (n.name + n.port)}
+        <div class="row"><span class="label"></span><button class="btn plain" onclick={() => pickNearby(n)}><Icon name="server" size={15} /> {n.name} · <span class="mono">{n.addresses[0]}:{n.port}</span>{n.version ? ` · ${n.version}` : ""}</button></div>
+      {:else}
+        <div class="row"><span class="muted small">No servers found on this network. Check that the server is on the same network, that Find nearby isn't turned off on it (FNT_DISCOVERY), and that your firewall allows UDP 5353 and its port. Or type the address.</span></div>
+      {/each}
+    {/if}
+    {#if /^http:\/\//i.test(url) && !/^http:\/\/(localhost|127\.|\[::1\])/i.test(url)}
+      <div class="row"><span class="warn small">Plain http:// on your network: anyone on it could see your sign-in. Use the server's https:// address if it has one (see the self-hosting guide).</span></div>
+    {/if}
     {#if info}
       <div class="row"><span class="muted small">FluidNettest server {info.version}{info.sso ? " · single sign-on" : ""}{info.signup ? " · new accounts allowed" : ""}</span></div>
       {#if info.sync}<div class="row"><span class="label">Link with</span><div class="seg" role="group" aria-label="Link with">{#each [["account", "Name and password"], ["code", "Use a pairing code"]] as [k, l] (k)}<button class:on={how === k} onclick={() => { how = k as "account" | "code"; message = null; }}>{l}</button>{/each}</div></div>{/if}
@@ -263,6 +299,7 @@
     margin-top: 16px;
     align-items: center;
   }
+  .warn { color: var(--orange-text, #a8480b); }
   .col-scan { flex-direction: column; align-items: flex-start; gap: 8px; }
   .seg { display: inline-flex; background: var(--fill); border-radius: 8px; padding: 2px; }
   .seg button { border: 0; background: transparent; padding: 4px 10px; border-radius: 6px; font: inherit; font-size: 13px; color: var(--label); cursor: pointer; }

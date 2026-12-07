@@ -1,4 +1,5 @@
 mod backup;
+mod discover;
 mod tools;
 mod update;
 
@@ -74,6 +75,7 @@ pub fn run() {
             update::update_verify_self,
             update::update_snapshot_save,
             update::update_snapshot_load,
+            discover::discover_servers,
         ]);
 
     #[cfg(desktop)]

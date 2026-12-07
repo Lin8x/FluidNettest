@@ -2081,6 +2081,7 @@ dependencies = [
  "flate2",
  "fnt-core",
  "fnt-vault",
+ "mdns-sd",
  "pgp",
  "russh",
  "russh-sftp",

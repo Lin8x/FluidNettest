@@ -11,6 +11,7 @@
 mod api;
 mod config;
 mod db;
+mod discovery;
 mod ratelimit;
 mod totp;
 mod update;
@@ -171,6 +172,23 @@ fn serve() -> Result<(), String> {
                 "FNT_AUTH_HEADER is set but FNT_TRUSTED_PROXIES is empty, so single sign-on is ignored",
             );
         }
+        let _announcer = if cfg.discovery {
+            match discovery::announce(listen.port(), update::VERSION) {
+                Ok(a) => {
+                    log(
+                        "info",
+                        "announcing on the local network (Find nearby); FNT_DISCOVERY=off turns it off",
+                    );
+                    Some(a)
+                }
+                Err(e) => {
+                    log("warn", &format!("Find nearby is off: {e}"));
+                    None
+                }
+            }
+        } else {
+            None
+        };
         let app = api::App::new(cfg, db);
         let router = api::router(app);
         let l = tokio::net::TcpListener::bind(listen)

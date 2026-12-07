@@ -24,6 +24,7 @@ semver = "1"
 fnt-core = { path = "../crates/fnt-core" }
 hmac = "0.12"
 sha1 = "0.10"
+mdns-sd = "0.13"
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }
