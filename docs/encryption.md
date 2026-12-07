@@ -54,8 +54,9 @@ The Argon2id settings are this device's (see Backups) and are stored next to eac
   or device key underneath.
 - Locking forgets the data key; the lock screen asks again when the app starts, or after the
   chosen time in the background.
-- Saved SSH passwords and keys stay in their own store (below), not under the app lock yet.
-  Fingerprint and face unlock aren't available yet.
+- Saved SSH passwords and keys and backup credentials (below) are sealed under the same data key,
+  so they can't be read while the app is locked; scheduled backups wait until you unlock.
+- Fingerprint and face unlock aren't available yet.
 
 ## Saved credentials and the workspace
 

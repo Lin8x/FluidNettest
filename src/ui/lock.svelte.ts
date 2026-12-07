@@ -2,6 +2,7 @@
 // background, and the erase after 10 wrong tries. The crypto is in src/lock/lock.ts.
 import { AppLock, type LockAfter } from "../lock/lock";
 import { isTauri } from "./platform";
+import { forgetSecrets, resealSecrets, setSecretsLock } from "../backup/env";
 
 async function wipeAppData() {
   try {
@@ -25,6 +26,7 @@ const memory = new Map<string, string>();
 const storage = typeof localStorage !== "undefined" ? localStorage : { getItem: (k: string) => memory.get(k) ?? null, setItem: (k: string, v: string) => void memory.set(k, v), removeItem: (k: string) => void memory.delete(k) };
 
 export const appLock = new AppLock(storage, wipeAppData);
+setSecretsLock(appLock);
 
 class LockUi {
   /** True while the lock screen covers the app. */
@@ -66,6 +68,7 @@ class LockUi {
   lockNow() {
     if (!appLock.enabled) return;
     appLock.lock();
+    forgetSecrets();
     this.locked = true;
   }
 
@@ -73,6 +76,15 @@ class LockUi {
     this.locked = false;
     this.changed();
     this.onUnlock?.();
+  }
+
+  /** After the lock is turned on or off: saved passwords and keys follow it. */
+  async reseal() {
+    try {
+      await resealSecrets();
+    } catch {
+      /* nothing saved yet, or locked */
+    }
   }
 
   setAfter(after: LockAfter) {

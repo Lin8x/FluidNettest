@@ -55,6 +55,7 @@
           step.stage = "words";
           lockUi.changed();
           await app.save(); // re-saves the workspace under the lock
+          await lockUi.reseal();
         }
       } catch (e) {
         if (step) step.error = e instanceof Error ? e.message : String(e);
@@ -72,9 +73,11 @@
 
   async function turnOff() {
     if (!(await app.confirm("Turn off the app lock?", "Anyone who can open this device can then open your projects. They stay encrypted with this device's key.", "Turn off", "Cancel", true))) return;
+    await lockUi.reseal(); // read them while the key is still here
     appLock.disable();
     lockUi.changed();
     await app.save();
+    await lockUi.reseal();
     app.toast("App lock is off");
   }
 

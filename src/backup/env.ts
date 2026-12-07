@@ -40,6 +40,29 @@ let cache: Record<string, string> | null = null;
 let browserNote: string | null = null;
 let memoryOnly = false;
 
+/** The app lock, when it's on: the whole secrets map is sealed again under its data key. */
+interface SecretsLock {
+  readonly enabled: boolean;
+  readonly unlocked: boolean;
+  seal(text: string): string;
+  open(text: string): string;
+}
+let lock: SecretsLock | null = null;
+const LOCKED = "__fluidnettest_locked__";
+
+export function setSecretsLock(l: SecretsLock) {
+  lock = l;
+}
+/** Forgets decrypted secrets (when the app locks). */
+export function forgetSecrets() {
+  if (lock?.enabled) cache = null;
+}
+/** Re-saves the secrets under, or out from under, the app lock after it's turned on or off. */
+export async function resealSecrets() {
+  await loadAll();
+  await persist();
+}
+
 export interface SecretsProtection {
   protection: "keychain" | "device-key" | "file" | "memory";
   note: string | null;
@@ -47,6 +70,16 @@ export interface SecretsProtection {
 
 async function loadAll(): Promise<Record<string, string>> {
   if (cache) return cache;
+  const raw = await loadRaw();
+  if (typeof raw[LOCKED] === "string") {
+    if (!lock?.unlocked || !lock.enabled) throw new Error("FluidNettest is locked. Unlock it to use saved passwords and keys.");
+    cache = JSON.parse(lock.open(raw[LOCKED])) as Record<string, string>;
+  } else cache = raw;
+  return cache;
+}
+
+async function loadRaw(): Promise<Record<string, string>> {
+  let cache: Record<string, string> | null = null;
   if (isDesktop) cache = await native<Record<string, string>>("secrets_load");
   else {
     const raw = localStorage.getItem(LS_KEY);
@@ -71,9 +104,10 @@ async function loadAll(): Promise<Record<string, string>> {
 
 async function persist() {
   if (!cache) return;
-  if (isDesktop) await native("secrets_save", { secrets: cache });
+  const out = lock?.enabled ? { [LOCKED]: lock.seal(JSON.stringify(cache)) } : cache;
+  if (isDesktop) await native("secrets_save", { secrets: out });
   else {
-    const plain = JSON.stringify(cache);
+    const plain = JSON.stringify(out);
     localStorage.setItem(LS_KEY, vault.available() ? await vault.seal(plain) : plain);
   }
 }
