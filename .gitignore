@@ -16,3 +16,4 @@ ios/Frameworks/
 ios/FluidNettest/Generated/
 ios/*.xcodeproj/
 /release/
+/pkg/

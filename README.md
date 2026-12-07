@@ -253,6 +253,19 @@ docker run -d --name fluidnettest -p 8080:8080 -v fluidnettest-data:/data \
 
 Open <http://localhost:8080> and create the first account (it becomes the admin). For LAN discovery from the Agent, use the host's network: see the comment in [`compose.yaml`](compose.yaml). Health checks: `/healthz` and `/readyz`.
 
+**Without Docker on Linux:** install the server as a hardened systemd service from a package (amd64 or arm64), or unpack the tarball (a static binary with no dependencies):
+
+- [.deb (amd64)](https://github.com/Lin8x/FluidNettest/releases/latest/download/FluidNettest-Server-Linux-amd64.deb) · [arm64](https://github.com/Lin8x/FluidNettest/releases/latest/download/FluidNettest-Server-Linux-arm64.deb)
+- [.rpm (amd64)](https://github.com/Lin8x/FluidNettest/releases/latest/download/FluidNettest-Server-Linux-amd64.rpm) · [arm64](https://github.com/Lin8x/FluidNettest/releases/latest/download/FluidNettest-Server-Linux-arm64.rpm)
+- [tarball (amd64)](https://github.com/Lin8x/FluidNettest/releases/latest/download/FluidNettest-Server-Linux-amd64.tar.gz) · [arm64](https://github.com/Lin8x/FluidNettest/releases/latest/download/FluidNettest-Server-Linux-arm64.tar.gz)
+
+```sh
+sudo apt install ./FluidNettest-Server-Linux-amd64.deb   # or: sudo dnf install ./FluidNettest-Server-Linux-amd64.rpm
+sudo systemctl enable --now fluidnettest-server
+```
+
+On macOS, a launchd service is in [`deploy/launchd`](deploy/launchd). On Windows, use Docker Desktop for now.
+
 Ready-made setups: [Portainer](packaging/portainer/templates.json), [Unraid](packaging/unraid/fluidnettest.xml), [TrueNAS SCALE](packaging/truenas/README.md) and [CasaOS](packaging/casaos/docker-compose.yml). [Full self-hosting guide →](docs/self-hosting.md)
 
 ## Updating and uninstalling
@@ -270,6 +283,7 @@ Every version updates from inside the app: **Settings → About and updates**. I
 | One command | In the app, or run it again | The same command with `--uninstall` |
 | AltStore, SideStore | In AltStore or SideStore (the app tells you) | Like any app |
 | Web app | Reloads with the new version | Remove it like any installed web app |
+| Server .deb, .rpm | `sudo apt upgrade` or `sudo dnf upgrade` after downloading the new package | `sudo apt remove fluidnettest-server` (data in `/var/lib/fluidnettest` is kept) |
 | Docker | Shows new versions; `FNT_UPDATE=auto` lets an admin update from the app | `docker compose down` (add `-v` to delete data) |
 
 Your data is backed up before every update, and a failed update rolls back. [More about updating →](docs/updating.md)

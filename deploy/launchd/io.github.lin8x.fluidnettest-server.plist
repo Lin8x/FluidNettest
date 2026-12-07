@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- FluidNettest server as a launchd agent for your user (no admin needed).
+     Install: cp to ~/Library/LaunchAgents/, then
+       launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.github.lin8x.fluidnettest-server.plist
+     It expects the server in ~/.local/bin (build it with ./scripts/build.sh server) and the web
+     files in ~/.local/share/fluidnettest/web (./scripts/build.sh web, then copy dist/).
+     Data: ~/Library/Application Support/FluidNettest Server. See docs/self-hosting.md. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>io.github.lin8x.fluidnettest-server</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/sh</string><string>-c</string>
+    <string>export FNT_DATA="$HOME/Library/Application Support/FluidNettest Server" FNT_WEB_DIR="$HOME/.local/share/fluidnettest/web"; mkdir -p "$FNT_DATA" &amp;&amp; chmod 700 "$FNT_DATA" &amp;&amp; exec "$HOME/.local/bin/fluidnettest-server" serve</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>FNT_PORT</key><string>8080</string>
+    <key>FNT_LISTEN</key><string>127.0.0.1:8080</string>
+  </dict>
+  <key>WorkingDirectory</key><string>/tmp</string>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
+  <key>ProcessType</key><string>Background</string>
+  <key>StandardErrorPath</key><string>/tmp/fluidnettest-server.log</string>
+</dict>
+</plist>

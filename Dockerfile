@@ -63,6 +63,11 @@ FROM cross AS server-ppc64le
 FROM native AS server-s390x
 FROM server-${TARGETARCH} AS server
 
+# The server and web files on their own, for the native Linux packages (scripts/server-packages.sh).
+FROM scratch AS server-files
+COPY --from=server /out/fluidnettest-server /fluidnettest-server
+COPY --from=web /app/dist /web
+
 # The data directory, owned by the unprivileged user the server runs as.
 FROM --platform=$BUILDPLATFORM alpine:3.22 AS rootfs
 RUN mkdir -p /rootfs/data /rootfs/etc /rootfs/tmp && chown 65532:65532 /rootfs/data && chmod 1777 /rootfs/tmp \

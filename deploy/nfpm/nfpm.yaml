@@ -1,0 +1,35 @@
+# .deb and .rpm of the FluidNettest server, built by the release workflow with nfpm:
+#   ARCH=amd64 VERSION=0.2.0 nfpm package -f deploy/nfpm/nfpm.yaml -p deb -t release/
+# It expects the static binary at pkg/fluidnettest-server and the web app in pkg/web/.
+name: fluidnettest-server
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+section: net
+priority: optional
+maintainer: Lin8x <lin8x.github@gmail.com>
+vendor: Lin8x
+homepage: https://github.com/Lin8x/FluidNettest
+license: Apache-2.0
+description: |
+  FluidNettest server: the web app, end-to-end encrypted sync between your devices,
+  and an always-on Agent for scans and monitoring. Runs as a hardened systemd service.
+contents:
+  - src: ./pkg/fluidnettest-server
+    dst: /usr/bin/fluidnettest-server
+    file_info: { mode: 0755 }
+  - src: ./pkg/web/
+    dst: /usr/share/fluidnettest/web
+    type: tree
+  - src: ./deploy/systemd/fluidnettest-server.service
+    dst: /usr/lib/systemd/system/fluidnettest-server.service
+  - src: ./deploy/systemd/server.env
+    dst: /etc/fluidnettest/server.env
+    type: config|noreplace
+    file_info: { mode: 0640 }
+  - src: ./LICENSE
+    dst: /usr/share/doc/fluidnettest-server/LICENSE
+scripts:
+  postinstall: ./deploy/nfpm/postinstall.sh
+  preremove: ./deploy/nfpm/preremove.sh
+  postremove: ./deploy/nfpm/postremove.sh

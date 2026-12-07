@@ -1,0 +1,54 @@
+# FluidNettest server as a hardened systemd service.
+# Installed by the .deb and .rpm packages, or copy it to /etc/systemd/system/ from the tarball.
+# Settings: /etc/fluidnettest/server.env (see docs/self-hosting.md). Data: /var/lib/fluidnettest.
+[Unit]
+Description=FluidNettest server (web app, sync and Agent)
+Documentation=https://github.com/Lin8x/FluidNettest/blob/main/docs/self-hosting.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/fluidnettest-server serve
+Environment=FNT_DATA=/var/lib/fluidnettest FNT_WEB_DIR=/usr/share/fluidnettest/web FNT_PORT=8080 FNT_UPDATE=notify
+EnvironmentFile=-/etc/fluidnettest/server.env
+# Its own unprivileged user, created on start; data survives in StateDirectory.
+DynamicUser=yes
+StateDirectory=fluidnettest
+StateDirectoryMode=0700
+UMask=0077
+Restart=on-failure
+RestartSec=5
+# SIGTERM lets in-flight requests finish; the database is consistent at every commit.
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+# Hardening
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+[Install]
+WantedBy=multi-user.target

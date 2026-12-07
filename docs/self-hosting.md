@@ -17,8 +17,40 @@ Open `http://<host>:8080`, then *Settings > Sync > Set up*. The server address i
 create an account. The first account becomes the admin, and after that nobody else can sign up
 (`FNT_SIGNUP`). On your other devices, sign in to the same server in *Settings > Sync*.
 
-Without Docker, download the binary from a release (or `./scripts/build.sh server`) and run
-`FNT_WEB_DIR=/path/to/web FNT_DATA=/var/lib/fluidnettest fluidnettest-server`.
+### Without Docker
+
+**Linux (systemd).** Every release has `.deb` and `.rpm` packages and a tarball for amd64 and arm64
+(`FluidNettest-Server-Linux-<arch>.{deb,rpm,tar.gz}`), built from the same static binary as the
+image. The packages install:
+
+| Path | What |
+| --- | --- |
+| `/usr/bin/fluidnettest-server` | The server |
+| `/usr/share/fluidnettest/web` | The web app |
+| `/usr/lib/systemd/system/fluidnettest-server.service` | A hardened service: its own throwaway user (`DynamicUser`), read-only system, no extra privileges |
+| `/etc/fluidnettest/server.env` | Your settings (kept on upgrade) |
+| `/var/lib/fluidnettest` | Your data (kept when you remove the package) |
+
+```sh
+sudo apt install ./FluidNettest-Server-Linux-amd64.deb     # Debian, Ubuntu
+sudo dnf install ./FluidNettest-Server-Linux-amd64.rpm     # Fedora, RHEL, openSUSE (zypper)
+sudo systemctl enable --now fluidnettest-server
+journalctl -u fluidnettest-server -f                       # logs
+```
+
+Installing needs root because it sets up a system service; the server itself runs unprivileged.
+The tarball has the same files and a `README.txt` with the copy steps, for other distributions.
+Native installs don't update themselves: the server tells you about a new version, and you
+install the new package over the old one (the service restarts on its own).
+
+**macOS (launchd).** Build the server and web app (`./scripts/build.sh server` and
+`./scripts/build.sh web`), put them where
+[`deploy/launchd/io.github.lin8x.fluidnettest-server.plist`](../deploy/launchd/io.github.lin8x.fluidnettest-server.plist)
+says, and load it as a per-user agent (steps in the file). There's no prebuilt macOS server yet.
+
+**Windows.** Use Docker Desktop for now; a Windows service is planned.
+
+**Anything else.** Run `FNT_WEB_DIR=/path/to/web FNT_DATA=/path/to/data fluidnettest-server`.
 
 ## Settings
 

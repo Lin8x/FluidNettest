@@ -85,6 +85,7 @@ export function expectedAssets() {
     signed(l.rpm);
     downloads.push(l.tarball);
   }
+  for (const a of ["amd64", "arm64"]) for (const ext of ["tar.gz", "deb", "rpm"]) downloads.push(`FluidNettest-Server-Linux-${a}.${ext}`);
   downloads.push("FluidNettest.apk", "FluidNettest-iOS.ipa", "FluidNettest-iOS-Xcode.zip", "FluidNettest-web.zip", "install.sh", "install.ps1", "io.github.lin8x.fluidnettest.metainfo.xml");
   return { downloads, verification };
 }
