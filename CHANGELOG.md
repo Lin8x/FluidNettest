@@ -6,6 +6,26 @@ All notable changes to FluidNettest are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-07
+
+### Added
+- Camera permission for scanning pairing QR codes
+- MacOS and Windows server downloads
+- Write the changelog and pick the version from Conventional Commits
+- Find nearby, the server announces itself and apps list it
+- QR codes for pairing and two-step setup, scan to link
+- Seal saved SSH passwords, keys and backup credentials under the app lock
+- Link devices with pairing codes, two-step sign-in settings
+- Two-step sign-in, one-time pairing codes, sign out other devices
+- App lock with a PIN or password that also protects the workspace
+- Linux .deb, .rpm and tarballs with a hardened systemd service
+- Add status.sh, start releases from a clean main, Releases button
+- Use 64 MiB Argon2id on phones and in browsers
+
+### Fixed
+- Open Settings with no projects; update browser tests for the projects-first UI
+- Pass the GPG passphrase on a file descriptor, keep debug files out
+
 ## [0.1.2] - 2026-12-06
 
 ### Changed
