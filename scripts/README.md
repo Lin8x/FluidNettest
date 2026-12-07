@@ -18,6 +18,7 @@ Plain bash scripts for testing and releasing. Run them from anywhere.
 | `./scripts/mockup-status.sh [name...]` | Show which UI mockups in `mockups/` are current, draft, superseded or stale (exits 1 if any is stale); see [mockups/README.md](../mockups/README.md) |
 | `./scripts/size.sh` | Show the web bundle size |
 | `./scripts/server-packages.sh [--out DIR] [--from DIR]` | Build the Linux server tarballs, `.deb` and `.rpm` (amd64, arm64) from the image's static binaries |
+| `./scripts/server-native.sh [--out DIR]` | On macOS or Windows: build the server zip (with the web app) and health-check it |
 | `./scripts/docker.sh [up\|pull\|down\|logs\|test]` | Run or smoke-test the container |
 | `./scripts/backup-it.sh [--keep]` | Test S3, WebDAV, SFTP and FTP backups against servers in Docker |
 | `./scripts/version.sh [x.y.z\|patch\|minor\|major]` | Show or set the version everywhere |

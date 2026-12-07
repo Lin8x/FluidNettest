@@ -43,12 +43,19 @@ The tarball has the same files and a `README.txt` with the copy steps, for other
 Native installs don't update themselves: the server tells you about a new version, and you
 install the new package over the old one (the service restarts on its own).
 
-**macOS (launchd).** Build the server and web app (`./scripts/build.sh server` and
-`./scripts/build.sh web`), put them where
-[`deploy/launchd/io.github.lin8x.fluidnettest-server.plist`](../deploy/launchd/io.github.lin8x.fluidnettest-server.plist)
-says, and load it as a per-user agent (steps in the file). There's no prebuilt macOS server yet.
+**macOS (launchd).** Download `FluidNettest-Server-macOS.zip` (Apple silicon and Intel). Copy
+`fluidnettest-server` to `~/.local/bin` and the `web` folder to `~/.local/share/fluidnettest/web`,
+then load the included launchd agent for your user, no admin needed (steps in
+[`io.github.lin8x.fluidnettest-server.plist`](../deploy/launchd/io.github.lin8x.fluidnettest-server.plist)).
+The binary isn't notarized yet, so macOS asks once: right-click it › Open, or run
+`xattr -d com.apple.quarantine fluidnettest-server`.
 
-**Windows.** Use Docker Desktop for now; a Windows service is planned.
+**Windows.** Download `FluidNettest-Server-Windows-x64.zip`, unzip it, and run
+`install-task.ps1` in an elevated PowerShell. It copies the server to `Program Files`, keeps data in
+`C:\ProgramData\FluidNettest Server` (readable only by the server and administrators) and starts
+it at boot as a scheduled task under the low-privilege LOCAL SERVICE account, restarting it if it
+stops. `install-task.ps1 -Uninstall` removes it and keeps the data. A native Windows service is
+planned. SmartScreen may warn because the binary isn't code-signed yet.
 
 **Anything else.** Run `FNT_WEB_DIR=/path/to/web FNT_DATA=/path/to/data fluidnettest-server`.
 

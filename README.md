@@ -264,7 +264,7 @@ sudo apt install ./FluidNettest-Server-Linux-amd64.deb   # or: sudo dnf install 
 sudo systemctl enable --now fluidnettest-server
 ```
 
-On macOS, a launchd service is in [`deploy/launchd`](deploy/launchd). On Windows, use Docker Desktop for now.
+**macOS and Windows:** [FluidNettest-Server-macOS.zip](https://github.com/Lin8x/FluidNettest/releases/latest/download/FluidNettest-Server-macOS.zip) (Apple silicon and Intel, with a launchd agent) and [FluidNettest-Server-Windows-x64.zip](https://github.com/Lin8x/FluidNettest/releases/latest/download/FluidNettest-Server-Windows-x64.zip) (with `install-task.ps1`, which starts it at boot). See the [self-hosting guide](docs/self-hosting.md#without-docker).
 
 Ready-made setups: [Portainer](packaging/portainer/templates.json), [Unraid](packaging/unraid/fluidnettest.xml), [TrueNAS SCALE](packaging/truenas/README.md) and [CasaOS](packaging/casaos/docker-compose.yml). [Full self-hosting guide →](docs/self-hosting.md)
 
