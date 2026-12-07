@@ -457,3 +457,197 @@ async fn agent_runs_tools_for_admins_only_and_honours_the_allow_list() {
     .await;
     assert_eq!(s, StatusCode::NOT_FOUND);
 }
+
+fn current_code(secret: &str, offset: i64) -> String {
+    let s = crate::totp::unbase32(secret).unwrap();
+    format!(
+        "{:06}",
+        crate::totp::code_at(&s, crate::db::now() / crate::totp::STEP + offset)
+    )
+}
+
+#[tokio::test]
+async fn two_step_sign_in() {
+    let r = server(cfg(), "192.0.2.8");
+    let (_, a) = call(
+        &r,
+        "POST",
+        "/api/v1/auth/signup",
+        None,
+        Some(json!({"name":"dana","password":"correct horse","device":"Laptop"})),
+        &[],
+    )
+    .await;
+    let t = a["token"].as_str().unwrap().to_string();
+    let login = |code: &str| json!({"name":"dana","password":"correct horse","device":"Phone","code":code});
+
+    let (s, st) = call(&r, "GET", "/api/v1/auth/2fa", Some(&t), None, &[]).await;
+    assert_eq!((s, st["enabled"].clone()), (StatusCode::OK, json!(false)));
+    let (s, setup) = call(&r, "POST", "/api/v1/auth/2fa/setup", Some(&t), None, &[]).await;
+    assert_eq!(s, StatusCode::OK);
+    let secret = setup["secret"].as_str().unwrap().to_string();
+    assert!(setup["uri"]
+        .as_str()
+        .unwrap()
+        .starts_with("otpauth://totp/FluidNettest:dana?secret="));
+    // Not on until confirmed: logging in still needs only the password.
+    let (s, _) = call(&r, "POST", "/api/v1/auth/login", None, Some(login("")), &[]).await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, _) = call(
+        &r,
+        "POST",
+        "/api/v1/auth/2fa/enable",
+        Some(&t),
+        Some(json!({"code":"000000"})),
+        &[],
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    let (s, en) = call(
+        &r,
+        "POST",
+        "/api/v1/auth/2fa/enable",
+        Some(&t),
+        Some(json!({"code": current_code(&secret, 0)})),
+        &[],
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{en}");
+    let codes: Vec<String> = en["recoveryCodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c.as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(codes.len(), 10);
+
+    // Password alone now asks for a code; the right password with a wrong code fails.
+    let (s, b) = call(&r, "POST", "/api/v1/auth/login", None, Some(login("")), &[]).await;
+    assert_eq!((s, b["twofa"].clone()), (StatusCode::UNAUTHORIZED, json!(true)));
+    let (s, b) = call(
+        &r,
+        "POST",
+        "/api/v1/auth/login",
+        None,
+        Some(json!({"name":"dana","password":"wrong one!","code":"123456"})),
+        &[],
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    assert!(
+        b.get("twofa").is_none(),
+        "a wrong password mustn't reveal that 2FA is on"
+    );
+    // The code used to turn it on can't be used again; the next step's code (clock drift) works once.
+    let (s, _) = call(
+        &r,
+        "POST",
+        "/api/v1/auth/login",
+        None,
+        Some(login(&current_code(&secret, 0))),
+        &[],
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    let next = current_code(&secret, 1);
+    let (s, _) = call(&r, "POST", "/api/v1/auth/login", None, Some(login(&next)), &[]).await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, _) = call(&r, "POST", "/api/v1/auth/login", None, Some(login(&next)), &[]).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    // A recovery code works once, typed loosely.
+    let loose = codes[0].to_lowercase().replace('-', " ");
+    let (s, _) = call(&r, "POST", "/api/v1/auth/login", None, Some(login(&loose)), &[]).await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, _) = call(&r, "POST", "/api/v1/auth/login", None, Some(login(&codes[0])), &[]).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    let (_, st) = call(&r, "GET", "/api/v1/auth/2fa", Some(&t), None, &[]).await;
+    assert_eq!(st["recoveryCodesLeft"], 9);
+    // Linked devices keep working with their own token, never asked for a code.
+    let (s, _) = call(&r, "GET", "/api/v1/me", Some(&t), None, &[]).await;
+    assert_eq!(s, StatusCode::OK);
+    // Turning it off needs the password and a code.
+    let (s, _) = call(
+        &r,
+        "POST",
+        "/api/v1/auth/2fa/disable",
+        Some(&t),
+        Some(json!({"password":"correct horse","code":"111111"})),
+        &[],
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    let (s, _) = call(
+        &r,
+        "POST",
+        "/api/v1/auth/2fa/disable",
+        Some(&t),
+        Some(json!({"password":"correct horse","code": codes[1]})),
+        &[],
+    )
+    .await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    let (s, _) = call(&r, "POST", "/api/v1/auth/login", None, Some(login("")), &[]).await;
+    assert_eq!(s, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn pairing_codes_and_revoking() {
+    let r = server(cfg(), "192.0.2.9");
+    let (_, a) = call(
+        &r,
+        "POST",
+        "/api/v1/auth/signup",
+        None,
+        Some(json!({"name":"dana","password":"correct horse","device":"Laptop"})),
+        &[],
+    )
+    .await;
+    let t = a["token"].as_str().unwrap().to_string();
+    let (s, p) = call(&r, "POST", "/api/v1/pairing", Some(&t), None, &[]).await;
+    assert_eq!(s, StatusCode::OK);
+    let code = p["code"].as_str().unwrap().to_string();
+    assert!(p["expires"].as_i64().unwrap() > crate::db::now() + 590);
+    let (s, _) = call(
+        &r,
+        "POST",
+        "/api/v1/auth/pair",
+        None,
+        Some(json!({"code":"AAAA-AAAA","device":"Phone"})),
+        &[],
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    let (s, ph) = call(
+        &r,
+        "POST",
+        "/api/v1/auth/pair",
+        None,
+        Some(json!({"code": code.to_lowercase(), "device":"Phone"})),
+        &[],
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{ph}");
+    assert_eq!(ph["user"]["name"], "dana");
+    let tp = ph["token"].as_str().unwrap().to_string();
+    // Once only.
+    let (s, _) = call(
+        &r,
+        "POST",
+        "/api/v1/auth/pair",
+        None,
+        Some(json!({"code": code, "device":"Tablet"})),
+        &[],
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    // Linking a second device never replaced the first.
+    let (_, d) = call(&r, "GET", "/api/v1/devices", Some(&t), None, &[]).await;
+    assert_eq!(d["devices"].as_array().unwrap().len(), 2);
+    // Sign out all other devices: the phone is cut off at once, the laptop stays.
+    let (s, n) = call(&r, "DELETE", "/api/v1/devices/others", Some(&t), None, &[]).await;
+    assert_eq!((s, n["revoked"].clone()), (StatusCode::OK, json!(1)));
+    let (s, _) = call(&r, "GET", "/api/v1/me", Some(&tp), None, &[]).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    let (s, _) = call(&r, "GET", "/api/v1/me", Some(&t), None, &[]).await;
+    assert_eq!(s, StatusCode::OK);
+}

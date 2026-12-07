@@ -3,7 +3,7 @@
 //   fluidnettest-server [serve]            run the server (the default)
 //   fluidnettest-server healthcheck        exit 0 when the server answers (for Docker)
 //   fluidnettest-server user add NAME [--admin]   (password from FNT_PASSWORD or stdin)
-//   fluidnettest-server user list | passwd NAME | delete NAME
+//   fluidnettest-server user list | passwd NAME | reset-2fa NAME | delete NAME
 //   fluidnettest-server device list NAME | revoke NAME ID
 //   fluidnettest-server backup FILE        a consistent copy of the database
 //   fluidnettest-server version
@@ -12,6 +12,7 @@ mod api;
 mod config;
 mod db;
 mod ratelimit;
+mod totp;
 mod update;
 
 use std::io::BufRead;
@@ -102,6 +103,10 @@ fn admin(a: &[&str]) -> Result<(), String> {
         ["user", "passwd", name] => {
             db.set_password(name, &password()?).map_err(e)?;
             println!("Changed the password for {name}");
+        }
+        ["user", "reset-2fa", name] => {
+            db.totp_reset(name).map_err(e)?;
+            println!("Turned off two-step sign-in for {name}. They can sign in with the password and set it up again.");
         }
         ["user", "delete", name] => {
             db.delete_user(name).map_err(e)?;

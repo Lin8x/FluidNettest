@@ -38,6 +38,10 @@
           "device": {
             "type": "string",
             "description": "A name for this device, shown in the linked devices list"
+          },
+          "code": {
+            "type": "string",
+            "description": "Two-step code (authenticator or recovery), when the account has two-step sign-in on"
           }
         }
       },
@@ -234,7 +238,7 @@
             }
           },
           "401": {
-            "description": "wrong name or password"
+            "description": "wrong name or password; or, with `twofa: true`, the password was right and a two-step code is needed"
           }
         }
       }
@@ -608,6 +612,186 @@
             "description": "The Agent is off or no such tool"
           }
         }
+      }
+    },
+    "/api/v1/auth/2fa": {
+      "get": {
+        "summary": "Two-step sign-in status: {enabled, recoveryCodesLeft}",
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/2fa/setup": {
+      "post": {
+        "summary": "Start setup: {secret (base32), uri (otpauth://)}",
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/2fa/enable": {
+      "post": {
+        "summary": "Confirm setup with a code: {recoveryCodes: [10]}, shown once",
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/2fa/disable": {
+      "post": {
+        "summary": "Turn two-step sign-in off (password and a code)",
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "type": "string"
+                  },
+                  "code": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/2fa/recovery": {
+      "post": {
+        "summary": "New recovery codes (password and a code): {recoveryCodes}",
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "type": "string"
+                  },
+                  "code": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/pairing": {
+      "post": {
+        "summary": "A one-time pairing code for linking another device: {code, expires}; valid 10 minutes, once",
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/pair": {
+      "post": {
+        "summary": "Link a device with a pairing code; returns a Session. Linked devices are never asked for two-step codes",
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "device": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/devices/others": {
+      "delete": {
+        "summary": "Sign out every other device of this account: {revoked}",
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
       }
     }
   }

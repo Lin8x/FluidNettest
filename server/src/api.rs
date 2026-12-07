@@ -63,8 +63,14 @@ impl App {
 
 pub struct ApiError(StatusCode, String);
 
+/// Sent when the password was right and the account also needs a two-step code.
+const TWOFA_NEEDED: &str = "Enter the 6-digit code from your authenticator app, or a recovery code.";
+
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
+        if self.1 == TWOFA_NEEDED {
+            return (self.0, Json(json!({ "error": self.1, "twofa": true }))).into_response();
+        }
         (self.0, Json(json!({ "error": self.1 }))).into_response()
     }
 }
@@ -74,7 +80,7 @@ impl From<db::Error> for ApiError {
         let code = match e {
             db::Error::Exists => StatusCode::CONFLICT,
             db::Error::NotFound => StatusCode::NOT_FOUND,
-            db::Error::BadPassword => StatusCode::UNAUTHORIZED,
+            db::Error::BadPassword | db::Error::BadCode => StatusCode::UNAUTHORIZED,
             db::Error::Invalid(_) => StatusCode::BAD_REQUEST,
             db::Error::Sql(_) => {
                 eprintln!(
@@ -186,6 +192,14 @@ pub fn router(app: Shared) -> Router {
         .route("/auth/login", post(login))
         .route("/auth/sso", post(sso))
         .route("/auth/logout", post(logout))
+        .route("/auth/pair", post(pair))
+        .route("/auth/2fa", get(twofa_status))
+        .route("/auth/2fa/setup", post(twofa_setup))
+        .route("/auth/2fa/enable", post(twofa_enable))
+        .route("/auth/2fa/disable", post(twofa_disable))
+        .route("/auth/2fa/recovery", post(twofa_recovery))
+        .route("/pairing", post(pairing_create))
+        .route("/devices/others", delete(revoke_others))
         .route("/me", get(me))
         .route("/devices", get(devices))
         .route("/devices/{id}", delete(revoke).patch(rename))
@@ -462,6 +476,9 @@ struct Credentials {
     password: String,
     #[serde(default)]
     device: String,
+    /// The two-step code, when the account has two-step sign-in on.
+    #[serde(default)]
+    code: String,
 }
 
 fn session(user: &User, id: String, token: String) -> Json<Value> {
@@ -504,7 +521,144 @@ async fn login(State(app): State<Shared>, Json(c): Json<Credentials>) -> ApiResu
     let db = app.db.clone();
     let r = blocking(move || {
         let user = db.check_password(&c.name, &c.password)?;
+        if db.totp_on(user.id)? {
+            if c.code.trim().is_empty() {
+                return Ok(Err(()));
+            }
+            db.totp_verify(user.id, &c.code)?;
+        }
         let (id, token) = db.add_device(user.id, &c.device)?;
+        Ok(Ok((user, id, token)))
+    })
+    .await;
+    if !matches!(r, Ok(Ok(_))) {
+        app.metrics.auth_failures.fetch_add(1, Relaxed);
+    }
+    let (user, id, token) = r?.map_err(|_| err(StatusCode::UNAUTHORIZED, TWOFA_NEEDED))?;
+    Ok(session(&user, id, token))
+}
+
+#[derive(Deserialize, Default)]
+struct CodeBody {
+    #[serde(default)]
+    code: String,
+    #[serde(default)]
+    password: String,
+    #[serde(default)]
+    device: String,
+}
+
+/// Two-step sign-in status for the signed-in account.
+async fn twofa_status(
+    State(app): State<Shared>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+) -> ApiResult<Json<Value>> {
+    let c = caller(&app, peer.ip(), &h).await?;
+    let db = app.db.clone();
+    let (on, left) = blocking(move || Ok((db.totp_on(c.user.id)?, db.recovery_codes_left(c.user.id)?))).await?;
+    Ok(Json(json!({ "enabled": on, "recoveryCodesLeft": left })))
+}
+
+/// Starts setup: a new secret to scan or type into an authenticator app.
+async fn twofa_setup(
+    State(app): State<Shared>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+) -> ApiResult<Json<Value>> {
+    let c = caller(&app, peer.ip(), &h).await?;
+    let (db, uid, name) = (app.db.clone(), c.user.id, c.user.name.clone());
+    if blocking({
+        let db = db.clone();
+        move || db.totp_on(uid)
+    })
+    .await?
+    {
+        return Err(err(
+            StatusCode::CONFLICT,
+            "two-step sign-in is already on; turn it off first",
+        ));
+    }
+    let secret = blocking(move || db.totp_begin(uid)).await?;
+    let uri = crate::totp::uri(&secret, &name, "FluidNettest");
+    Ok(Json(json!({ "secret": secret, "uri": uri })))
+}
+
+/// Confirms setup with a code; returns the 10 recovery codes, shown once.
+async fn twofa_enable(
+    State(app): State<Shared>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+    Json(b): Json<CodeBody>,
+) -> ApiResult<Json<Value>> {
+    let c = caller(&app, peer.ip(), &h).await?;
+    let db = app.db.clone();
+    let codes = blocking(move || db.totp_enable(c.user.id, &b.code)).await?;
+    Ok(Json(json!({ "recoveryCodes": codes })))
+}
+
+/// Re-checks the password and a current code (for turning it off or new recovery codes).
+async fn twofa_reauth(app: &App, c: &Caller, b: &CodeBody) -> ApiResult<()> {
+    let (db, name, uid, pw, code) = (
+        app.db.clone(),
+        c.user.name.clone(),
+        c.user.id,
+        b.password.clone(),
+        b.code.clone(),
+    );
+    blocking(move || {
+        db.check_password(&name, &pw)?;
+        db.totp_verify(uid, &code)
+    })
+    .await
+}
+
+async fn twofa_disable(
+    State(app): State<Shared>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+    Json(b): Json<CodeBody>,
+) -> ApiResult<StatusCode> {
+    let c = caller(&app, peer.ip(), &h).await?;
+    twofa_reauth(&app, &c, &b).await?;
+    let db = app.db.clone();
+    blocking(move || db.totp_disable(c.user.id)).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn twofa_recovery(
+    State(app): State<Shared>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+    Json(b): Json<CodeBody>,
+) -> ApiResult<Json<Value>> {
+    let c = caller(&app, peer.ip(), &h).await?;
+    twofa_reauth(&app, &c, &b).await?;
+    let db = app.db.clone();
+    let codes = blocking(move || db.new_recovery_codes(c.user.id)).await?;
+    Ok(Json(json!({ "recoveryCodes": codes })))
+}
+
+/// A one-time pairing code for linking another device to this account (10 minutes, once).
+async fn pairing_create(
+    State(app): State<Shared>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+) -> ApiResult<Json<Value>> {
+    sync_on(&app)?;
+    let c = caller(&app, peer.ip(), &h).await?;
+    let db = app.db.clone();
+    let (code, expires) = blocking(move || db.pairing_create(c.user.id)).await?;
+    Ok(Json(json!({ "code": code, "expires": expires })))
+}
+
+/// Links a device with a pairing code. Linked devices then use their own token, never a 2FA code.
+async fn pair(State(app): State<Shared>, Json(b): Json<CodeBody>) -> ApiResult<Json<Value>> {
+    sync_on(&app)?;
+    let db = app.db.clone();
+    let r = blocking(move || {
+        let user = db.pairing_redeem(&b.code)?;
+        let (id, token) = db.add_device(user.id, &b.device)?;
         Ok((user, id, token))
     })
     .await;
@@ -513,6 +667,18 @@ async fn login(State(app): State<Shared>, Json(c): Json<Credentials>) -> ApiResu
     }
     let (user, id, token) = r?;
     Ok(session(&user, id, token))
+}
+
+/// Signs out every other device of this account.
+async fn revoke_others(
+    State(app): State<Shared>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+) -> ApiResult<Json<Value>> {
+    let c = caller(&app, peer.ip(), &h).await?;
+    let db = app.db.clone();
+    let n = blocking(move || db.revoke_others(c.user.id, &c.device)).await?;
+    Ok(Json(json!({ "revoked": n })))
 }
 
 #[derive(Deserialize, Default)]

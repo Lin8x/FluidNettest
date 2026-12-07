@@ -12,7 +12,9 @@ use sha2::{Digest, Sha256};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-const SCHEMA_VERSION: i64 = 1;
+use crate::totp;
+
+const SCHEMA_VERSION: i64 = 2;
 
 #[derive(Clone)]
 pub struct Db(Arc<Mutex<Connection>>);
@@ -40,6 +42,8 @@ pub enum Error {
     Exists,
     NotFound,
     BadPassword,
+    /// A wrong, used or expired two-step, recovery or pairing code.
+    BadCode,
     Invalid(String),
 }
 
@@ -56,6 +60,7 @@ impl std::fmt::Display for Error {
             Error::Exists => write!(f, "that name is taken"),
             Error::NotFound => write!(f, "not found"),
             Error::BadPassword => write!(f, "wrong name or password"),
+            Error::BadCode => write!(f, "that code isn't right, or was already used or expired"),
             Error::Invalid(m) => write!(f, "{m}"),
         }
     }
@@ -148,6 +153,23 @@ impl Db {
                    id TEXT NOT NULL, body TEXT NOT NULL, UNIQUE(user_id, id));
                  CREATE INDEX ops_user_seq ON ops(user_id, seq);
                  PRAGMA user_version = 1;
+                 COMMIT;",
+            )?;
+        }
+        if v < 2 {
+            // Two-step sign-in (TOTP and hashed recovery codes) and one-time pairing codes.
+            c.execute_batch(
+                "BEGIN;
+                 ALTER TABLE users ADD COLUMN totp_secret TEXT;
+                 ALTER TABLE users ADD COLUMN totp_pending TEXT;
+                 ALTER TABLE users ADD COLUMN totp_last_step INTEGER NOT NULL DEFAULT 0;
+                 CREATE TABLE recovery_codes (
+                   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                   hash TEXT NOT NULL, PRIMARY KEY (user_id, hash));
+                 CREATE TABLE pairing_codes (
+                   hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                   expires INTEGER NOT NULL);
+                 PRAGMA user_version = 2;
                  COMMIT;",
             )?;
         }
@@ -392,6 +414,188 @@ impl Db {
                 "SELECT (SELECT count(*) FROM users), (SELECT count(*) FROM devices), (SELECT count(*) FROM ops)",
                 [],
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )?)
+        })
+    }
+
+    // ------------------------------------------------------------ two-step sign-in
+
+    pub fn totp_on(&self, user: i64) -> Result<bool> {
+        self.with(|c| {
+            Ok(
+                c.query_row("SELECT totp_secret IS NOT NULL FROM users WHERE id = ?1", [user], |r| {
+                    r.get(0)
+                })
+                .optional()?
+                .unwrap_or(false),
+            )
+        })
+    }
+
+    /// Starts setting up two-step sign-in: a new secret, used only once it's confirmed with a code.
+    pub fn totp_begin(&self, user: i64) -> Result<String> {
+        let secret = totp::new_secret();
+        self.with(|c| {
+            c.execute(
+                "UPDATE users SET totp_pending = ?1 WHERE id = ?2",
+                params![secret, user],
+            )?;
+            Ok(())
+        })?;
+        Ok(secret)
+    }
+
+    /// Confirms setup with a code from the app. Returns 10 recovery codes (stored only as hashes).
+    pub fn totp_enable(&self, user: i64, code: &str) -> Result<Vec<String>> {
+        let pending: Option<String> = self.with(|c| {
+            Ok(
+                c.query_row("SELECT totp_pending FROM users WHERE id = ?1", [user], |r| r.get(0))
+                    .optional()?
+                    .flatten(),
+            )
+        })?;
+        let secret = pending.ok_or_else(|| Error::Invalid("start setting up two-step sign-in first".into()))?;
+        let step = totp::check(&secret, code, now(), 0).ok_or(Error::BadCode)?;
+        self.with(|c| {
+            c.execute(
+                "UPDATE users SET totp_secret = totp_pending, totp_pending = NULL, totp_last_step = ?1 WHERE id = ?2",
+                params![step, user],
+            )?;
+            Ok(())
+        })?;
+        self.new_recovery_codes(user)
+    }
+
+    pub fn totp_disable(&self, user: i64) -> Result<()> {
+        self.with(|c| {
+            let tx = c.transaction()?;
+            tx.execute(
+                "UPDATE users SET totp_secret = NULL, totp_pending = NULL, totp_last_step = 0 WHERE id = ?1",
+                [user],
+            )?;
+            tx.execute("DELETE FROM recovery_codes WHERE user_id = ?1", [user])?;
+            tx.commit()?;
+            Ok(())
+        })
+    }
+
+    /// Lockout reset from the command line.
+    pub fn totp_reset(&self, name: &str) -> Result<()> {
+        let u = self.user_by_name(name)?.ok_or(Error::NotFound)?;
+        self.totp_disable(u.id)
+    }
+
+    pub fn new_recovery_codes(&self, user: i64) -> Result<Vec<String>> {
+        let codes: Vec<String> = (0..10).map(|_| totp::typable_code()).collect();
+        self.with(|c| {
+            let tx = c.transaction()?;
+            tx.execute("DELETE FROM recovery_codes WHERE user_id = ?1", [user])?;
+            for code in &codes {
+                tx.execute(
+                    "INSERT OR IGNORE INTO recovery_codes (user_id, hash) VALUES (?1, ?2)",
+                    params![user, token_hash(&totp::normalize_code(code))],
+                )?;
+            }
+            tx.commit()?;
+            Ok(())
+        })?;
+        Ok(codes)
+    }
+
+    pub fn recovery_codes_left(&self, user: i64) -> Result<i64> {
+        self.with(|c| {
+            Ok(
+                c.query_row("SELECT count(*) FROM recovery_codes WHERE user_id = ?1", [user], |r| {
+                    r.get(0)
+                })?,
+            )
+        })
+    }
+
+    /// Checks a two-step code: an authenticator code (each usable once) or a recovery code (used up).
+    pub fn totp_verify(&self, user: i64, code: &str) -> Result<()> {
+        let row: Option<(Option<String>, i64)> = self.with(|c| {
+            Ok(c.query_row(
+                "SELECT totp_secret, totp_last_step FROM users WHERE id = ?1",
+                [user],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?)
+        })?;
+        let Some((Some(secret), last)) = row else { return Ok(()) };
+        if let Some(step) = totp::check(&secret, code, now(), last) {
+            return self.with(|c| {
+                // Only moves forward, so two requests racing with the same code can't both pass.
+                match c.execute(
+                    "UPDATE users SET totp_last_step = ?1 WHERE id = ?2 AND totp_last_step < ?1",
+                    params![step, user],
+                )? {
+                    0 => Err(Error::BadCode),
+                    _ => Ok(()),
+                }
+            });
+        }
+        let h = token_hash(&totp::normalize_code(code));
+        self.with(|c| {
+            match c.execute(
+                "DELETE FROM recovery_codes WHERE user_id = ?1 AND hash = ?2",
+                params![user, h],
+            )? {
+                0 => Err(Error::BadCode),
+                _ => Ok(()),
+            }
+        })
+    }
+
+    // ------------------------------------------------------------ pairing codes
+
+    /// A one-time code that links one more device to this account, valid for 10 minutes.
+    pub fn pairing_create(&self, user: i64) -> Result<(String, i64)> {
+        let code = totp::typable_code();
+        let expires = now() + 600;
+        self.with(|c| {
+            c.execute("DELETE FROM pairing_codes WHERE expires < ?1", [now()])?;
+            c.execute(
+                "INSERT INTO pairing_codes (hash, user_id, expires) VALUES (?1, ?2, ?3)",
+                params![token_hash(&totp::normalize_code(&code)), user, expires],
+            )?;
+            Ok(())
+        })?;
+        Ok((code, expires))
+    }
+
+    /// Uses up a pairing code and returns its account. Expired, unknown and used codes all fail alike.
+    pub fn pairing_redeem(&self, code: &str) -> Result<User> {
+        let h = token_hash(&totp::normalize_code(code));
+        self.with(|c| {
+            let tx = c.transaction()?;
+            let row: Option<(i64, i64)> = tx
+                .query_row(
+                    "DELETE FROM pairing_codes WHERE hash = ?1 RETURNING user_id, expires",
+                    [&h],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .optional()?;
+            tx.commit()?;
+            let (uid, _) = row.filter(|(_, e)| *e >= now()).ok_or(Error::BadCode)?;
+            Ok(
+                c.query_row("SELECT id, name, admin FROM users WHERE id = ?1", [uid], |r| {
+                    Ok(User {
+                        id: r.get(0)?,
+                        name: r.get(1)?,
+                        admin: r.get(2)?,
+                    })
+                })?,
+            )
+        })
+    }
+
+    /// Signs out every device of an account except the current one. Returns how many.
+    pub fn revoke_others(&self, user: i64, current: &str) -> Result<usize> {
+        self.with(|c| {
+            Ok(c.execute(
+                "DELETE FROM devices WHERE user_id = ?1 AND id != ?2",
+                params![user, current],
             )?)
         })
     }
