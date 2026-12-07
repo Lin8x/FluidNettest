@@ -1,0 +1,24 @@
+{
+  "name": "security-linking",
+  "title": "App lock (PIN or password), linking devices to your server, two-step sign-in",
+  "artifact": "https://claude.ai/artifact/LKxMMkJgPKthS47eJx5E7L",
+  "status": "draft",
+  "approved": null,
+  "app_version": "0.1.2",
+  "commit": null,
+  "sources": [],
+  "screens": [
+    "Settings › Security and privacy (from the current real screen, plus app lock: PIN or password, change it, biometric unlock, lock timing, optional erase after 10 wrong tries, recovery words)",
+    "Set or change a PIN or password (live counter, the rule not met yet, common-password refusal, weak warning, type it twice, recovery words)",
+    "Lock screen (number pad or password field, tries left, growing waits, erase warning from the 7th try, biometric, forgot it)",
+    "Link to a server (Find nearby with a matching 6-digit code, Scan QR code with the camera permission asked only then, Type it in with address, pairing code and optional fingerprint; name the device; test connection)",
+    "Linked devices (connection type, last seen, rename, test connection, remove one, sign out all others; certificate-changed error)",
+    "Server admin page in a browser (sign-in, one-time setup code, two-step code, link a device with QR and typed details, find-nearby switch, linked devices, two-step setup with key in groups of 4 and 10 recovery codes)"
+  ],
+  "superseded_by": null,
+  "notes": [
+    "Draft 1 (6 Dec 2026): new flows the project standard asks for; the rest of Settings stays as approved in app-overview",
+    "A PIN unlocks as soon as its last digit is typed; a password needs Enter or Unlock",
+    "Waits after wrong tries: 30 s after 5 misses, doubling up to 15 min"
+  ]
+}
