@@ -867,6 +867,7 @@ dependencies = [
  "hickory-resolver",
  "if-addrs",
  "ipnet",
+ "libc",
  "mdns-sd",
  "reqwest",
  "russh",

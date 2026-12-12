@@ -50,7 +50,7 @@ const ascii = (d: Uint8Array, o = 0, n = d.length - o) => Array.from(d.subarray(
 
 // ---------------------------------------------------------------- file formats
 
-interface Raw {
+export interface Raw {
   time: number;
   link: number;
   data: Uint8Array;

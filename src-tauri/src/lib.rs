@@ -38,6 +38,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             startup_file,
             tools::tool,
+            tools::capture_allow,
             tools::workspace_load,
             tools::workspace_save,
             tools::term_open,

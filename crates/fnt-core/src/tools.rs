@@ -104,6 +104,31 @@ pub const TOOLS: &[Tool] = &[
         ssh: false,
     },
     Tool {
+        name: "capture_interfaces",
+        active: false,
+        ssh: false,
+    },
+    Tool {
+        name: "capture_start",
+        active: false,
+        ssh: false,
+    },
+    Tool {
+        name: "capture_poll",
+        active: false,
+        ssh: false,
+    },
+    Tool {
+        name: "capture_stop",
+        active: false,
+        ssh: false,
+    },
+    Tool {
+        name: "capture_close",
+        active: false,
+        ssh: false,
+    },
+    Tool {
         name: "ssh_exec",
         active: true,
         ssh: true,
@@ -186,6 +211,11 @@ pub async fn call(name: &str, a: Value) -> Res<Value> {
             out(json!({ "banner": crate::ports::grab(&h.host, h.port.unwrap_or(80)).await? }))
         }
         "discover" => out(crate::discover::discover(args(a)?).await?),
+        "capture_interfaces" => out(crate::capture::interfaces()),
+        "capture_start" => out(crate::capture::start(args(a)?)?),
+        "capture_poll" => out(crate::capture::poll(args(a)?)?),
+        "capture_stop" => out(crate::capture::stop(args(a)?)?),
+        "capture_close" => out(crate::capture::close(args(a)?)?),
         "local_networks" => out(crate::discover::local_networks()),
         "network_info" => out(crate::netinfo::info()),
         "public_ip" => out(crate::netinfo::public_ip().await?),

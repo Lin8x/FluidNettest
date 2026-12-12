@@ -162,6 +162,20 @@ can't do themselves, and it lets you test a network from inside it.
 - To discover devices on your LAN (mDNS, SSDP, Wake-on-LAN), run the container with the host's
   network (`network_mode: host`). Port scans and the other checks work without it. No extra
   capabilities are needed: scans use ordinary TCP connections, not raw sockets.
+- Packet capture on the Agent (the Capture tab, used by iPhone and the browser) needs a raw
+  socket. The image runs as an unprivileged user, so add `user: "0:0"` to the service (Docker
+  grants NET_RAW by default) and use `network_mode: host` to see your LAN rather than the
+  container's own traffic. With the native Linux packages, the systemd unit is locked down, so
+  allow it with `sudo systemctl edit fluidnettest-server`:
+
+  ```ini
+  [Service]
+  AmbientCapabilities=CAP_NET_RAW
+  CapabilityBoundingSet=CAP_NET_RAW
+  RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_PACKET
+  ```
+
+  Without it, the Capture tab says what's missing.
 - The API: `GET /api/v1/agent` lists the tools, `POST /api/v1/agent/tools/{name}` runs one with a
   JSON body. Both need a device token (`Authorization: Bearer ...`). See
   [openapi.json](../server/openapi.json).

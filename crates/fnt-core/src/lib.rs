@@ -11,6 +11,7 @@
 #[cfg(feature = "ssh")]
 pub mod audit;
 pub mod calc;
+pub mod capture;
 pub mod discover;
 pub mod dns;
 pub mod domain;

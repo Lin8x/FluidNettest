@@ -2,6 +2,9 @@
   import type { Packet } from "../../core/pcap";
   // Kept while the app is open, so switching tabs doesn't lose the capture.
   const cap = $state<{ name: string; packets: Packet[]; filter: string; sel: number | null; view: "packets" | "talks" | "protos" }>({ name: "", packets: [], filter: "", sel: null, view: "packets" });
+  // A live capture, kept running while you look at other tabs.
+  const live = $state<{ id: string | null; running: boolean; next: number; start: number; iface: string; error: string; dropped: number }>({ id: null, running: false, next: 0, start: 0, iface: "", error: "", dropped: 0 });
+  let timer: ReturnType<typeof setInterval> | null = null;
 </script>
 
 <script lang="ts">
@@ -9,8 +12,9 @@
   // like Wireshark, see every layer decoded with its bytes, follow a stream, and turn what's
   // worth a look into findings.
   import { app } from "../state.svelte";
-  import { compileFilter, conversations, decodeAll, followStream, hexDump, protocolStats, PcapError } from "../../core/pcap";
-  import { isTauri } from "../platform";
+  import { compileFilter, conversations, decode, decodeAll, followStream, hexDump, protocolStats, writePcap, PcapError } from "../../core/pcap";
+  import { runTool, where } from "../../core/api";
+  import { exportBytes, isTauri } from "../platform";
   import { isIOS, isMobileApp } from "../mobile";
   import Icon from "../components/Icon.svelte";
 
@@ -28,6 +32,100 @@
   const PROTO_COLOR: Record<string, string> = { DNS: "#5ac8fa", mDNS: "#5ac8fa", TCP: "#8e8e93", UDP: "#8e8e93", TLS: "#34c759", QUIC: "#30b0c7", HTTP: "#ff9500", Telnet: "#ff3b30", FTP: "#ff3b30", MQTT: "#af52de", ARP: "#a2845e", ICMP: "#5856d6", ICMPv6: "#5856d6" };
 
   let busy = $state(false);
+  // Where live capture runs: this app (desktop), or the Agent (browser, and when this system can't).
+  const engine = where("capture_start");
+  const canLive = engine === "native" ? platform === "desktop" : engine === "agent";
+  let ifaces = $state<{ name: string; addresses: string[] }[]>([]);
+  let iface = $state("");
+  let allowing = $state(false);
+  $effect(() => {
+    if (canLive && !ifaces.length) runTool<{ name: string; addresses: string[] }[]>("capture_interfaces", {}).then((l) => (ifaces = l.filter((i) => i.name !== "lo"))).catch(() => {});
+  });
+
+  const hexBytes = (h: string) => {
+    const b = new Uint8Array(h.length / 2);
+    for (let i = 0; i < b.length; i++) b[i] = parseInt(h.substr(i * 2, 2), 16);
+    return b;
+  };
+
+  let polling = false;
+  async function pollOnce() {
+    if (!live.id || polling) return;
+    polling = true;
+    try {
+      const r = await runTool<{ frames: { t: number; len: number; data: string }[]; next: number; running: boolean; error: string | null; dropped: number }>("capture_poll", { id: live.id, since: live.next });
+      if (!live.start && r.frames.length) live.start = r.frames[0].t;
+      const base = cap.packets.length;
+      const add = r.frames.map((f, i) => decode({ time: f.t, link: 1, data: hexBytes(f.data), len: f.len }, base + i + 1, live.start));
+      if (add.length) cap.packets = cap.packets.concat(add);
+      live.next = r.next;
+      live.dropped = r.dropped;
+      if (r.error) live.error = r.error;
+      if (!r.running && r.next >= live.next && !r.frames.length) finish();
+    } catch (e) {
+      live.error = String(e instanceof Error ? e.message : e);
+      finish();
+    } finally {
+      polling = false;
+    }
+  }
+
+  function finish() {
+    if (timer) clearInterval(timer);
+    timer = null;
+    live.running = false;
+    if (live.id) void runTool("capture_close", { id: live.id }).catch(() => {});
+    live.id = null;
+  }
+
+  async function startLive() {
+    live.error = "";
+    try {
+      const r = await runTool<{ id: string; iface: string }>("capture_start", { iface });
+      cap.packets = [];
+      cap.sel = null;
+      cap.name = `Live capture on ${r.iface}${engine === "agent" ? " (Agent)" : ""}`;
+      Object.assign(live, { id: r.id, running: true, next: 0, start: 0, iface: r.iface, dropped: 0 });
+      timer = setInterval(pollOnce, 1000);
+    } catch (e) {
+      live.error = String(e instanceof Error ? e.message : e);
+    }
+  }
+
+  async function stopLive() {
+    if (!live.id) return;
+    if (timer) clearInterval(timer);
+    timer = null;
+    await runTool("capture_stop", { id: live.id }).catch(() => {});
+    await pollOnce();
+    // Drain what's left, then free it.
+    for (let i = 0; i < 50 && live.id; i++) {
+      const before = live.next;
+      await pollOnce();
+      if (live.next === before) break;
+    }
+    finish();
+    app.history = [{ id: crypto.randomUUID?.() ?? String(Date.now()), tool: "Capture", target: live.iface, time: Date.now(), ok: true, summary: `${cap.packets.length} packets captured` }, ...app.history];
+  }
+
+  async function allow() {
+    allowing = true;
+    try {
+      const { invoke } = await import("@tauri-apps/api/core");
+      app.toast(await invoke<string>("capture_allow"), "success");
+      live.error = "";
+    } catch (e) {
+      app.toast(String(e), "error");
+    } finally {
+      allowing = false;
+    }
+  }
+
+  async function exportPcap() {
+    const bytes = writePcap(cap.packets.map((p) => ({ time: p.time, data: p.bytes })));
+    const name = `capture-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.pcap`;
+    await exportBytes(bytes, name, "application/vnd.tcpdump.pcap");
+  }
   let input = $state<HTMLInputElement>();
   let follow = $state<string | null>(null);
 
@@ -98,9 +196,31 @@
 
   <div class="card group">
     <div class="row">
-      <span class="label">Live capture<span class="muted sub">{SOURCE[platform]}</span></span>
-      <span class="soon" title="Live capture is the next part being built">Coming next</span>
+      <span class="label">Live capture<span class="muted sub">{engine === "agent" && platform !== "desktop" ? "On your Agent's network interface." : SOURCE[platform]}</span></span>
+      {#if live.running}
+        <span class="rec" aria-hidden="true"></span><span class="small">{cap.packets.length} packets</span>
+        <button class="btn danger" onclick={stopLive}>Stop</button>
+      {:else if canLive}
+        {#if ifaces.length}
+          <select class="field iface" bind:value={iface} aria-label="Interface">
+            <option value="">All interfaces</option>
+            {#each ifaces as i (i.name)}<option value={i.name}>{i.name}{i.addresses[0] ? ` · ${i.addresses[0]}` : ""}</option>{/each}
+          </select>
+        {/if}
+        <button class="btn primary" onclick={startLive}><Icon name="play" size={16} /> Start</button>
+      {:else if platform === "android"}
+        <span class="soon">Coming next</span>
+      {:else}
+        <button class="btn" onclick={() => app.go("settings", { settings: "agent" })}>Connect an Agent</button>
+      {/if}
     </div>
+    {#if live.error}
+      <div class="row">
+        <span class="error small grow" role="alert">{live.error}</span>
+        {#if platform === "desktop" && /permission/i.test(live.error)}<button class="btn sm primary" onclick={allow} disabled={allowing}>Allow capture</button>{/if}
+      </div>
+    {/if}
+    {#if live.dropped}<div class="row"><span class="muted small">{live.dropped.toLocaleString()} older packets were dropped to save memory.</span></div>{/if}
     <div class="row">
       <span class="label">Open a capture file<span class="muted sub">.pcap or .pcapng from this app, Wireshark, tcpdump or your router. Decoded on this device; nothing is uploaded.</span></span>
       <button class="btn primary" onclick={() => input?.click()} disabled={busy}>{#if busy}<span class="spinner light"></span>{:else}<Icon name="folder" size={16} />{/if} Open file</button>
@@ -114,7 +234,7 @@
       <p><strong>No packets yet</strong><br />Open a .pcap or .pcapng file to inspect it here.</p>
     </div>
   {:else}
-    <div class="inline"><strong class="grow">{cap.name}</strong><span class="muted small">{cap.packets.length} packets · {kb(cap.packets.reduce((n, p) => n + p.len, 0))}</span></div>
+    <div class="inline"><strong class="grow">{cap.name}</strong><span class="muted small">{cap.packets.length} packets · {kb(cap.packets.reduce((n, p) => n + p.len, 0))}</span>{#if !live.running}<button class="btn sm" onclick={exportPcap}><Icon name="download" size={14} /> Export .pcap</button>{/if}</div>
 
     {#if warnings.length}
       <div class="card note warn">
@@ -197,6 +317,9 @@
 
 <style>
   .sub { display: block; font-size: 12px; }
+  .iface { width: auto; max-width: 220px; }
+  .rec { width: 10px; height: 10px; border-radius: 50%; background: var(--red); animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: 0.3; } }
   .soon { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, var(--purple, #af52de) 18%, transparent); color: var(--purple, #af52de); white-space: nowrap; }
   .empty :global(svg) { color: var(--tertiary); }
   .searchbox.bad { box-shadow: inset 0 0 0 1.5px var(--red); }

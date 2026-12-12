@@ -42,5 +42,8 @@ flate2 = "1"
 if-addrs = "0.13"
 uniffi = { version = "0.29", optional = true }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+
 [dev-dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "io-util", "test-util"] }

@@ -167,3 +167,45 @@ pub fn term_close(terms: State<'_, Terminals>, id: String) -> Res<()> {
     terms.0.lock().unwrap().remove(&id);
     r
 }
+
+/// Linux desktop: lets this app capture packets, once. Gives its binary the raw-socket
+/// capabilities with `pkexec setcap`, which asks for your password in the system's own dialog.
+/// They apply from the next start of the app.
+#[tauri::command]
+pub async fn capture_allow() -> Res<String> {
+    #[cfg(target_os = "linux")]
+    {
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        if std::env::var_os("APPIMAGE").is_some() {
+            return Err("The AppImage can't be given capture permission because it runs from a read-only image. Install the .deb or .rpm, or capture on your Agent.".into());
+        }
+        let out = tokio::process::Command::new("pkexec")
+            .arg("setcap")
+            .arg("cap_net_raw,cap_net_admin=eip")
+            .arg(&exe)
+            .output()
+            .await
+            .map_err(|e| {
+                format!(
+                    "Couldn't ask for permission (pkexec): {e}. Run: sudo setcap cap_net_raw,cap_net_admin=eip {}",
+                    exe.display()
+                )
+            })?;
+        if !out.status.success() {
+            let msg = String::from_utf8_lossy(&out.stderr).trim().to_string();
+            return Err(if out.status.code() == Some(126) || out.status.code() == Some(127) {
+                "Permission wasn't given.".into()
+            } else {
+                format!(
+                    "setcap failed: {msg}. You can run it yourself: sudo setcap cap_net_raw,cap_net_admin=eip {}",
+                    exe.display()
+                )
+            });
+        }
+        Ok("Capture is allowed. Restart FluidNettest to start capturing.".into())
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        Err("This system doesn't need this step.".into())
+    }
+}

@@ -450,19 +450,22 @@ async fn agent_tool(
             }
         }
     }
-    crate::log(
-        "info",
-        &format!(
-            "agent tool {name} by {} targets [{}]",
-            c.user.name,
-            targets
-                .iter()
-                .take(20)
-                .map(|t| fnt_core::scope::host_of(t))
-                .collect::<Vec<_>>()
-                .join(", ")
-        ),
-    );
+    // Polling a capture happens every second; only the rest is worth a log line.
+    if name != "capture_poll" {
+        crate::log(
+            "info",
+            &format!(
+                "agent tool {name} by {} targets [{}]",
+                c.user.name,
+                targets
+                    .iter()
+                    .take(20)
+                    .map(|t| fnt_core::scope::host_of(t))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+        );
+    }
     app.metrics.tools_run.fetch_add(1, Relaxed);
     fnt_core::tools::call(&name, args)
         .await

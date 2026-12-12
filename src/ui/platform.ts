@@ -79,6 +79,23 @@ export async function exportText(text: string, filename: string, type = "text/pl
   download(text, filename, type);
 }
 
+/** Exports a binary file (a capture): a save dialog in the app, a download in the browser. */
+export async function exportBytes(bytes: Uint8Array, filename: string, type = "application/octet-stream") {
+  if (isTauri) {
+    const { save } = await import("@tauri-apps/plugin-dialog");
+    const { writeFile } = await import("@tauri-apps/plugin-fs");
+    const p = await save({ defaultPath: filename });
+    if (p) await writeFile(p, bytes);
+    return;
+  }
+  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 /** Desktop only: a project file the app was launched with, and later "open with" requests. */
 export async function onDesktopOpenFile(handler: (path: string) => void): Promise<() => void> {
   if (!isTauri) return () => {};

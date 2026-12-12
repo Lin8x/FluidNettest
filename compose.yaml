@@ -13,6 +13,8 @@ services:
     # To discover devices on your LAN (mDNS, SSDP, Wake-on-LAN broadcasts), the Agent needs the
     # host's network: uncomment this and remove "ports" above. It then listens on port 8080.
     # network_mode: host
+    # Packet capture on the Agent (Capture tab) needs a raw socket: uncomment to run as root.
+    # user: "0:0"
     environment:
       # End-to-end encrypted sync of engagements between your devices. The first account is the admin.
       FNT_SYNC: "true"

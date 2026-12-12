@@ -573,6 +573,11 @@
                 "local_networks",
                 "wol",
                 "oui",
+                "capture_interfaces",
+                "capture_start",
+                "capture_poll",
+                "capture_stop",
+                "capture_close",
                 "ssh_exec",
                 "audit_server",
                 "audit_docker"
