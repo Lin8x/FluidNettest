@@ -6,6 +6,15 @@ All notable changes to FluidNettest are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-14
+
+### Added
+- Live capture on Android through the VPN slot, no root
+- Live packet capture on Linux desktop and the Agent
+
+### Fixed
+- Scan results no longer crash the app when a port sends no banner
+
 ## [0.2.0] - 2026-12-07
 
 ### Added
