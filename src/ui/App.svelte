@@ -272,6 +272,9 @@
       {#if app.view !== "settings"}<button class="bar-btn" aria-label="Settings" onclick={() => app.go("settings")}><Icon name="gear" size={20} /></button>{/if}
     </header>
     <main class="content scroll" bind:this={scroller}>
+      <!-- One screen's bug shows an error here instead of freezing the whole app. -->
+      {#key app.view}
+      <svelte:boundary onerror={(e) => logger.error("screen failed", { view: app.view, message: String(e) })}>
       {#if !app.loaded}
         <p class="muted pad">{t("app.opening")}</p>
       {:else if app.view === "settings"}<Settings />
@@ -287,6 +290,16 @@
       {:else if app.view === "findings"}<Findings />
       {:else if app.view === "engagement"}<Engagement />
       {:else}<Settings />{/if}
+      {#snippet failed(error, reset)}
+        <div class="page"><div class="card note warn">
+          <Icon name="warning" />
+          <div class="grow"><strong>This screen ran into a problem.</strong> <span class="muted small">{String((error as Error)?.message ?? error)}</span>
+            <div class="inline" style="margin-top:8px"><button class="btn sm" onclick={reset}>Try again</button><button class="btn sm" onclick={() => app.go(inside ? "overview" : "projects")}>Go back</button></div>
+          </div>
+        </div></div>
+      {/snippet}
+      </svelte:boundary>
+      {/key}
     </main>
     {#if inside && app.view !== "settings"}
     <nav class="tabbar" aria-label="Project tabs">

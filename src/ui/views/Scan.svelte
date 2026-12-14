@@ -61,7 +61,9 @@
     clearInterval(timer);
     busy = false;
     if (rows) {
-      app.scans = [{ targets: list, preset: chosen?.title ?? "Custom", ports, started, ms: Date.now() - (runStart || started), rows }, ...app.scans].slice(0, 20);
+      // The engine leaves out empty fields (a port that said nothing has no banner).
+      const clean = rows.map((r) => ({ ...r, host: r.host ?? r.ip, service: r.service ?? "", banner: r.banner ?? "" }));
+      app.scans = [{ targets: list, preset: chosen?.title ?? "Custom", ports, started, ms: Date.now() - (runStart || started), rows: clean }, ...app.scans].slice(0, 20);
       shownIndex = 0;
       requestAnimationFrame(() => resultsEl?.scrollIntoView({ behavior: "smooth", block: "start" }));
     }
@@ -80,8 +82,8 @@
   const hostCount = $derived(groups.length);
 
   const serviceOf = (r: PortResult) =>
-    r.service || (r.banner.startsWith("HTTP/") ? "HTTP" : r.banner.startsWith("SSH-") ? "SSH" : /^220[ -]/.test(r.banner) ? "FTP or mail" : "Unknown service");
-  const isWeb = (r: PortResult) => /http/i.test(r.service) || r.banner.startsWith("HTTP/") || [80, 443, 8080, 8443, 8000, 8008, 8888, 5000, 5001, 9443].includes(r.port);
+    r.service || (r.banner?.startsWith("HTTP/") ? "HTTP" : r.banner?.startsWith("SSH-") ? "SSH" : /^220[ -]/.test(r.banner ?? "") ? "FTP or mail" : "Unknown service");
+  const isWeb = (r: PortResult) => /http/i.test(r.service ?? "") || !!r.banner?.startsWith("HTTP/") || [80, 443, 8080, 8443, 8000, 8008, 8888, 5000, 5001, 9443].includes(r.port);
   const isTls = (r: PortResult) => [443, 8443, 9443, 4443, 993, 995, 465, 636, 5001, 5986, 6443].includes(r.port) || /https|tls|ssl/i.test(r.service);
   const url = (r: PortResult) => `${isTls(r) ? "https" : "http"}://${r.host.includes(":") ? `[${r.host}]` : r.host}${(isTls(r) ? r.port === 443 : r.port === 80) ? "" : `:${r.port}`}`;
 
@@ -159,7 +161,7 @@
         <div class="tile"><strong>{hostCount}</strong><span>host{hostCount === 1 ? "" : "s"} with open ports</span></div>
       </div>
 
-      {#each riskyRows as r (r.host + r.port)}
+      {#each riskyRows as r (`${r.host}|${r.ip}|${r.port}`)}
         <div class="card risk">
           <div class="risk-head"><span class="badge sev-{RISKY[r.port][1]}">{RISKY[r.port][1]}</span><strong>{r.service || "Port " + r.port} is open on {r.host} (port {r.port})</strong></div>
           <span>{RISKY[r.port][0]} Close it, or limit it to trusted addresses.</span>
@@ -176,7 +178,7 @@
           <button class="btn sm plain" onclick={() => saveHost(rows[0].host, rows[0].ip)}>Save host</button>
         </div>
         <div class="card flush">
-          {#each rows as r (r.port)}
+          {#each rows as r, i (`${r.port}|${i}`)}
             <div class="port">
               <span class="num mono">{r.port}</span>
               <span class="svc">

@@ -56,7 +56,8 @@ export interface PortResult {
   open: boolean;
   service: string;
   ms: number;
-  banner: string;
+  /** Left out by the engine when the port said nothing. */
+  banner?: string;
 }
 
 export interface ScanRun {
