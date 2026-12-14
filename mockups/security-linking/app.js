@@ -43,7 +43,7 @@ const S = {
   mkOpen: false,
   lock: { on: true, mode: "pin", bio: true, after: "5", wipe: false, wrong: 0, until: 0, entry: "", shake: false, unlocked: false, msg: "" },
   set: null, // { kind, step: "enter" | "confirm" | "recovery", first, val, err }
-  link: { method: null, step: "choose", picked: null, typed: { addr: "", code: "", fp: "" }, err: "", name: "Pixel 8", asked: false, testing: 0 },
+  link: { addr: "", checked: false, how: "account", nearby: null, f: { name: "", pw: "", pp: "", dev: "Pixel 8", code: "" }, method: null, step: "choose", picked: null, typed: { addr: "", code: "", fp: "" }, err: "", name: "Pixel 8", asked: false, testing: 0 },
   devices: [
     { id: 1, name: "Pixel 8", type: "Android", seen: "Now", conn: "lan", status: "ok", me: true },
     { id: 2, name: "desktop-studio", type: "Linux desktop", seen: "2 hours ago", conn: "lan", status: "ok" },
@@ -69,6 +69,8 @@ function sw(act, on, dis = false) {
 function optRow(title, sub, control, first = false) {
   return `<label class="opt" ${first ? "" : 'style="border-top:.5px solid var(--separator)"'}><span class="txt"><span>${title}</span>${sub ? `<span class="sub">${sub}</span>` : ""}</span>${control}</label>`;
 }
+// Approved in draft 1 but not in the real app yet (see mockup.json).
+const planned = () => `<span class="soon" title="Approved, not built yet">Planned</span>`;
 function head(title, sub = "", backAct = "") {
   return `<div class="head">${backAct ? `<button class="icon-btn" data-act="${backAct}" aria-label="Back">${ic("chevronLeft")}</button>` : ""}<div class="titles"><h1>${title}</h1>${sub ? `<span class="muted">${sub}</span>` : ""}</div></div>`;
 }
@@ -122,11 +124,12 @@ function scrSecurity() {
   if (L.on) {
     out += `<div class="opt" style="border-top:.5px solid var(--separator)"><span class="txt"><span>Unlock with</span><span class="sub">${L.mode === "pin" ? "4 to 12 digits on a number pad" : "12 to 64 letters, numbers and symbols"}</span></span><div class="seg">${[["pin", "PIN"], ["password", "Password"]].map(([k, l]) => `<button class="${L.mode === k ? "on" : ""}" data-act="switchKind" data-t="${k}">${l}</button>`).join("")}</div></div>
     <button class="list-row" data-act="setSecret" data-t="${L.mode}" style="border-top:.5px solid var(--separator)"><span class="txt"><strong style="font-weight:400;font-size:14px">Change ${kindName}</strong><span class="sub">Your current ${kindName} keeps working until you save a new one</span></span>${ic("chevronRight")}</button>
-    ${bioName() ? optRow(`Unlock with ${bioName()}`, `On top of your ${kindName}, which still works`, sw("toggleBio", L.bio)) : ""}
+    ${bioName() ? optRow(`Unlock with ${bioName()} ${planned()}`, `On top of your ${kindName}, which still works`, sw("toggleBio", L.bio)) : ""}
     <div class="opt" style="border-top:.5px solid var(--separator)"><span class="txt"><span>Lock</span><span class="sub">${isPhone() ? "When you leave the app" : "When the window is in the background"}</span></span><select class="field" style="width:auto;min-height:34px" data-act="lockAfter">${[["0", "Right away"], ["1", "After 1 minute"], ["5", "After 5 minutes"], ["start", "Only when the app starts"]].map(([v, l]) => `<option value="${v}" ${L.after === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
     ${optRow("Erase app data after 10 wrong tries", "Off by default. Warns from the 7th try. Backups on your server or other destinations aren't touched", sw("toggleWipe", L.wipe))}`;
   }
   out += `</div>`;
+  if (L.on) out += `<div class="card note info">${ic("lock")}<span>Saved SSH passwords and keys, and your backup logins, are sealed under your ${kindName} too.</span></div>`;
   if (L.on) out += `<div class="card flush"><div class="list-row" style="cursor:default"><span class="ticon">${ic("key")}</span><span class="txt"><strong>Recovery words</strong><span class="sub">12 words that unlock your data if you forget your ${kindName}. Made 6 Dec 2026.</span></span><button class="btn sm" data-act="showWords">Show</button></div></div>
     <div class="row-btns"><button class="btn" data-act="tryLock">${ic("lock")} Try the lock screen</button></div>`;
   out += `<h3 class="set-sub" style="margin:0">Privacy</h3><div class="card flush">
@@ -210,13 +213,37 @@ function scrLink() {
   const k = S.link;
   const guide = `<span class="muted small">On ${SERVER.name}: open its admin page › Link a device. Then here: Settings › Agent and sync › Link to a server › pick a way › test › done.</span>`;
   if (k.step === "choose") {
-    let out = head("Link to a server", "", "toSettings") + `<p class="lead">Link this device to your FluidNettest server to sync your projects end to end encrypted and use it as an always-on Agent. The server can't read your projects.</p>`;
-    out += `<div class="card flush">${[["nearby", "radar", "Find nearby", "Servers on this Wi‑Fi show up by themselves. Both screens show a code to compare"], ["qr", "qr", "Scan QR code", "Point your camera at the code on the server's admin page"], ["type", "keyboard", "Type it in", "Its address, a pairing code and, if you like, its fingerprint"]].filter(([m]) => m !== "qr" || S.platform !== "browser").map(([m, i, t, d]) => `<button class="list-row" data-act="linkMethod" data-t="${m}"><span class="ticon">${ic(i)}</span><span class="txt"><strong>${t}</strong><span class="sub">${d}</span></span>${ic("chevronRight")}</button>`).join("")}</div>${guide}`;
-    if (S.platform === "desktop") out += `<span class="muted small">No camera? Use Find nearby or Type it in.</span>`;
+    // As in the real app: one form in Settings › Agent and sync.
+    const f = k.f;
+    let out = head("Link to a server", "Settings › Agent and sync", "toSettings") + `<p class="lead">Connect to your FluidNettest server to sync your projects end to end encrypted and use it as an always-on Agent. The server can't read your projects.</p><div class="form">
+      <label class="small muted" for="l-addr">Server</label>
+      <div class="inline"><input class="field mono grow" id="l-addr" data-bind="link.addr" value="${esc(k.addr)}" placeholder="lab.example.com" autocomplete="off" spellcheck="false"><button class="btn" data-act="linkCheck" ${k.addr ? "" : "disabled"}>Check</button>${S.platform === "browser" ? "" : `<button class="btn" data-act="linkFind">Find nearby</button>`}</div>`;
+    if (k.nearby === "looking") out += `<div class="inline muted small"><span class="spinner"></span> Looking on this network…</div>`;
+    else if (k.nearby) out += `<div class="card flush">${NEARBY.map((n, i) => `<button class="list-row" data-act="pickNearbyReal" data-t="${i}"><span class="ticon">${ic("server")}</span><span class="txt"><strong>${n.name}</strong><span class="sub"><span class="mono">${n.addr}</span> · ${n.kind.replace("FluidNettest ", "")}</span></span>${ic("chevronRight")}</button>`).join("")}</div><span class="muted small">Picking one fills in its address. ${planned()} Comparing a code with the server first.</span>`;
+    if (/^http:\/\//i.test(k.addr) && !/^http:\/\/(localhost|127\.)/i.test(k.addr)) out += `<span class="err-text">Plain http:// on your network: anyone on it could see your sign-in. Use the server's https:// address if it has one.</span>`;
+    if (k.checked) {
+      out += `<span class="muted small">FluidNettest server 0.2.0 · new accounts allowed</span>
+        <label class="small muted">Link with</label><div class="seg">${[["account", "Name and password"], ["code", "Use a pairing code"]].map(([v, l]) => `<button class="${k.how === v ? "on" : ""}" data-act="linkHow" data-t="${v}">${l}</button>`).join("")}</div>`;
+      if (k.how === "code") {
+        if (S.platform !== "browser") out += `<button class="btn" style="align-self:flex-start" data-act="linkMethod" data-t="qr">${ic("qr")} Scan QR code</button>`;
+        out += `<label class="small muted" for="l-code">Pairing code</label><input class="field mono" id="l-code" data-bind="link.f.code" value="${esc(f.code)}" placeholder="XXXX-XXXX" style="text-transform:uppercase;max-width:200px" autocomplete="one-time-code">
+          <span class="muted small">On a device that's already linked: Settings › Agent and sync › Link another device. A code works once, for 10 minutes.</span>`;
+      } else {
+        out += `<label class="small muted" for="l-name">Name</label><input class="field" id="l-name" data-bind="link.f.name" value="${esc(f.name)}" autocomplete="username">
+          <label class="small muted" for="l-pw">Password</label><input class="field" id="l-pw" type="password" data-bind="link.f.pw" value="${esc(f.pw)}">`;
+      }
+      out += `<label class="small muted" for="l-pp">Sync passphrase</label><input class="field" id="l-pp" type="password" data-bind="link.f.pp" value="${esc(f.pp)}">
+        <span class="muted small">Use the same passphrase on every device. It never leaves this device and can't be recovered. At least 12 characters (${f.pp.length} now).</span>
+        <label class="small muted" for="l-dev">This device</label><input class="field" id="l-dev" data-bind="link.f.dev" value="${esc(f.dev)}">
+        ${k.err ? `<span class="err-text" role="alert">${k.err}</span>` : ""}
+        <div class="row-btns">${k.how === "code" ? `<button class="btn primary" data-act="linkReal">Link this device</button>` : `<button class="btn" data-act="linkReal">Create account</button><button class="btn primary" data-act="linkReal">Sign in</button>`}<button class="btn" data-act="fillReal">Mockup: fill in</button></div>`;
+    }
+    out += `</div><h3 class="set-sub" style="margin:8px 0 0">Approved, not built yet</h3><div class="card flush">
+      ${[["nearby", "radar", "Find nearby with a code to compare", "Both screens show the same 6 digits before linking"], ["type", "keyboard", "Certificate fingerprint", "Pin the server's certificate when typing the address"], ["name", "refresh", "Connection test", "Checks each step after linking"]].map(([m, i, t, d]) => `<button class="list-row" data-act="linkMethod" data-t="${m}"><span class="ticon">${ic(i)}</span><span class="txt"><strong>${t}</strong><span class="sub">${d}</span></span>${planned()}${ic("chevronRight")}</button>`).join("")}</div>`;
     return out;
   }
   if (k.step === "nearby") {
-    let out = head("Find nearby", `On Wi‑Fi “Maplehouse”`, "linkBack");
+    let out = head(`Find nearby ${planned()}`, `On Wi‑Fi “Maplehouse” · the code-compare version`, "linkBack");
     if (S.force === "error") return out + errorCard(S.platform === "ios" ? "FluidNettest doesn't have Local Network access, so it can't look for servers. Turn it on in Settings › Privacy › Local Network." : "This device isn't on a Wi‑Fi or wired network, so there's nothing nearby to find.", "retry", S.platform === "ios" ? "Open Settings" : "Try again");
     if (S.force === "empty") return out + `<div class="card"><div class="empty"><span class="big">${ic("radar")}</span><strong>No servers found</strong><span>Find nearby only works on the same network as the server. Check that “Let devices find this server” is on in its admin page, and that your firewall allows UDP 5353 and TCP ${SERVER.port}.</span><div class="row-btns"><button class="btn sm" data-act="retry">Look again</button><button class="btn sm" data-act="linkMethod" data-t="type">Type it in</button></div></div></div>`;
     out += `<div class="inline muted small"><span class="spinner"></span> Looking… Only private addresses are listed.</div><div class="card flush">${(S.force === "loading" ? [] : NEARBY).map((n, i) => `<button class="list-row" data-act="pickNearby" data-t="${i}"><span class="ticon">${ic("server")}</span><span class="txt"><strong>${n.name}</strong><span class="sub">${n.kind} · <span class="mono">${n.addr}</span></span></span>${ic("chevronRight")}</button>`).join("")}</div>`;
@@ -224,7 +251,7 @@ function scrLink() {
   }
   if (k.step === "match") {
     const n = NEARBY[k.picked];
-    return head("Compare the code", "", "linkBack") + `<p class="lead">${esc(n.name)} now shows a code too. If it's the same as this one, press <strong>Connect</strong> on ${esc(n.name)}. If it's different, someone else may be answering for it, so press <strong>Not this one</strong>.</p>
+    return head(`Compare the code ${planned()}`, "", "linkBack") + `<p class="lead">${esc(n.name)} now shows a code too. If it's the same as this one, press <strong>Connect</strong> on ${esc(n.name)}. If it's different, someone else may be answering for it, so press <strong>Not this one</strong>.</p>
       <div class="card"><div class="match">${SERVER.match}</div></div>
       <div class="inline muted"><span class="spinner"></span>Waiting for ${esc(n.name)}… expires in 4:58</div>
       <span class="muted small">Mockup: answer on the server's page on the right${isPhone() ? "" : " (or below on narrow screens)"}.</span>`;
@@ -238,7 +265,7 @@ function scrLink() {
   if (k.step === "type") {
     const t = k.typed;
     const plain = /^http:\/\//i.test(t.addr.trim());
-    return head("Type it in", "", "linkBack") + `<p class="lead">On ${SERVER.name}'s admin page, open Link a device. Each line there has a Copy button.</p><div class="form">
+    return head(`Certificate fingerprint ${planned()}`, "Today: type the address in the Server field", "linkBack") + `<p class="lead">On ${SERVER.name}'s admin page, open Link a device. Each line there has a Copy button.</p><div class="form">
       <label class="small muted" for="t-addr">Address</label><input class="field mono" id="t-addr" data-bind="typed.addr" value="${esc(t.addr)}" placeholder="lab.home.arpa:8443 or 192.168.50.20:8443" autocomplete="off" spellcheck="false">
       ${plain ? `<span class="err-text">Plain http:// isn't allowed for linking, because the connection couldn't be checked. Use https:// or just the address.</span>` : `<span class="muted small">Any host and port: your LAN, a VPN such as Tailscale, or your own domain.</span>`}
       <label class="small muted" for="t-code">Pairing code</label><input class="field mono" id="t-code" data-bind="typed.code" value="${esc(t.code)}" placeholder="XXXX-XXXX" autocomplete="one-time-code" spellcheck="false" style="text-transform:uppercase">
@@ -248,7 +275,7 @@ function scrLink() {
       ${k.err ? `<span class="err-text" role="alert">${k.err}</span>` : ""}
       <div class="row-btns"><button class="btn primary" data-act="typedGo" ${t.addr && t.code && !plain ? "" : "disabled"}>Connect</button><button class="btn" data-act="fillTyped">Mockup: fill in</button></div></div>`;
   }
-  if (k.step === "name") return head("Name this device", "", "linkBack") + `<p class="lead">So you can tell it apart in the list of linked devices.</p><input class="field" data-bind="link.name" value="${esc(k.name)}"><button class="btn primary lg" data-act="linkTest">Link and test</button>`;
+  if (k.step === "name") return head(`Name and test ${planned()}`, "Today the device name is a field in the form", "linkBack") + `<p class="lead">So you can tell it apart in the list of linked devices.</p><input class="field" data-bind="link.name" value="${esc(k.name)}"><button class="btn primary lg" data-act="linkTest">Link and test</button>`;
   if (k.step === "test") return head("Testing the connection", "", "") + testSteps(k.testing, k.method) + (k.testing >= 4 ? `<div class="card note info">${ic("check")}<div class="grow"><strong>Linked to ${SERVER.name}</strong><div class="muted small">Your projects now sync end to end encrypted. If the connection drops, changes wait here (“Queued · sends when you're back online”).</div></div></div><button class="btn primary lg" data-act="linkDone">Done</button>` : "");
   return "";
 }
@@ -271,6 +298,7 @@ function devSheet(d) {
     <div class="form"><label class="small muted" for="d-name">Name</label><input class="field" id="d-name" data-bind="devname" value="${esc(d.name)}"></div>
     <div class="card flush"><div class="kv"><span class="k">Type</span><span class="v">${d.type}</span></div><div class="kv"><span class="k">Last seen</span><span class="v">${d.seen}</span></div><div class="kv"><span class="k">Connection</span><span class="v">${{ lan: "Your network (LAN)", vpn: "VPN (Tailscale)", net: "Internet, through your domain" }[d.conn]}</span></div><div class="kv"><span class="k">Status</span><span class="v">${d.status === "ok" ? `<span class="ok">Connected</span>` : "Not seen for 12 days"}</span></div></div>
     ${t != null ? testSteps(t, d.conn === "net" ? "type" : "nearby") : ""}
+    <span class="muted small">${planned()} Renaming and testing a device. Today the list shows each device's name and last seen, with Remove.</span>
     <div class="row-btns"><button class="btn" data-act="devTest">${ic("refresh")} Test connection</button><button class="btn" data-act="devSave">Save name</button>${d.me ? "" : `<button class="btn danger" data-act="devRevoke" data-id="${d.id}">${ic("trash")} Remove</button>`}</div>
     <button class="btn primary" data-act="closeSheet">Done</button>`;
 }
@@ -323,7 +351,7 @@ function scrTotpSetup() {
 function scrSettings() {
   return head("Settings") + `<p class="muted small" style="margin:0">Only the parts this mockup covers. The rest of Settings is in the app-overview mockup.</p>
   <h3 class="set-sub" style="margin:0">Agent and sync</h3><div class="card flush">
-    <button class="list-row" data-act="toLink"><span class="ticon">${ic("link")}</span><span class="txt"><strong>Link to a server</strong><span class="sub">Find nearby, scan a QR code, or type it in</span></span>${ic("chevronRight")}</button>
+    <button class="list-row" data-act="toLink"><span class="ticon">${ic("link")}</span><span class="txt"><strong>Link to a server</strong><span class="sub">Server address, Find nearby, pairing code or QR code</span></span>${ic("chevronRight")}</button>
     <button class="list-row" data-act="go" data-t="devices"><span class="ticon">${ic("phone")}</span><span class="txt"><strong>Linked devices</strong><span class="sub">${S.devices.length} devices on ${SERVER.name}</span></span>${ic("chevronRight")}</button></div>
   <h3 class="set-sub" style="margin:0">Security and privacy</h3><div class="card flush">
     <button class="list-row" data-act="go" data-t="security"><span class="ticon">${ic("lock")}</span><span class="txt"><strong>App lock, encryption, privacy</strong><span class="sub">${S.lock.on ? `Locked with a ${S.lock.mode === "pin" ? "PIN" : "password"}` : "App lock is off"}</span></span>${ic("chevronRight")}</button></div>`;
@@ -331,7 +359,11 @@ function scrSettings() {
 
 /* ------------------------------------------------------------------ Frame */
 
-const VIEWS = { settings: scrSettings, security: scrSecurity, set: scrSetSecret, lock: scrLock, link: scrLink, devices: scrDevices, admin: scrAdmin };
+const VIEWS = {
+  settings: scrSettings, security: scrSecurity, set: scrSetSecret, lock: scrLock, link: scrLink, devices: scrDevices,
+  // Not in the real server yet: today the app's own settings show the pairing code, QR code and two-step setup.
+  admin: () => `<div class="card note warn">${ic("info")}<span>${planned()} A separate admin page on the server. Today, show a QR code or pairing code from a linked device (Settings › Agent and sync › Link another device), and set up two-step sign-in there too.</span></div>` + scrAdmin(),
+};
 
 function screenHtml() {
   if (S.platform === "browser") return scrAdmin();
@@ -362,7 +394,7 @@ function helpHtml() {
     security: ["Turn the app lock on or off, switch between PIN and Password", "Change it: type it twice; the old one keeps working until you save", "Try a short PIN, a common password like <kbd>password1234</kbd>, or a long all-letters one", "Turn on “Erase app data after 10 wrong tries”, then try the lock screen"],
     set: ["Watch the counter and the rule that isn't met yet", "Type a different value the second time to see the mismatch"],
     lock: [`The PIN is <kbd>${PIN}</kbd>, the password <kbd>${PASSWORD}</kbd>`, "Get it wrong 5 times for a 30 s wait (it doubles up to 15 min)", "With the erase option on, the warning starts at the 7th try", "Try “Forgot your PIN?”"],
-    link: ["Find nearby: pick lab-server, compare the code, then press Connect or Not this one on the right", "Scan QR code: allow the camera, then scan", "Type it in: try an <kbd>http://</kbd> address, or a code like <kbd>AAAA-0000</kbd> (expired)", "Switch State to Empty or Error on the Find nearby screen"],
+    link: ["This is the real form: type an address and press Check, or press Find nearby and pick lab-server", "Use a pairing code, then Scan QR code: it fills in the server and the code", "Try an <kbd>http://</kbd> address to see the warning", "The Planned rows at the bottom open the approved designs that aren't built yet"],
     devices: ["Tap a device: rename, test the connection, remove", "State › Error shows what happens when the server's certificate changes", "State › Empty: only this device"],
     settings: ["Pick a section"],
     admin: ["Sign in with the mockup password, then any 6-digit code once two-step is on", "Set up two-step sign-in and save the recovery codes", "Link a device shows the QR code and details to type in"],
@@ -371,7 +403,7 @@ function helpHtml() {
 }
 function barHtml() {
   const seg = (act, cur, items) => `<div class="seg">${items.map(([k, l]) => `<button class="${cur === k ? "on" : ""}" data-act="${act}" data-t="${k}">${l}</button>`).join("")}</div>`;
-  return `<div class="mk-bar"><strong>FluidNettest</strong><span class="mk-tag">Mockup · draft 1</span>
+  return `<div class="mk-bar"><strong>FluidNettest</strong><span class="mk-tag">Mockup · draft 2 (matches the app)</span>
     <span class="mk-group">Device ${seg("platform", S.platform, Object.entries(PLAT))}</span>
     ${S.platform === "browser" ? "" : `<span class="mk-group">Screen ${seg("go", S.view === "set" ? "security" : S.view, [["settings", "Settings"], ["security", "Security"], ["lock", "Lock screen"], ["link", "Link"], ["devices", "Linked devices"]])}</span>`}
     <span class="mk-group">State ${seg("force", S.force, [["live", "Live"], ["loading", "Loading"], ["empty", "Empty"], ["error", "Error"]])}</span>
@@ -452,6 +484,17 @@ const ACT = {
   recoverOk: () => { S.sheet = null; S.lock.wrong = 0; S.lock.until = 0; ACT.setSecret(S.lock.mode); toast("Unlocked with your recovery words. Choose a new one."); },
   closeSheet: () => { S.sheet = null; },
   toLink: () => { S.view = "link"; S.link.step = "choose"; S.link.err = ""; },
+  linkCheck: () => { S.link.checked = true; S.link.err = ""; },
+  linkFind: () => { S.link.nearby = "looking"; render(); setTimeout(() => { S.link.nearby = "found"; render(); }, 900); },
+  pickNearbyReal: (t) => { const n = NEARBY[+t]; S.link.addr = `https://${n.addr}`; S.link.nearby = null; S.link.checked = true; },
+  linkHow: (t) => { S.link.how = t; S.link.err = ""; },
+  fillReal: () => { const f = S.link.f; f.name = "dana"; f.pw = "correct horse battery"; f.pp = "tangerine bicycle orbit"; if (S.link.how === "code") f.code = SERVER.code; },
+  linkReal: () => {
+    const k = S.link, f = k.f;
+    if (f.pp.length < 12) { k.err = "The sync passphrase needs at least 12 characters."; return; }
+    if (k.how === "code" ? f.code.replace(/[^A-Z0-9]/gi, "").length !== 8 : !f.name || !f.pw) { k.err = k.how === "code" ? "Enter the 8-character pairing code." : "Enter your name and password."; return; }
+    ACT.linkDone();
+  },
   relink: () => { S.force = "live"; ACT.toLink(); },
   linkMethod: (t) => { const k = S.link; k.method = t; k.err = ""; k.step = t === "qr" ? "camera" : t; k.asked = false; S.force = "live"; },
   linkBack: () => { const k = S.link; k.step = k.step === "match" || k.step === "declined" ? "nearby" : k.step === "name" ? (k.method === "qr" ? "camera" : k.method) : "choose"; },
@@ -460,7 +503,7 @@ const ACT = {
   decline: () => { if (S.platform === "browser") return toast("Turned down"); S.link.step = "declined"; },
   allowCam: () => { S.link.asked = true; S.link.err = ""; },
   denyCam: () => { S.link.step = "type"; toast("No camera access. Type it in instead, or allow the camera in Settings."); },
-  scanOk: () => { S.link.step = "name"; },
+  scanOk: () => { const k = S.link; k.step = "choose"; k.addr = `https://${SERVER.host}:${SERVER.port}`; k.checked = true; k.how = "code"; k.f.code = SERVER.code; toast("Scanned: server and pairing code filled in"); },
   scanOld: () => { S.link.err = `This code has expired (codes last 10 minutes and work once). Press New code on ${SERVER.name}'s admin page, then scan again.`; },
   fillTyped: () => { Object.assign(S.link.typed, { addr: `${SERVER.host}:${SERVER.port}`, code: SERVER.code, fp: "" }); S.link.err = ""; },
   typedGo: () => {
@@ -506,6 +549,12 @@ const BIND = {
   "typed.code": (v) => { S.link.typed.code = v.toUpperCase(); S.link.err = ""; },
   "typed.fp": (v) => { S.link.typed.fp = v; S.link.err = ""; },
   "link.name": (v) => { S.link.name = v; },
+  "link.addr": (v) => { S.link.addr = v; S.link.checked = false; },
+  "link.f.code": (v) => { S.link.f.code = v.toUpperCase(); S.link.err = ""; },
+  "link.f.name": (v) => { S.link.f.name = v; S.link.err = ""; },
+  "link.f.pw": (v) => { S.link.f.pw = v; S.link.err = ""; },
+  "link.f.pp": (v) => { S.link.f.pp = v; S.link.err = ""; },
+  "link.f.dev": (v) => { S.link.f.dev = v; },
   "admin.pass": (v) => { S.admin.pass = v; },
   "admin.code": (v) => { S.admin.code = v.replace(/\D/g, "").slice(0, 6); },
   setupcode: (v) => { S.admin.setup.code = v.replace(/\D/g, "").slice(0, 6); S.admin.setup.err = ""; },

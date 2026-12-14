@@ -4,8 +4,8 @@
   "artifact": "https://claude.ai/artifact/LKxMMkJgPKthS47eJx5E7L",
   "status": "approved",
   "approved": "2026-12-06",
-  "app_version": "0.1.2",
-  "commit": "24677d0",
+  "app_version": "0.2.0",
+  "commit": "bb0ba06",
   "sources": [
     "src/lock/lock.ts",
     "src/ui/lock.svelte.ts",
@@ -32,6 +32,7 @@
     "Waits after wrong tries: 30 s after 5 misses, doubling up to 15 min",
     "Approved by Dan on 6 Dec 2026 (\"it looks good\") at draft 1",
     "Built (app lock): PIN or password, change, lock timing, erase after 10, recovery words, lock screen. Not built yet: biometric unlock, the numpad when setting a PIN (a numeric keyboard is used), device linking, two-step sign-in",
-    "Built (linking and two-step): pairing codes (type it in) and linked devices with sign out all others, in Settings › Agent and sync; two-step setup, recovery codes and turning it off for the server account. Not built yet: QR code (show and scan), Find nearby (mDNS), certificate pinning by fingerprint, a separate server admin web page (the app's own settings cover it)"
+    "Built (linking and two-step): pairing codes (type it in) and linked devices with sign out all others, in Settings › Agent and sync; two-step setup, recovery codes and turning it off for the server account. Not built yet: QR code (show and scan), Find nearby (mDNS), certificate pinning by fingerprint, a separate server admin web page (the app's own settings cover it)",
+    "Draft 2 (13 Dec 2026, Dan asked to refresh it): matches the app at 0.2.0. Link to a server is the real one-form flow in Settings › Agent and sync (server address with Check and Find nearby, name and password or pairing code, Scan QR code fills in server and code); saved SSH and backup secrets sealed under the app lock. Still-approved designs that aren't built carry a Planned tag: Find nearby code comparison, certificate fingerprint, connection test, renaming and testing a device, biometric unlock, the server's own admin page"
   ]
 }
