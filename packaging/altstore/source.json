@@ -24,6 +24,16 @@
       },
       "versions": [
         {
+          "version": "0.3.0",
+          "buildVersion": "3000",
+          "date": "2026-12-14",
+          "localizedDescription": "### Added\n- Live capture on Android through the VPN slot, no root\n- Live packet capture on Linux desktop and the Agent\n\n### Fixed\n- Scan results no longer crash the app when a port sends no banner",
+          "downloadURL": "https://github.com/Lin8x/FluidNettest/releases/download/v0.3.0/FluidNettest-iOS.ipa",
+          "size": 6366325,
+          "minOSVersion": "17.0",
+          "sha256": "5eef7b34b0ca97fd5003a48a5e88d41d4b6f7f14a5b1b3f7482107c7a46211ad"
+        },
+        {
           "version": "0.2.0",
           "buildVersion": "2000",
           "date": "2026-12-07",
