@@ -24,6 +24,9 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
+import android.net.VpnService
+import androidx.activity.result.ActivityResult
+import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.Permission
@@ -61,6 +64,40 @@ class NativePlugin(private val activity: Activity) : Plugin(activity) {
 
     override fun load(webView: WebView) {
         instance = this
+    }
+
+    /**
+     * Starts packet capture through Android's VPN slot. The first time, Android asks the user to
+     * allow it. Resolves with the tunnel's file descriptor, which the Rust engine then owns.
+     */
+    @Command
+    fun vpnStart(invoke: Invoke) {
+        val consent = VpnService.prepare(activity)
+        if (consent != null) {
+            startActivityForResult(invoke, consent, "vpnConsent")
+            return
+        }
+        establishVpn(invoke)
+    }
+
+    @ActivityCallback
+    private fun vpnConsent(invoke: Invoke, result: ActivityResult) {
+        if (result.resultCode == Activity.RESULT_OK) establishVpn(invoke)
+        else invoke.reject("Capture needs your OK to use Android's VPN slot. Nothing leaves your phone through it.")
+    }
+
+    private fun establishVpn(invoke: Invoke) {
+        CaptureVpnService.pending = { fd, err ->
+            if (fd != null) invoke.resolve(JSObject().put("fd", fd)) else invoke.reject(err)
+        }
+        activity.startService(Intent(activity, CaptureVpnService::class.java).setAction(CaptureVpnService.ACTION_START))
+    }
+
+    /** Stops the capture service once the engine has closed the tunnel. */
+    @Command
+    fun vpnStop(invoke: Invoke) {
+        activity.startService(Intent(activity, CaptureVpnService::class.java).setAction(CaptureVpnService.ACTION_STOP))
+        invoke.resolve()
     }
 
     /** Package name of the app store or tool that installed us ("" if installed from a file). */

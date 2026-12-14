@@ -256,4 +256,56 @@ Denies the signing_cert command without any pre-configured scope.
 
 </td>
 </tr>
+
+<tr>
+<td>
+
+`fnt-native:allow-vpn-start`
+
+</td>
+<td>
+
+Enables the vpn_start command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`fnt-native:deny-vpn-start`
+
+</td>
+<td>
+
+Denies the vpn_start command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`fnt-native:allow-vpn-stop`
+
+</td>
+<td>
+
+Enables the vpn_stop command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`fnt-native:deny-vpn-stop`
+
+</td>
+<td>
+
+Denies the vpn_stop command without any pre-configured scope.
+
+</td>
+</tr>
 </table>

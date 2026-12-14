@@ -50,3 +50,6 @@ lto = true
 opt-level = "s"
 panic = "abort"
 strip = true
+
+# Its own workspace root, so a Cargo.toml in a folder above this repo can't claim it.
+[workspace]

@@ -127,6 +127,52 @@ fn now_ms() -> f64 {
         .unwrap_or(0.0)
 }
 
+fn new_session() -> (String, Arc<Session>) {
+    let id = new_id();
+    let s = Arc::new(Session {
+        frames: Mutex::new(Vec::new()),
+        offset: Mutex::new(0),
+        dropped: AtomicU64::new(0),
+        stop: AtomicBool::new(false),
+        running: AtomicBool::new(true),
+        error: Mutex::new(None),
+    });
+    sessions().lock().unwrap().insert(id.clone(), s.clone());
+    (id, s)
+}
+
+impl Session {
+    /// Keeps one captured frame, dropping the oldest past MAX_KEPT.
+    fn record(&self, data: &[u8], wire: usize) {
+        let f = Frame {
+            t: now_ms(),
+            len: wire as u32,
+            data: hex::encode(data),
+        };
+        let mut frames = self.frames.lock().unwrap();
+        frames.push(f);
+        if frames.len() > MAX_KEPT {
+            let cut = frames.len() - MAX_KEPT;
+            frames.drain(..cut);
+            *self.offset.lock().unwrap() += cut;
+            self.dropped.fetch_add(cut as u64, Ordering::Relaxed);
+        }
+    }
+
+    /// Keeps a raw IP packet (from a tunnel) behind a blank Ethernet header.
+    #[allow(dead_code)]
+    fn record_ip(&self, ip: &[u8]) {
+        if ip.is_empty() {
+            return;
+        }
+        let mut f = Vec::with_capacity(ip.len() + 14);
+        f.extend_from_slice(&[0u8; 12]);
+        f.extend_from_slice(if ip[0] >> 4 == 6 { &[0x86, 0xdd] } else { &[0x08, 0x00] });
+        f.extend_from_slice(&ip[..ip.len().min(SNAPLEN)]);
+        self.record(&f, ip.len() + 14);
+    }
+}
+
 /// Network interfaces that can be captured on.
 pub fn interfaces() -> Vec<Iface> {
     let mut out: Vec<Iface> = Vec::new();
@@ -148,16 +194,7 @@ pub fn interfaces() -> Vec<Iface> {
 /// Starts a capture. Fails right away when this platform or this process can't capture.
 pub fn start(a: StartArgs) -> crate::Res<Started> {
     let sock = os::open(&a.iface)?;
-    let id = new_id();
-    let s = Arc::new(Session {
-        frames: Mutex::new(Vec::new()),
-        offset: Mutex::new(0),
-        dropped: AtomicU64::new(0),
-        stop: AtomicBool::new(false),
-        running: AtomicBool::new(true),
-        error: Mutex::new(None),
-    });
-    sessions().lock().unwrap().insert(id.clone(), s.clone());
+    let (id, s) = new_session();
     let limit = if a.seconds == 0 { 3600 } else { a.seconds.min(3600) };
     let max = a.max_packets;
     std::thread::Builder::new()
@@ -170,19 +207,7 @@ pub fn start(a: StartArgs) -> crate::Res<Started> {
                 match sock.recv(&mut buf) {
                     Ok(Some((n, wire))) => {
                         count += 1;
-                        let f = Frame {
-                            t: now_ms(),
-                            len: wire as u32,
-                            data: hex::encode(&buf[..n]),
-                        };
-                        let mut frames = s.frames.lock().unwrap();
-                        frames.push(f);
-                        if frames.len() > MAX_KEPT {
-                            let cut = frames.len() - MAX_KEPT;
-                            frames.drain(..cut);
-                            *s.offset.lock().unwrap() += cut;
-                            s.dropped.fetch_add(cut as u64, Ordering::Relaxed);
-                        }
+                        s.record(&buf[..n], wire);
                     }
                     Ok(None) => {} // timeout: check for stop
                     Err(e) => {
@@ -400,6 +425,218 @@ mod os {
     }
 }
 
+/// Capture through a tunnel: Android's VPN slot hands the app a TUN device that every other app's
+/// traffic goes through. Each packet is recorded, then forwarded by a small TCP/IP stack in the
+/// app (ipstack) over ordinary sockets, so the phone stays online while it captures. The app's
+/// own sockets bypass the tunnel (the VPN excludes this app), so forwarding can't loop.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+pub mod tunnel {
+    use super::*;
+    use std::pin::Pin;
+    use std::task::{Context, Poll as TPoll};
+    use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt, ReadBuf};
+
+    /// MTU of the tunnel (the VPN service sets the same).
+    pub const MTU: u16 = 1500;
+
+    /// A device that records every packet that passes through it.
+    pub struct Recorder<D> {
+        inner: D,
+        session: Arc<Session>,
+    }
+
+    impl<D: AsyncRead + Unpin> AsyncRead for Recorder<D> {
+        fn poll_read(
+            mut self: Pin<&mut Self>,
+            cx: &mut Context<'_>,
+            buf: &mut ReadBuf<'_>,
+        ) -> TPoll<std::io::Result<()>> {
+            let before = buf.filled().len();
+            let r = Pin::new(&mut self.inner).poll_read(cx, buf);
+            if let TPoll::Ready(Ok(())) = &r {
+                // Sent by an app on the phone.
+                let s = self.session.clone();
+                s.record_ip(&buf.filled()[before..]);
+            }
+            r
+        }
+    }
+
+    impl<D: AsyncWrite + Unpin> AsyncWrite for Recorder<D> {
+        fn poll_write(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &[u8]) -> TPoll<std::io::Result<usize>> {
+            let r = Pin::new(&mut self.inner).poll_write(cx, buf);
+            if let TPoll::Ready(Ok(n)) = &r {
+                // An answer going back to an app.
+                self.session.record_ip(&buf[..*n]);
+            }
+            r
+        }
+        fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> TPoll<std::io::Result<()>> {
+            Pin::new(&mut self.inner).poll_flush(cx)
+        }
+        fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> TPoll<std::io::Result<()>> {
+            Pin::new(&mut self.inner).poll_shutdown(cx)
+        }
+    }
+
+    /// A TUN file descriptor as an async device: one read is one packet, one write is one packet.
+    pub struct TunFd(tokio::io::unix::AsyncFd<std::fs::File>);
+
+    impl TunFd {
+        /// Takes ownership of `fd` (closed when the capture stops).
+        ///
+        /// # Safety
+        /// `fd` must be an open TUN descriptor that nothing else closes.
+        pub unsafe fn new(fd: i32) -> std::io::Result<Self> {
+            use std::os::fd::FromRawFd;
+            let flags = libc::fcntl(fd, libc::F_GETFL);
+            if flags < 0 || libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK) < 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            tokio::io::unix::AsyncFd::register(std::fs::File::from_raw_fd(fd))
+                .map(TunFd)
+                .map_err(|e| std::io::Error::other(e.to_string()))
+        }
+    }
+
+    impl AsyncRead for TunFd {
+        fn poll_read(self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> TPoll<std::io::Result<()>> {
+            use std::io::Read;
+            loop {
+                let mut g = match self.0.poll_read_ready(cx) {
+                    TPoll::Ready(Ok(g)) => g,
+                    TPoll::Ready(Err(e)) => return TPoll::Ready(Err(e)),
+                    TPoll::Pending => return TPoll::Pending,
+                };
+                let dst = buf.initialize_unfilled();
+                match g.try_io(|f| f.get_ref().read(dst)) {
+                    Ok(Ok(n)) => {
+                        buf.advance(n);
+                        return TPoll::Ready(Ok(()));
+                    }
+                    Ok(Err(e)) => return TPoll::Ready(Err(e)),
+                    Err(_would_block) => continue,
+                }
+            }
+        }
+    }
+
+    impl AsyncWrite for TunFd {
+        fn poll_write(self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &[u8]) -> TPoll<std::io::Result<usize>> {
+            use std::io::Write;
+            loop {
+                let mut g = match self.0.poll_write_ready(cx) {
+                    TPoll::Ready(Ok(g)) => g,
+                    TPoll::Ready(Err(e)) => return TPoll::Ready(Err(e)),
+                    TPoll::Pending => return TPoll::Pending,
+                };
+                match g.try_io(|f| f.get_ref().write(buf)) {
+                    Ok(r) => return TPoll::Ready(r),
+                    Err(_would_block) => continue,
+                }
+            }
+        }
+        fn poll_flush(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> TPoll<std::io::Result<()>> {
+            TPoll::Ready(Ok(()))
+        }
+        fn poll_shutdown(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> TPoll<std::io::Result<()>> {
+            TPoll::Ready(Ok(()))
+        }
+    }
+
+    /// Starts capturing and forwarding on a tunnel device. Must be called inside a Tokio runtime.
+    pub fn start<D>(device: D, label: &str, seconds: u64) -> crate::Res<Started>
+    where
+        D: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+    {
+        let (id, s) = new_session();
+        let mut cfg = ipstack::IpStackConfig::default();
+        cfg.mtu_unchecked(MTU);
+        cfg.udp_timeout(Duration::from_secs(30));
+        let mut stack = ipstack::IpStack::new(
+            cfg,
+            Recorder {
+                inner: device,
+                session: s.clone(),
+            },
+        );
+        let limit = Duration::from_secs(if seconds == 0 { 3600 } else { seconds.min(3600) });
+        let sess = s.clone();
+        tokio::spawn(async move {
+            let until = tokio::time::Instant::now() + limit;
+            let mut tick = tokio::time::interval(Duration::from_millis(250));
+            loop {
+                tokio::select! {
+                    next = stack.accept() => match next {
+                        Ok(ipstack::IpStackStream::Tcp(tcp)) => { tokio::spawn(relay_tcp(tcp)); }
+                        Ok(ipstack::IpStackStream::Udp(udp)) => { tokio::spawn(relay_udp(udp)); }
+                        Ok(_) => {} // ICMP and others: recorded, not forwarded
+                        Err(e) => {
+                            *sess.error.lock().unwrap() = Some(format!("The capture stopped: {e}"));
+                            break;
+                        }
+                    },
+                    _ = tick.tick() => {
+                        if sess.stop.load(Ordering::Relaxed) || tokio::time::Instant::now() >= until {
+                            break;
+                        }
+                    }
+                }
+            }
+            // Dropping the stack closes the tunnel; the VPN service then lets traffic flow normally.
+            drop(stack);
+            sess.running.store(false, Ordering::Relaxed);
+        });
+        Ok(Started {
+            id,
+            iface: label.to_string(),
+            link: 1,
+        })
+    }
+
+    async fn relay_tcp(mut app: ipstack::IpStackTcpStream) {
+        let to = app.peer_addr();
+        let Ok(Ok(mut out)) = tokio::time::timeout(Duration::from_secs(15), tokio::net::TcpStream::connect(to)).await
+        else {
+            return; // the app sees its connection reset
+        };
+        let _ = tokio::io::copy_bidirectional(&mut app, &mut out).await;
+        let _ = out.shutdown().await;
+        let _ = app.shutdown().await;
+    }
+
+    async fn relay_udp(mut app: ipstack::IpStackUdpStream) {
+        use tokio::io::AsyncReadExt;
+        let to = app.peer_addr();
+        let bind: std::net::SocketAddr = if to.is_ipv4() {
+            ([0, 0, 0, 0], 0).into()
+        } else {
+            (std::net::Ipv6Addr::UNSPECIFIED, 0).into()
+        };
+        let Ok(sock) = tokio::net::UdpSocket::bind(bind).await else {
+            return;
+        };
+        if sock.connect(to).await.is_err() {
+            return;
+        }
+        let mut a = vec![0u8; 65_535];
+        let mut b = vec![0u8; 65_535];
+        loop {
+            tokio::select! {
+                // ipstack ends the stream after its UDP timeout with no traffic.
+                r = app.read(&mut a) => match r {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => { if sock.send(&a[..n]).await.is_err() { break; } }
+                },
+                r = sock.recv(&mut b) => match r {
+                    Ok(n) => { if app.write_all(&b[..n]).await.is_err() { break; } }
+                    Err(_) => break,
+                },
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -446,6 +683,156 @@ mod tests {
         stop(IdArgs { id: id.clone() }).unwrap();
         close(IdArgs { id: id.clone() }).unwrap();
         assert!(poll(PollArgs { id, since: 0 }).is_err());
+    }
+
+    /// An "app" behind the tunnel talks TCP and UDP to servers on this machine; the forwarder must
+    /// carry both ways, and the capture must hold the packets.
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    #[tokio::test]
+    async fn tunnel_forwards_and_records() {
+        use etherparse::{PacketBuilder, SlicedPacket, TransportSlice};
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        // Real servers: TCP that answers "pong", UDP echo.
+        let tcp = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let tport = tcp.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            let (mut c, _) = tcp.accept().await.unwrap();
+            let mut b = [0u8; 4];
+            c.read_exact(&mut b).await.unwrap();
+            assert_eq!(&b, b"ping");
+            c.write_all(b"pong").await.unwrap();
+        });
+        let udp = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let uport = udp.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            let mut b = [0u8; 64];
+            let (n, from) = udp.recv_from(&mut b).await.unwrap();
+            udp.send_to(&b[..n], from).await.unwrap();
+        });
+
+        let (dev, mut app) = tokio::io::duplex(1 << 20);
+        let started = tunnel::start(dev, "test", 10).unwrap();
+        let me = [10, 0, 0, 2];
+        let lo = [127, 0, 0, 1];
+
+        // Reads packets the tunnel sends back to the "app" (the duplex may join them).
+        let mut pending: Vec<u8> = Vec::new();
+        let mut next = |pending: &mut Vec<u8>| -> Option<Vec<u8>> {
+            if pending.len() < 4 {
+                return None;
+            }
+            let len = u16::from_be_bytes([pending[2], pending[3]]) as usize;
+            if pending.len() < len {
+                return None;
+            }
+            Some(pending.drain(..len).collect())
+        };
+        async fn read_more(app: &mut tokio::io::DuplexStream, pending: &mut Vec<u8>) {
+            let mut b = [0u8; 4096];
+            let n = tokio::time::timeout(Duration::from_secs(5), app.read(&mut b))
+                .await
+                .expect("the tunnel answered")
+                .unwrap();
+            pending.extend_from_slice(&b[..n]);
+        }
+
+        // UDP round trip.
+        let mut pkt = Vec::new();
+        PacketBuilder::ipv4(me, lo, 64)
+            .udp(5555, uport)
+            .write(&mut pkt, b"hello")
+            .unwrap();
+        app.write_all(&pkt).await.unwrap();
+        let reply = loop {
+            if let Some(p) = next(&mut pending) {
+                break p;
+            }
+            read_more(&mut app, &mut pending).await;
+        };
+        match SlicedPacket::from_ip(&reply).unwrap().transport {
+            Some(TransportSlice::Udp(u)) => assert_eq!(u.payload(), b"hello"),
+            other => panic!("expected UDP, got {other:?}"),
+        }
+
+        // TCP: handshake, send "ping", get "pong".
+        let mut seq = 1000u32;
+        let mut pkt = Vec::new();
+        PacketBuilder::ipv4(me, lo, 64)
+            .tcp(40000, tport, seq, 65535)
+            .syn()
+            .write(&mut pkt, &[])
+            .unwrap();
+        app.write_all(&pkt).await.unwrap();
+        seq += 1;
+        let mut server_seq = 0u32;
+        let mut got = Vec::new();
+        let mut sent = false;
+        for _ in 0..50 {
+            while let Some(p) = next(&mut pending) {
+                if let Some(TransportSlice::Tcp(t)) = SlicedPacket::from_ip(&p).unwrap().transport {
+                    if t.syn() && t.ack() {
+                        server_seq = t.sequence_number().wrapping_add(1);
+                        let mut a = Vec::new();
+                        PacketBuilder::ipv4(me, lo, 64)
+                            .tcp(40000, tport, seq, 65535)
+                            .ack(server_seq)
+                            .write(&mut a, &[])
+                            .unwrap();
+                        app.write_all(&a).await.unwrap();
+                        // A TUN device keeps packets apart; this byte pipe doesn't, so wait a moment.
+                        tokio::time::sleep(Duration::from_millis(50)).await;
+                        let mut d = Vec::new();
+                        PacketBuilder::ipv4(me, lo, 64)
+                            .tcp(40000, tport, seq, 65535)
+                            .ack(server_seq)
+                            .psh()
+                            .write(&mut d, b"ping")
+                            .unwrap();
+                        app.write_all(&d).await.unwrap();
+                        seq += 4;
+                        sent = true;
+                    } else if !t.payload().is_empty() {
+                        got.extend_from_slice(t.payload());
+                        server_seq = t.sequence_number().wrapping_add(t.payload().len() as u32);
+                        let mut a = Vec::new();
+                        PacketBuilder::ipv4(me, lo, 64)
+                            .tcp(40000, tport, seq, 65535)
+                            .ack(server_seq)
+                            .write(&mut a, &[])
+                            .unwrap();
+                        app.write_all(&a).await.unwrap();
+                    }
+                }
+            }
+            if got == b"pong" {
+                break;
+            }
+            read_more(&mut app, &mut pending).await;
+        }
+        assert!(sent, "no SYN-ACK came back");
+        assert_eq!(got, b"pong");
+
+        // Everything in both directions was recorded, behind a blank Ethernet header.
+        let p = poll(PollArgs {
+            id: started.id.clone(),
+            since: 0,
+        })
+        .unwrap();
+        let all: String = p.frames.iter().map(|f| f.data.clone()).collect();
+        for needle in [&b"hello"[..], b"ping", b"pong"] {
+            assert!(
+                all.contains(&hex::encode(needle)),
+                "{} not captured",
+                String::from_utf8_lossy(needle)
+            );
+        }
+        assert!(p
+            .frames
+            .iter()
+            .all(|f| f.data.starts_with("0000000000000000000000000800")));
+        stop(IdArgs { id: started.id.clone() }).unwrap();
+        close(IdArgs { id: started.id }).unwrap();
     }
 
     /// Needs CAP_NET_RAW, for example: unshare -rn sh -c 'ip link set lo up && cargo test -- --ignored loopback'

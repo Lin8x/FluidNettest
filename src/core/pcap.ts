@@ -265,6 +265,12 @@ function decodeIp(d: Uint8Array, o: number, p: Partial<Packet> & { layers: Layer
     p.layers.push({ title: `IPv6, ${p.src} → ${p.dst}`, lines: [`Hop limit ${d[o + 7]}`, `Next header ${proto}`] });
     p.protos.push("ipv6");
     next = o + 40;
+    // Skip extension headers: hop-by-hop (MLD uses it), routing, fragment, destination options.
+    for (let i = 0; i < 8 && [0, 43, 44, 60].includes(proto) && next + 8 <= d.length; i++) {
+      const len = proto === 44 ? 8 : (d[next + 1] + 1) * 8;
+      proto = d[next];
+      next += len;
+    }
   } else return;
   p.proto = ver === 4 ? "IPv4" : "IPv6";
   p.info = `Protocol ${proto}`;
@@ -294,7 +300,7 @@ function decodeIp(d: Uint8Array, o: number, p: Partial<Packet> & { layers: Layer
     const app = decodePayload(d, next + 8, sport, dport, true);
     if (app) Object.assign(p, { proto: app.proto, info: app.info, warn: app.warn }), p.layers.push(...app.layers), p.protos.push(app.proto.toLowerCase());
   } else if (proto === 1 || proto === 58) {
-    const types: Record<number, string> = proto === 1 ? { 0: "Echo reply", 3: "Destination unreachable", 8: "Echo request", 11: "Time exceeded" } : { 128: "Echo request", 129: "Echo reply", 133: "Router solicitation", 134: "Router advertisement", 135: "Neighbor solicitation", 136: "Neighbor advertisement" };
+    const types: Record<number, string> = proto === 1 ? { 0: "Echo reply", 3: "Destination unreachable", 8: "Echo request", 11: "Time exceeded" } : { 128: "Echo request", 129: "Echo reply", 131: "Multicast listener report", 133: "Router solicitation", 134: "Router advertisement", 135: "Neighbor solicitation", 136: "Neighbor advertisement", 143: "Multicast listener report (v2)" };
     p.proto = proto === 1 ? "ICMP" : "ICMPv6";
     p.protos.push(p.proto.toLowerCase());
     p.info = types[d[next]] ?? `Type ${d[next]}`;

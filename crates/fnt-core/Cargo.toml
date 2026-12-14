@@ -42,8 +42,14 @@ flate2 = "1"
 if-addrs = "0.13"
 uniffi = { version = "0.29", optional = true }
 
-[target.'cfg(target_os = "linux")'.dependencies]
+[target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
 libc = "0.2"
+# The userspace TCP/IP stack that forwards a capture tunnel's traffic (Android's VPN slot).
+ipstack = "1.1"
 
 [dev-dependencies]
+etherparse = "0.21"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "io-util", "test-util"] }
+
+# Its own workspace root, so a Cargo.toml in a folder above this repo can't claim it.
+[workspace]

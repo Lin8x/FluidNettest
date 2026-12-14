@@ -70,6 +70,17 @@ describe("pcap", () => {
     expect(hexDump(list[0].bytes).split("\n")[0]).toMatch(/^0000  00 01 02 03/);
   });
 
+  it("skips IPv6 extension headers (MLD reports behind hop-by-hop)", () => {
+    const src = [0xfe, 0x80, ...new Array(13).fill(0), 1];
+    const dst = [0xff, 0x02, ...new Array(13).fill(0), 0x16];
+    const hop = [58, 0, 5, 2, 0, 0, 1, 0]; // next: ICMPv6, router alert
+    const icmp = [143, 0, 0, 0, 0, 0, 0, 0];
+    const ip6 = [0x60, 0, 0, 0, ...be16(hop.length + icmp.length), 0, 1, ...src, ...dst, ...hop, ...icmp];
+    const [p] = decodeAll(writePcap([{ time: 0, data: bytes(eth(0x86dd), ip6) }]));
+    expect(p.proto).toBe("ICMPv6");
+    expect(p.info).toContain("Multicast listener report");
+  });
+
   it("refuses files that aren't captures", () => {
     expect(() => decodeAll(new TextEncoder().encode("this is not a capture file at all"))).toThrow(PcapError);
   });

@@ -60,6 +60,24 @@ impl<R: Runtime> Native<R> {
     }
 }
 
+impl<R: Runtime> Native<R> {
+    /// Android: starts capture through the VPN slot (asking the user the first time) and
+    /// returns the tunnel's file descriptor, which the caller then owns and must close.
+    pub fn vpn_start(&self) -> Result<i32, String> {
+        self.call::<serde_json::Value, _>("vpnStart", ()).and_then(|v| {
+            v["fd"]
+                .as_i64()
+                .map(|f| f as i32)
+                .ok_or_else(|| "No tunnel came back".to_string())
+        })
+    }
+
+    /// Android: stops the capture service after the tunnel was closed.
+    pub fn vpn_stop(&self) -> Result<(), String> {
+        self.call::<serde_json::Value, _>("vpnStop", ()).map(|_| ())
+    }
+}
+
 pub trait NativeExt<R: Runtime> {
     fn native(&self) -> &Native<R>;
 }

@@ -23,7 +23,7 @@
 
   const platform = isMobileApp ? (isIOS ? "ios" : "android") : isTauri ? "desktop" : "browser";
   const SOURCE: Record<string, string> = {
-    android: "This phone's apps, through Android's VPN slot. No root needed.",
+    android: "This phone's apps, through Android's VPN slot. No root needed. Android shows a key icon while it runs; FluidNettest's own traffic isn't included.",
     ios: "iOS doesn't let apps capture packets, so live capture runs on your Agent's network interface.",
     desktop: "Your Wi‑Fi or Ethernet adapter, captured by FluidNettest itself.",
     browser: "A browser can't capture packets, so live capture runs on your Agent's network interface.",
@@ -34,7 +34,7 @@
   let busy = $state(false);
   // Where live capture runs: this app (desktop), or the Agent (browser, and when this system can't).
   const engine = where("capture_start");
-  const canLive = engine === "native" ? platform === "desktop" : engine === "agent";
+  const canLive = engine === "native" ? platform === "desktop" || platform === "android" : engine === "agent";
   let ifaces = $state<{ name: string; addresses: string[] }[]>([]);
   let iface = $state("");
   let allowing = $state(false);
@@ -208,8 +208,6 @@
           </select>
         {/if}
         <button class="btn primary" onclick={startLive}><Icon name="play" size={16} /> Start</button>
-      {:else if platform === "android"}
-        <span class="soon">Coming next</span>
       {:else}
         <button class="btn" onclick={() => app.go("settings", { settings: "agent" })}>Connect an Agent</button>
       {/if}
@@ -320,7 +318,6 @@
   .iface { width: auto; max-width: 220px; }
   .rec { width: 10px; height: 10px; border-radius: 50%; background: var(--red); animation: pulse 1.2s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: 0.3; } }
-  .soon { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, var(--purple, #af52de) 18%, transparent); color: var(--purple, #af52de); white-space: nowrap; }
   .empty :global(svg) { color: var(--tertiary); }
   .searchbox.bad { box-shadow: inset 0 0 0 1.5px var(--red); }
   .error { color: var(--red); }

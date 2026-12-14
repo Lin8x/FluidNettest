@@ -11,11 +11,55 @@ type Res<T> = Result<T, String>;
 /// Runs one engine tool. The interface checks scope and asks for confirmation before active tools.
 #[tauri::command]
 pub async fn tool(app: AppHandle, name: String, args: serde_json::Value) -> Res<serde_json::Value> {
+    #[cfg(target_os = "android")]
+    if let Some(r) = android_capture(&app, &name, &args).await {
+        return r;
+    }
     let out = fnt_core::tools::call(&name, args).await?;
     if name == "network_info" {
         return Ok(with_mobile_network(&app, out));
     }
     Ok(out)
+}
+
+/// Android: capture goes through the VPN slot. Starting asks the system for the tunnel (and the
+/// user, the first time); stopping closes it and stops the VPN service. Polling is the same as
+/// everywhere else.
+#[cfg(target_os = "android")]
+async fn android_capture(app: &AppHandle, name: &str, args: &serde_json::Value) -> Option<Res<serde_json::Value>> {
+    use tauri_plugin_fnt_native::NativeExt;
+    match name {
+        "capture_interfaces" => Some(Ok(serde_json::json!([]))),
+        "capture_start" => {
+            let a = app.clone();
+            // Waits for the user's answer to Android's VPN prompt, so it runs off the async workers.
+            let fd = match tokio::task::spawn_blocking(move || a.native().vpn_start()).await {
+                Ok(Ok(fd)) => fd,
+                Ok(Err(e)) => return Some(Err(e)),
+                Err(e) => return Some(Err(e.to_string())),
+            };
+            let seconds = args.get("seconds").and_then(|v| v.as_u64()).unwrap_or(0);
+            let started = match unsafe { fnt_core::capture::tunnel::TunFd::new(fd) } {
+                Ok(dev) => fnt_core::capture::tunnel::start(dev, "this phone's apps", seconds),
+                Err(e) => Err(format!("Couldn't open the capture tunnel: {e}")),
+            };
+            if started.is_err() {
+                let _ = app.native().vpn_stop();
+            }
+            Some(started.and_then(|s| serde_json::to_value(s).map_err(|e| e.to_string())))
+        }
+        "capture_stop" | "capture_close" => {
+            let r = fnt_core::tools::call(name, args.clone()).await;
+            // The engine drops the tunnel a moment after Stop; then the service can go.
+            let a = app.clone();
+            tokio::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_millis(600)).await;
+                let _ = a.native().vpn_stop();
+            });
+            Some(r)
+        }
+        _ => None,
+    }
 }
 
 /// Android hides the routing table and resolv.conf from apps: fills in the gateway, DNS servers,

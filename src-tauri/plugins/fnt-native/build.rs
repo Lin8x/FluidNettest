@@ -4,6 +4,9 @@ const COMMANDS: &[&str] = &[
     "install_apk",
     "schedule_background",
     "network_info",
+    // Packet capture through the VPN slot.
+    "vpn_start",
+    "vpn_stop",
     // Location access, only for the Wi-Fi network's name.
     "check_permissions",
     "request_permissions",

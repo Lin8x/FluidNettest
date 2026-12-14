@@ -27,5 +27,7 @@ kotlin {
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.work:work-runtime-ktx:2.10.1")
+    // ActivityResult, for the VPN consent screen (packet capture).
+    implementation("androidx.activity:activity-ktx:1.6.0")
     implementation(project(":tauri-android"))
 }

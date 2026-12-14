@@ -37,3 +37,6 @@ lto = true
 codegen-units = 1
 strip = true
 panic = "abort"
+
+# Its own workspace root, so a Cargo.toml in a folder above this repo can't claim it.
+[workspace]
