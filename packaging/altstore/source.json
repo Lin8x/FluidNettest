@@ -24,6 +24,16 @@
       },
       "versions": [
         {
+          "version": "0.4.0",
+          "buildVersion": "4000",
+          "date": "2026-12-18",
+          "localizedDescription": "### Added\n- Intel tab: an OSINT and intelligence workspace in every project, with a relationship graph you can view as of any date, entities with sources and confidence grades, playbooks that only collect inside the scope and the rules of engagement, a timeline, possible findings, contradictions, MITRE ATT&CK coverage and an optional local assistant\n- Intel engine and data model: collection gated by scope and rules of engagement, certificate logs, site crawl, document metadata, email pattern, breach exposure, duplicate finder, provenance with SHA-256 and Admiralty grades, report section and STIX export\n\n### Added\n- Intel tab with graph, entities, collect, timeline and analysis\n- Engine and data model for the Intel module",
+          "downloadURL": "https://github.com/Lin8x/FluidNettest/releases/download/v0.4.0/FluidNettest-iOS.ipa",
+          "size": 6452418,
+          "minOSVersion": "17.0",
+          "sha256": "ee31b0849ae808eaad938d4188c4e3bb23881129da2d007429479d5b51698932"
+        },
+        {
           "version": "0.3.0",
           "buildVersion": "3000",
           "date": "2026-12-14",
