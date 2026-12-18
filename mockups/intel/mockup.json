@@ -1,0 +1,30 @@
+{
+  "name": "intel",
+  "title": "Intel: OSINT and intelligence workspace inside a project (graph, entities, collect, timeline, analysis)",
+  "artifact": "https://claude.ai/artifact/CV6RFNT1AmDkiiJjkUWbwQ",
+  "status": "draft",
+  "approved": null,
+  "app_version": "0.3.0",
+  "commit": null,
+  "sources": [],
+  "screens": [
+    "Intel tab (sixth project tab, between Tools and Findings)",
+    "Graph (temporal relationship graph: verified vs inferred links, contradictions, outside-scope leads, As of slider, inspector with provenance)",
+    "Entities (table, search, possible duplicates with merge / keep separate)",
+    "Collect (playbooks, modular collectors marked passive, active or manual, run progress with scope skips, collection log)",
+    "Timeline (first seen, ended, contradictions)",
+    "Analysis (possible findings, contradictions, analysis of competing hypotheses, MITRE ATT&CK reconnaissance coverage, optional local AI assistant)",
+    "Rules of engagement sheet (authorization, window, allowed information, people covered, retention)",
+    "Add evidence, Source, Ask to add to scope, New finding and Report sheets; Overview Intel card; Findings from Intel"
+  ],
+  "superseded_by": null,
+  "notes": [
+    "Draft 1 (18 Dec 2026): from Dan's brief for an OSINT and intelligence fusion module that connects with the rest of the app",
+    "Intel is gated by the project's scope plus rules of engagement for OSINT: who authorized it, a date window, allowed information categories, which people are covered, retention",
+    "Every fact carries its source, collector, time, SHA-256 of the saved copy and an Admiralty grade (A-F, 1-6) with a confidence percentage; links are verified (solid) or inferred (dashed)",
+    "Outside-scope domains and IPs are kept as leads and never collected on; people not covered by the rules keep a name and role only",
+    "Personal (non-work) accounts of staff and personal vehicles are off; social networks are manual capture only, never scraped or signed in to",
+    "Connects to the app: Scan, TLS and Add as device from an entity; Create finding with evidence; an intelligence section in the report with personal data redacted by default; an Intel card on Overview",
+    "Optional local AI (Ollama or LM Studio on the computer or the Agent), off by default; its claims cite facts and it can't add facts"
+  ]
+}
