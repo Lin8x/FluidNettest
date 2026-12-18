@@ -580,7 +580,14 @@
                 "capture_close",
                 "ssh_exec",
                 "audit_server",
-                "audit_docker"
+                "audit_docker",
+                "intel_gate",
+                "intel_ct",
+                "intel_crawl",
+                "intel_doc_meta",
+                "intel_email_pattern",
+                "intel_breach",
+                "intel_resolve"
               ]
             }
           }

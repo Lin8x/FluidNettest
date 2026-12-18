@@ -10,7 +10,7 @@
 
 import type { ProjectFile } from "../core/project";
 
-export type Entity = "lab" | "host" | "device" | "finding" | "note";
+export type Entity = "lab" | "host" | "device" | "finding" | "note" | "ientity" | "ilink" | "isource" | "ilog";
 
 export interface Op {
   /** Unique ID; applying the same op twice changes nothing. */
@@ -41,12 +41,16 @@ export interface Conflict {
   time: number;
 }
 
-const LAB_FIELDS = ["name", "description", "client", "kind", "pinned", "archived", "scope", "authorization", "view"] as const;
-const COLLECTIONS: [Entity, "hosts" | "devices" | "findings" | "notes"][] = [
+const LAB_FIELDS = ["name", "description", "client", "kind", "pinned", "archived", "scope", "authorization", "view", "intelRoe", "intelDismissed"] as const;
+const COLLECTIONS: [Entity, "hosts" | "devices" | "findings" | "notes" | "intelEntities" | "intelLinks" | "intelSources" | "intelLog"][] = [
   ["host", "hosts"],
   ["device", "devices"],
   ["finding", "findings"],
   ["note", "notes"],
+  ["ientity", "intelEntities"],
+  ["ilink", "intelLinks"],
+  ["isource", "intelSources"],
+  ["ilog", "intelLog"],
 ];
 export const DELETED = "_deleted";
 

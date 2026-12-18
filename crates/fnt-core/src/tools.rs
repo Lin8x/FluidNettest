@@ -143,6 +143,41 @@ pub const TOOLS: &[Tool] = &[
         active: true,
         ssh: true,
     },
+    Tool {
+        name: "intel_gate",
+        active: false,
+        ssh: false,
+    },
+    Tool {
+        name: "intel_ct",
+        active: false,
+        ssh: false,
+    },
+    Tool {
+        name: "intel_crawl",
+        active: true,
+        ssh: false,
+    },
+    Tool {
+        name: "intel_doc_meta",
+        active: true,
+        ssh: false,
+    },
+    Tool {
+        name: "intel_email_pattern",
+        active: false,
+        ssh: false,
+    },
+    Tool {
+        name: "intel_breach",
+        active: false,
+        ssh: false,
+    },
+    Tool {
+        name: "intel_resolve",
+        active: false,
+        ssh: false,
+    },
 ];
 
 #[derive(Deserialize)]
@@ -176,6 +211,40 @@ struct Wol {
     #[serde(default)]
     port: Option<u16>,
 }
+#[derive(Deserialize)]
+struct IntelGate {
+    #[serde(default)]
+    scope: crate::scope::Scope,
+    #[serde(default)]
+    roe: Option<crate::intel::Roe>,
+    request: crate::intel::Request,
+}
+#[derive(Deserialize)]
+struct DocMeta {
+    #[serde(default)]
+    url: Option<String>,
+    /// The file itself, base64.
+    #[serde(default)]
+    data: Option<String>,
+}
+#[derive(Deserialize)]
+struct EmailPattern {
+    known: Vec<crate::intel::Known>,
+    /// Names to make addresses for.
+    #[serde(default)]
+    names: Vec<String>,
+}
+#[derive(Deserialize)]
+struct Breach {
+    #[serde(alias = "domain")]
+    q: String,
+    key: String,
+}
+#[derive(Deserialize)]
+struct Resolve {
+    entities: Vec<crate::intel::Ent>,
+}
+
 #[cfg(feature = "ssh")]
 #[derive(Deserialize)]
 struct SshExec {
@@ -224,6 +293,39 @@ pub async fn call(name: &str, a: Value) -> Res<Value> {
             out(json!({ "message": crate::wol::wake(&w.mac, w.broadcast, w.port).await? }))
         }
         "oui" => out(json!({ "vendor": crate::oui::vendor(&args::<Q>(a)?.q) })),
+        "intel_gate" => {
+            let g: IntelGate = args(a)?;
+            out(crate::intel::gate(&g.scope, g.roe.as_ref(), &g.request))
+        }
+        "intel_ct" => out(crate::intel::ct(&args::<Q>(a)?.q).await?),
+        "intel_crawl" => out(crate::intel::crawl(args(a)?).await?),
+        "intel_doc_meta" => {
+            let d: DocMeta = args(a)?;
+            let bytes = match (d.data, d.url) {
+                (Some(b), _) => crate::intel::base64(&b)?,
+                (None, Some(u)) => crate::intel::fetch_file(&u).await?,
+                _ => return Err("Give a file or its address.".into()),
+            };
+            out(crate::intel::doc_meta(&bytes)?)
+        }
+        "intel_email_pattern" => {
+            let e: EmailPattern = args(a)?;
+            let p = crate::intel::email_pattern(&e.known)?;
+            let made: Vec<_> = e
+                .names
+                .iter()
+                .filter_map(|n| {
+                    crate::intel::apply(&p.pattern, n)
+                        .map(|l| json!({ "name": n, "email": format!("{l}@{}", p.domain) }))
+                })
+                .collect();
+            out(json!({ "pattern": p, "addresses": made }))
+        }
+        "intel_breach" => {
+            let b: Breach = args(a)?;
+            out(crate::intel::breach(&b.q, &b.key).await?)
+        }
+        "intel_resolve" => out(crate::intel::resolve_entities(&args::<Resolve>(a)?.entities)),
         #[cfg(feature = "ssh")]
         "ssh_exec" => {
             let s: SshExec = args(a)?;

@@ -104,6 +104,8 @@ export interface DeviceRec {
   isNew?: boolean;
 }
 
+import type { IntelEntity, IntelLink, IntelLog, IntelRoe, IntelSource } from "./intel";
+
 export type ProjectKind = "home" | "client" | "servers" | "blank";
 
 export interface ProjectFile {
@@ -127,6 +129,14 @@ export interface ProjectFile {
   devices?: DeviceRec[];
   findings: FindingRec[];
   notes: NoteRec[];
+  /** Intel (see intel.ts): rules of engagement for OSINT, the graph and its sources. Older files have none. */
+  intelRoe?: IntelRoe | null;
+  intelEntities?: IntelEntity[];
+  intelLinks?: IntelLink[];
+  intelSources?: IntelSource[];
+  intelLog?: IntelLog[];
+  /** Suggestions and duplicate pairs someone said aren't an issue. */
+  intelDismissed?: string[];
 }
 
 export const uid = () =>
@@ -155,6 +165,11 @@ export function validateProject(raw: unknown): ProjectFile {
     devices: Array.isArray(p.devices) ? p.devices : [],
     findings: Array.isArray(p.findings) ? p.findings.map((f) => Object.assign({ evidence: [], status: "open", fix: "", detail: "", target: "", source: "manual" }, f)) : [],
     notes: Array.isArray(p.notes) ? p.notes : [],
+    intelEntities: Array.isArray(p.intelEntities) ? p.intelEntities : [],
+    intelLinks: Array.isArray(p.intelLinks) ? p.intelLinks : [],
+    intelSources: Array.isArray(p.intelSources) ? p.intelSources : [],
+    intelLog: Array.isArray(p.intelLog) ? p.intelLog : [],
+    intelDismissed: Array.isArray(p.intelDismissed) ? p.intelDismissed : [],
   } as ProjectFile;
 }
 

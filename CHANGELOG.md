@@ -6,6 +6,9 @@ All notable changes to FluidNettest are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Intel engine and data model: collection gated by scope and rules of engagement, certificate logs, site crawl, document metadata, email pattern, breach exposure, duplicate finder, provenance with SHA-256 and Admiralty grades, report section and STIX export
+
 ## [0.3.0] - 2026-12-14
 
 ### Added
