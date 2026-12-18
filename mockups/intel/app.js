@@ -563,7 +563,7 @@ function render() {
   document.documentElement.dataset.theme = S.theme;
   const gq = document.activeElement?.id;
   const seg = (k, v, opts) => `<span class="seg">${opts.map((o) => `<button class="${v === o[0] ? "on" : ""}" data-act="mk" data-k="${k}" data-v="${o[0]}">${o[1]}</button>`).join("")}</span>`;
-  const bar = `<div class="mk-bar"><strong>FluidNettest · Intel</strong><span class="mk-tag">Mockup · draft 1</span>
+  const bar = `<div class="mk-bar"><strong>FluidNettest · Intel</strong><span class="mk-tag">Mockup · approved</span>
     ${innerWidth >= 760 ? `<span class="mk-group">Frame ${seg("frame", S.frame, [["desktop", "Desktop"], ["phone", "Phone"]])}</span>` : ""}
     <span class="mk-group">Theme ${seg("theme", S.theme, [["light", "Light"], ["dark", "Dark"]])}</span>
     <span class="mk-group">Start ${seg("roe", S.roe ? "set" : "none", [["set", "Rules set"], ["none", "No rules yet"]])}</span></div>`;

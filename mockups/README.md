@@ -13,7 +13,7 @@ stale, trust the real app instead, then update the mockup or mark it superseded.
 | --- | --- | --- | --- | --- |
 | [app-overview](app-overview/) | The whole app, projects first: current screens plus planned features | approved | 2026-12-06 | [Open](https://claude.ai/artifact/6mjoPLTpGwkeGvSrxfWGuA) |
 | [security-linking](security-linking/) | App lock with a PIN or password, linking devices to your server (Find nearby, QR code, type it in), two-step sign-in on the server | approved | 2026-12-06 | [Open](https://claude.ai/artifact/LKxMMkJgPKthS47eJx5E7L) |
-| [intel](intel/) | Intel: OSINT and intelligence workspace (graph, entities, collectors gated by scope and rules of engagement, timeline, analysis) | draft | | [Open](https://claude.ai/artifact/CV6RFNT1AmDkiiJjkUWbwQ) |
+| [intel](intel/) | Intel: OSINT and intelligence workspace (graph, entities, collectors gated by scope and rules of engagement, timeline, analysis) | approved | 2026-12-18 | [Open](https://claude.ai/artifact/CV6RFNT1AmDkiiJjkUWbwQ) |
 
 ## How it works
 

@@ -2,11 +2,18 @@
   "name": "intel",
   "title": "Intel: OSINT and intelligence workspace inside a project (graph, entities, collect, timeline, analysis)",
   "artifact": "https://claude.ai/artifact/CV6RFNT1AmDkiiJjkUWbwQ",
-  "status": "draft",
-  "approved": null,
+  "status": "approved",
+  "approved": "2026-12-18",
   "app_version": "0.3.0",
-  "commit": null,
-  "sources": [],
+  "commit": "1fa73f0",
+  "sources": [
+    "src/ui/views/Intel.svelte",
+    "src/ui/components/IntelGraph.svelte",
+    "src/ui/components/IntelInspector.svelte",
+    "src/ui/intel.svelte.ts",
+    "src/core/intel.ts",
+    "crates/fnt-core/src/intel.rs"
+  ],
   "screens": [
     "Intel tab (sixth project tab, between Tools and Findings)",
     "Graph (temporal relationship graph: verified vs inferred links, contradictions, outside-scope leads, As of slider, inspector with provenance)",
@@ -25,6 +32,10 @@
     "Outside-scope domains and IPs are kept as leads and never collected on; people not covered by the rules keep a name and role only",
     "Personal (non-work) accounts of staff and personal vehicles are off; social networks are manual capture only, never scraped or signed in to",
     "Connects to the app: Scan, TLS and Add as device from an entity; Create finding with evidence; an intelligence section in the report with personal data redacted by default; an Intel card on Overview",
-    "Optional local AI (Ollama or LM Studio on the computer or the Agent), off by default; its claims cite facts and it can't add facts"
+    "Optional local AI (Ollama or LM Studio on the computer or the Agent), off by default; its claims cite facts and it can't add facts",
+    "Approved by Dan on 18 Dec 2026 (\"approved release\"), at Draft 1",
+    "Built (1fa73f0, 18 Dec): Intel tab with Graph, Entities, Collect, Timeline and Analysis; rules of engagement, Add evidence, Source (hash check, regrade), Ask to add to scope and API key sheets; Overview card; report section; STIX export. Engine collectors: certificate transparency, site crawl, document metadata, email pattern, breach exposure (Have I Been Pwned breached-domain), duplicate finder",
+    "Differences from the mockup: the assistant calls a model you run (Ollama-compatible API, local by default, asks before sending anywhere else); physical assessment is manual capture rather than a playbook; code hosting search isn't built yet",
+    "Not built yet: Intel on the native iOS app"
   ]
 }
