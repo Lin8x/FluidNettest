@@ -546,7 +546,7 @@ export function timeline(p: ProjectFile): TimelineItem[] {
 
 // ---------------------------------------------------------------------- collector results
 
-const grades: Record<string, string> = { DNS: "A1", "Certificate transparency": "A1", RDAP: "A2", "Website crawl": "B2", "Document metadata": "A1", "Email pattern": "C3", "Breach exposure": "B2", "Manual capture": "B2" };
+const grades: Record<string, string> = { Project: "A1", DNS: "A1", "Certificate transparency": "A1", RDAP: "A2", "Website crawl": "B2", "Document metadata": "A1", "Email pattern": "C3", "Breach exposure": "B2", "Manual capture": "B2" };
 export const gradeFor = (collector: string) => grades[collector] ?? "C3";
 
 /** The domain everything hangs off: the first in-scope domain rule. */

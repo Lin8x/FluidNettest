@@ -7,6 +7,7 @@ All notable changes to FluidNettest are listed here. The format follows
 ## [Unreleased]
 
 ### Added
+- Intel tab: an OSINT and intelligence workspace in every project, with a relationship graph you can view as of any date, entities with sources and confidence grades, playbooks that only collect inside the scope and the rules of engagement, a timeline, possible findings, contradictions, MITRE ATT&CK coverage and an optional local assistant
 - Intel engine and data model: collection gated by scope and rules of engagement, certificate logs, site crawl, document metadata, email pattern, breach exposure, duplicate finder, provenance with SHA-256 and Admiralty grades, report section and STIX export
 
 ## [0.3.0] - 2026-12-14

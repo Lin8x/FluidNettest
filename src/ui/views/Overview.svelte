@@ -7,6 +7,7 @@
   import { where } from "../../core/api";
   import { sync } from "../../sync/client.svelte";
   import { counts } from "../../core/report";
+  import { suggestions } from "../../core/intel";
   import { addDevice, displayName, loginOf } from "../../core/devices";
   import type { DeviceRec } from "../../core/project";
   import { RISKY } from "../nav";
@@ -215,6 +216,15 @@
       <span class="ticon warn"><Icon name="warning" size={19} /></span>
       <span class="grow"><strong>{openCount} open finding{openCount > 1 ? "s" : ""}</strong></span>
       <span class="sevs">{#each ["critical", "high", "medium", "low"] as k}{#if c[k as keyof typeof c]}<span class="badge sev-{k}">{c[k as keyof typeof c]} {k}</span>{/if}{/each}</span>
+      <Icon name="chevronRight" size={16} />
+    </button>
+  {/if}
+
+  {#if app.project.intelEntities?.length || app.project.intelRoe}
+    {@const n = suggestions(app.project).length}
+    <button class="card scope" onclick={() => app.go("intel")}>
+      <span class="ticon"><Icon name="graph" size={19} /></span>
+      <span class="grow"><strong>Intel</strong> <span class="muted small">{app.project.intelEntities?.length ?? 0} entities from {app.project.intelSources?.length ?? 0} sources{n ? ` · ${n} possible finding${n > 1 ? "s" : ""}` : ""}</span></span>
       <Icon name="chevronRight" size={16} />
     </button>
   {/if}

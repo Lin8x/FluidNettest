@@ -1,5 +1,5 @@
 // Where things live in the app. It opens on Projects; inside a project there are five tabs
-// (Overview, Scan, Capture, Tools, Findings), and every other screen is one step from a tab.
+// (Overview, Scan, Capture, Tools, Intel, Findings), and every other screen is one step from a tab.
 // Settings open from every screen. Phones show the tabs at the bottom, wider screens in a sidebar.
 
 export type View =
@@ -11,12 +11,13 @@ export type View =
   | "capture"
   | "tools"
   | "findings"
+  | "intel"
   | "hosts"
   | "audit"
   | "engagement"
   | "settings";
 
-export type Section = "projects" | "overview" | "scan" | "capture" | "tools" | "findings" | "settings";
+export type Section = "projects" | "overview" | "scan" | "capture" | "tools" | "intel" | "findings" | "settings";
 
 /** Which tab a view belongs to. */
 export const SECTION_OF: Record<View, Section> = {
@@ -31,15 +32,17 @@ export const SECTION_OF: Record<View, Section> = {
   capture: "capture",
   tools: "tools",
   findings: "findings",
+  intel: "intel",
   settings: "settings",
 };
 
-/** The five tabs inside a project. */
+/** The six tabs inside a project. */
 export const TABS: { section: Section; view: View; icon: string; label: string }[] = [
   { section: "overview", view: "overview", icon: "layers", label: "Overview" },
   { section: "scan", view: "scan", icon: "radar", label: "Scan" },
   { section: "capture", view: "capture", icon: "packet", label: "Capture" },
   { section: "tools", view: "tools", icon: "grid", label: "Tools" },
+  { section: "intel", view: "intel", icon: "graph", label: "Intel" },
   { section: "findings", view: "findings", icon: "warning", label: "Findings" },
 ];
 
@@ -52,6 +55,7 @@ export const TITLES: Record<View, string> = {
   capture: "Capture",
   tools: "Tools",
   findings: "Findings",
+  intel: "Intel",
   hosts: "Saved logins",
   audit: "Server audit",
   engagement: "Scope and report",

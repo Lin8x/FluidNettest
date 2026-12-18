@@ -26,6 +26,7 @@
   import Hosts from "./views/Hosts.svelte";
   import Audit from "./views/Audit.svelte";
   import Findings from "./views/Findings.svelte";
+  import Intel from "./views/Intel.svelte";
   import Engagement from "./views/Engagement.svelte";
   import Settings from "./views/Settings.svelte";
   import { t } from "../i18n";
@@ -288,6 +289,7 @@
       {:else if app.view === "hosts"}<Hosts />
       {:else if app.view === "audit"}<Audit />
       {:else if app.view === "findings"}<Findings />
+      {:else if app.view === "intel"}<Intel />
       {:else if app.view === "engagement"}<Engagement />
       {:else}<Settings />{/if}
       {#snippet failed(error, reset)}
@@ -555,7 +557,7 @@
     .tabbar {
       display: grid;
       flex: none;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-columns: repeat(6, minmax(0, 1fr));
       padding: 4px 2px calc(4px + env(safe-area-inset-bottom));
       border-top: 0.5px solid var(--separator);
       background: var(--surface-solid);
@@ -571,7 +573,7 @@
       background: transparent;
       color: var(--secondary);
       font: inherit;
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 500;
     }
     .tab.on {

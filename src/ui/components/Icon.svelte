@@ -1,6 +1,20 @@
 <script lang="ts" module>
   // Line icons drawn for FluidNettest on a 24×24 grid.
   const P: Record<string, string> = {
+    graph: "M6 6.5a2 2 0 1 1 0 .1zM18 5a2 2 0 1 1 0 .1zM12 13a2.5 2.5 0 1 1 0 .1zM5.5 19a2 2 0 1 1 0 .1zM18.5 18.5a2 2 0 1 1 0 .1zM7.5 7.5l3 4M16.5 6.5l-3 5M10 14.5l-3 3.2M14 14.5l3 2.8",
+    org: "M4 20.5V8l8-4.5L20 8v12.5M4 20.5h16M9 20.5v-5h6v5M8 10h.2M12 10h.2M16 10h.2",
+    person: "M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4.5 20.5c1-3.6 4-5.5 7.5-5.5s6.5 1.9 7.5 5.5",
+    account: "M4 5h16v14H4zM9 10a2 2 0 1 1 0 .1zM6.5 16c.6-1.6 1.4-2.4 2.5-2.4s1.9.8 2.5 2.4M14 10h3.5M14 13h3.5",
+    cert: "M5 4h14v11H5zM8 8h8M8 11h5M14 15l-1.5 5 2.5-1.5 2.5 1.5L16 15",
+    vehicle: "M3.5 15.5V11l2-4.5h10l3.5 4.5h1.5v4.5zM7 18a1.8 1.8 0 1 1 0-.1zM17 18a1.8 1.8 0 1 1 0-.1zM5.5 11h13",
+    interest: "M4 19.5h16M6 16.5v-5M10 16.5v-8M14 16.5v-6M18 16.5v-10",
+    place: "M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11zM12 7.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z",
+    tech: "M8 8h8v8H8zM10 4v4M14 4v4M10 16v4M14 16v4M4 10h4M4 14h4M16 10h4M16 14h4",
+    bulb: "M9 18h6M10 21h4M12 3a6 6 0 0 1 3.5 10.9c-.6.5-1 1.2-1 2V16h-5v-.1c0-.8-.4-1.5-1-2A6 6 0 0 1 12 3z",
+    ban: "M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM6 6l12 12",
+    merge: "M6 4v5a4 4 0 0 0 4 4h8M6 20v-5M14.5 9.5L18 13l-3.5 3.5",
+    link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
+    email: "M3.5 6.5h17v11h-17zM3.5 7l8.5 6.5L20.5 7",
     sidebar: "M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM9 5v14M5.5 8.5h1.5M5.5 11h1.5",
     inspector: "M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM15 5v14M17 8.5h1.5M17 11h1.5",
     cursor: "M6 3.5l12 7.2-5.3 1.3 3.2 5.6-2.2 1.3-3.2-5.6L6.8 17z",
@@ -78,6 +92,7 @@
     archive: "M3.5 5h17v4h-17zM5 9v10h14V9M10 13h4",
   };
   export const ICONS = Object.keys(P);
+  export const PATHS: Readonly<Record<string, string>> = P;
 </script>
 
 <script lang="ts">
