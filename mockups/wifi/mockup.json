@@ -1,0 +1,28 @@
+{
+  "name": "wifi",
+  "title": "Wi-Fi tab: nearby networks, site survey heatmaps, predictive planning, issues and reports; AR ruler in Tools",
+  "artifact": "https://claude.ai/artifact/NF9RJUrTBbH9FjFL6iBqCo",
+  "status": "draft",
+  "approved": null,
+  "app_version": "0.5.0",
+  "commit": "fc59eba",
+  "sources": [],
+  "screens": [
+    "Wi-Fi tab (new seventh project tab, after Scan) with Nearby, Survey, Plan and Report",
+    "Nearby: live networks with recognized router models, filters, channel graphs for 2.4 and 5 GHz, signal over time, channel advice, network details, speed test, CSV export",
+    "Survey: sites and floors, new-survey wizard (photo, file, trace with the camera, or grid; scale with the AR ruler or a door; passive and active measuring), tap-to-measure and walk modes, 14 heatmap views, threshold and only-problems, snapshots and compare, spot details, issues, access points",
+    "Plan: walls by material, access point placement from a model library, predicted heatmaps, coverage target, capacity by people, suggest access points, parts list, check against the survey",
+    "Report: heatmaps and sections to include, PDF, HTML, Markdown or CSV, preview pages, add to the project report, share the survey file",
+    "Tools: AR ruler (distance, height, path, room area; m or ft; saved measurements), Wi-Fi speed test, channel advisor",
+    "Findings from Wi-Fi issues with the heatmap as evidence; Overview Wi-Fi card"
+  ],
+  "superseded_by": null,
+  "notes": [
+    "Draft 1 (21 Dec 2026): from Dan's ask for heatmap surveys, planning and everything NetSpot does (Inspector, Survey, Planning, troubleshooting, active scans, reports), as FluidNettest's own design",
+    "Dan asked for an AR ruler to measure distances that also works outside heatmaps: it is its own tool in Tools, and the survey wizard and Plan use it",
+    "Dan asked for a list of recognized routers: Nearby recognizes models from beacons and MAC prefixes, and the same model library drives planning",
+    "Phone-first flow: New survey, snap the plan, tap where you stand (or walk and tap turns), then one-tap report",
+    "Platform limits shown in the UI: iPhone and iPad can't read Wi-Fi signal or list networks (speed, latency and loss only); browsers scan through the Agent; Android allows a full scan every 30 s; the AR ruler needs ARCore or ARKit",
+    "Mockup data: made-up clinic, networks, readings and router models (real app ships a catalog of real models)"
+  ]
+}
