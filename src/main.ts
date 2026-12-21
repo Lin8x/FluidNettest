@@ -1,4 +1,6 @@
 import "./ui/styles.css";
+// Picks the layout from the window size before the first paint.
+import "./ui/layout.svelte";
 import { mount } from "svelte";
 import App from "./ui/App.svelte";
 import { initI18n } from "./i18n";

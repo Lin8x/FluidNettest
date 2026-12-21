@@ -46,6 +46,12 @@ to content, system colors and typography, and standard controls. Keep new UI
 consistent with the tokens in `src/ui/styles.css` and draw icons in the same
 24 px line style as `Icon.svelte`. All artwork must be original.
 
+Every screen adapts to the window, in width and height, on every platform: the phone layout
+wherever a window is narrow and tall, a side rail at medium widths and in short windows, the full
+sidebar when wide, and the same features in all of them. Use the shared breakpoints and the
+`data-width`, `data-height`, `data-nav` and `data-panes` attributes rather than your own media
+queries. The standard and how to check it are in [docs/adaptive-layout.md](docs/adaptive-layout.md).
+
 ## License
 
 By contributing you agree that your contributions are licensed under the

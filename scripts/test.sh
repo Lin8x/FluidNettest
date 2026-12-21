@@ -2,7 +2,7 @@
 # Runs the tests.
 #   ./test.sh [name] [--watch]   unit tests (engine, CLI, sync, backups, updates), optionally filtered
 #   ./test.sh all                everything that runs on this machine: unit tests, both Rust crates,
-#                                sync through the real server, the PWA and sync browser tests,
+#                                sync through the real server, the PWA, layout and sync browser tests,
 #                                the installer test and a Docker smoke test (each skipped if its
 #                                tools are missing)
 source "$(dirname "$0")/_lib.sh"
@@ -21,6 +21,7 @@ else skipped+=("Rust tests (no cargo)"); fi
 step "Web build"; run npx vite build
 if node -e 'require("playwright")' 2>/dev/null; then
   step "PWA: offline and updates"; run node tests/e2e/pwa.mjs
+  step "Adaptive layout: six window shapes, resizing, mockup"; run node tests/e2e/layout.mjs
   [[ -x server/target/release/fluidnettest-server ]] && { step "Sync in two browsers"; run node tests/e2e/sync.mjs; }
 else skipped+=("browser tests (npm i --no-save playwright)"); fi
 if [[ -d release ]] && ls release/FluidNettest-Linux-*.tar.gz >/dev/null 2>&1; then

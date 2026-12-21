@@ -7,11 +7,16 @@
   import { exportText } from "../platform";
   import { app } from "../state.svelte";
   import { breachKey, COLLECTORS, intel, PLAYBOOKS } from "../intel.svelte";
+  import { screen } from "../layout.svelte";
   import Icon from "../components/Icon.svelte";
   import IntelGraph from "../components/IntelGraph.svelte";
   import IntelInspector from "../components/IntelInspector.svelte";
 
-  const p = $derived(I.ensureIntel(app.project));
+  // Projects from before Intel (and a new quick test) get its empty lists here, outside any
+  // $derived: writing state while deriving is an error in Svelte 5 and broke the screen.
+  I.ensureIntel(app.project);
+  $effect.pre(() => void I.ensureIntel(app.project));
+  const p = $derived(app.project);
   const roe = $derived(p.intelRoe);
   const ents = $derived(p.intelEntities ?? []);
   const sugg = $derived(I.suggestions(p));
@@ -20,17 +25,14 @@
   const cov = $derived(I.coverage(p));
   const byId = (id: string) => ents.find((e) => e.id === id);
 
-  let wide = $state(true);
+  // The inspector sits beside the graph and the table shows every column wherever two panes fit
+  // and there's height for it; otherwise the inspector opens as a sheet. Nothing is lost.
+  const wide = $derived(screen.panes >= 2 && screen.height !== "very-short");
   onMount(() => {
-    const mq = matchMedia("(min-width: 900px)");
-    const f = () => (wide = mq.matches);
-    f();
-    mq.addEventListener("change", f);
     if (I.purgeExpired(p)) {
       app.touch();
       app.toast("Intel data past its retention period was deleted", "info");
     }
-    return () => mq.removeEventListener("change", f);
   });
 
   // Graph controls
@@ -168,7 +170,7 @@
 
 <svelte:window onkeydown={onkey} />
 
-<div class="intel">
+<div class="intel" class:narrow={!wide}>
   <nav class="subnav" aria-label="Intel">
     {#each SUBS as [id, label, icon] (id)}
       <button class:on={intel.sub === id} onclick={() => (intel.sub = id)}><Icon name={icon} size={16} /> {label}</button>
@@ -398,7 +400,7 @@
   .subnav .gate { background: color-mix(in srgb, var(--green) 16%, transparent); color: var(--green-text); font-weight: 600; font-size: 12px; border-radius: 99px; }
   .subnav .gate.off { background: color-mix(in srgb, var(--orange) 18%, transparent); color: var(--orange-text); }
   .grow { flex: 1; min-width: 0; }
-  .ws { display: flex; flex: 1; min-height: 0; height: calc(100vh - 160px); }
+  .ws { display: flex; flex: 1; min-height: 0; height: max(320px, calc(var(--vvh, 100vh) - 160px)); }
   .canvas { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px; }
   .inspector { width: 340px; flex: none; border-left: 0.5px solid var(--separator); overflow-y: auto; padding: 14px 16px 28px; display: flex; flex-direction: column; gap: 12px; }
   .inspector :global(> *) { flex: none; }
@@ -446,10 +448,10 @@
   h3 { margin: 4px 0 0; font-size: 14px; }
   .okc { color: var(--green-text); } .bad { color: var(--red); }
   pre.out { max-height: 220px; overflow: auto; white-space: pre-wrap; }
-  @media (max-width: 899px) {
-    .coll { flex-wrap: wrap; }
-    .coll > .toolbar-row { width: 100%; }
-    .ws { height: auto; min-height: calc(100vh - 220px); }
-    .canvas { padding: 8px; }
-  }
+  .narrow .coll { flex-wrap: wrap; }
+  .narrow .coll > .toolbar-row { width: 100%; }
+  .narrow .ws { height: auto; min-height: max(260px, calc(var(--vvh, 100vh) - 220px)); }
+  .narrow .canvas { padding: 8px; }
+  :global(:is([data-height="short"], [data-height="very-short"])) .subnav { padding-top: 4px; padding-bottom: 4px; }
+  :global(:is([data-height="short"], [data-height="very-short"])) .subnav button { min-height: 30px; padding: 4px 10px; }
 </style>

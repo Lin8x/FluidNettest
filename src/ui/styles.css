@@ -450,99 +450,98 @@ label.grow > textarea, label.grow > input { width: 100%; box-sizing: border-box;
   -webkit-user-select: text;
 }
 
-/* Phones and narrow windows: bigger text and touch targets, one column, nothing wider than the
-   screen. The tab bar and top bar live in App.svelte. */
-@media (max-width: 760px) {
-  body {
-    font-size: 15px;
-  }
-  .btn {
-    min-height: 40px;
-    padding: 0 14px;
-    border-radius: 10px;
-  }
-  .btn.sm {
-    min-height: 36px;
-    height: 36px;
-    font-size: 13px;
-  }
-  .btn.icon {
-    width: 40px;
-  }
-  .field {
-    height: 42px;
-    font-size: 16px;
-    border-radius: 10px;
-    padding: 0 10px;
-  }
-  textarea.field {
-    font-size: 15px;
-  }
-  .page {
-    padding: 14px 14px 32px;
-    gap: 14px;
-  }
-  /* The top bar shows the screen's title. */
-  .page h1 {
-    display: none;
-  }
-  .page h2 {
-    font-size: 17px;
-  }
-  .toolbar-row .grow {
-    min-width: 100%;
-  }
-  .tabs {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    margin: 0 -14px;
-    padding: 0 14px;
-  }
-  .tabs::-webkit-scrollbar {
-    display: none;
-  }
-  .tabs button {
-    flex: none;
-    min-height: 36px;
-  }
-  .card {
-    border-radius: 14px;
-  }
-  .group > .row {
-    min-height: 48px;
-    flex-wrap: wrap;
-  }
-  .group > .row > textarea.field {
-    max-width: 100%;
-  }
-  .switch {
-    width: 44px;
-    height: 26px;
-    border-radius: 13px;
-  }
-  .switch::after {
-    width: 22px;
-    height: 22px;
-  }
-  .switch:checked::after {
-    transform: translateX(18px);
-  }
-  /* Wide tables scroll sideways inside themselves instead of pushing the page wider. */
-  table.list {
-    display: block;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-  }
-  table.list td {
-    max-width: 70vw;
-  }
-  .kv {
-    grid-template-columns: minmax(90px, max-content) 1fr;
-  }
-  pre.out {
-    max-height: 60vh;
-  }
+/* The phone layout (narrow and tall windows on any platform, see layout.svelte.ts): bigger text
+   and touch targets, one column, nothing wider than the screen. The tab bar and top bar live in
+   App.svelte. */
+:root[data-width="compact"] body {
+  font-size: 15px;
+}
+:root[data-width="compact"] .btn {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+}
+:root[data-width="compact"] .btn.sm {
+  min-height: 36px;
+  height: 36px;
+  font-size: 13px;
+}
+:root[data-width="compact"] .btn.icon {
+  width: 40px;
+}
+:root[data-width="compact"] .field {
+  height: 42px;
+  font-size: 16px;
+  border-radius: 10px;
+  padding: 0 10px;
+}
+:root[data-width="compact"] textarea.field {
+  font-size: 15px;
+}
+:root[data-width="compact"] .page {
+  padding: 14px 14px 32px;
+  gap: 14px;
+}
+/* The top bar shows the screen's title. */
+:root[data-width="compact"] .page h1 {
+  display: none;
+}
+:root[data-width="compact"] .page h2 {
+  font-size: 17px;
+}
+:root[data-width="compact"] .toolbar-row .grow {
+  min-width: 100%;
+}
+:root[data-width="compact"] .tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 -14px;
+  padding: 0 14px;
+}
+:root[data-width="compact"] .tabs::-webkit-scrollbar {
+  display: none;
+}
+:root[data-width="compact"] .tabs button {
+  flex: none;
+  min-height: 36px;
+}
+:root[data-width="compact"] .card {
+  border-radius: 14px;
+}
+:root[data-width="compact"] .group > .row {
+  min-height: 48px;
+  flex-wrap: wrap;
+}
+:root[data-width="compact"] .group > .row > textarea.field {
+  max-width: 100%;
+}
+:root[data-width="compact"] .switch {
+  width: 44px;
+  height: 26px;
+  border-radius: 13px;
+}
+:root[data-width="compact"] .switch::after {
+  width: 22px;
+  height: 22px;
+}
+:root[data-width="compact"] .switch:checked::after {
+  transform: translateX(18px);
+}
+/* Wide tables scroll sideways inside themselves instead of pushing the page wider. */
+:root[data-width="compact"] table.list {
+  display: block;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+:root[data-width="compact"] table.list td {
+  max-width: 70vw;
+}
+:root[data-width="compact"] .kv {
+  grid-template-columns: minmax(90px, max-content) 1fr;
+}
+:root[data-width="compact"] pre.out {
+  max-height: 60vh;
 }
 
 /* Shared by the project screens (Projects, Overview, Device, Capture, Settings). */
@@ -588,7 +587,27 @@ label.grow > textarea, label.grow > input { width: 100%; box-sizing: border-box;
 .sheet h2 { margin: 0; font-size: 17px; }
 .sheet .actions { display: flex; justify-content: flex-end; gap: 8px; }
 .sheet label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--secondary); }
-@media (max-width: 760px) {
-  .sheet-scrim { place-items: end center; padding: 0; }
-  .sheet { width: 100%; border-radius: 16px 16px 0 0; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
-}
+/* Sheets and dialogs stay within the height that's visible above the on-screen keyboard and
+   scroll inside themselves. In the phone layout they're bottom sheets. */
+.sheet-scrim, .modal-scrim { bottom: auto !important; height: var(--vvh, 100%); }
+.sheet { max-height: calc(var(--vvh, 100vh) - 32px); }
+.modal { max-height: calc(var(--vvh, 100vh) - 32px); overflow: auto; }
+:root[data-width="compact"] .sheet-scrim { place-items: end center; padding: 0; }
+:root[data-width="compact"] .sheet { width: 100%; max-height: calc(var(--vvh, 100vh) - 24px); border-radius: 16px 16px 0 0; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+
+/* Width beyond the phone: very wide windows show more columns but keep content at a readable
+   width instead of stretching. */
+:root[data-width="large"] .page { max-width: 1400px; }
+.lead { max-width: 75ch; }
+
+/* Short windows (phones in landscape, docked or split windows): headers and toolbars shrink so
+   the main content keeps most of the height. Very short ones hide decorations first. */
+:root:is([data-height="short"], [data-height="very-short"]) .page { padding-top: 12px; gap: 12px; }
+:root:is([data-height="short"], [data-height="very-short"]) .page h1 { font-size: 20px; }
+:root:is([data-height="short"], [data-height="very-short"]) .section-title { margin-top: 10px; }
+:root:is([data-height="short"], [data-height="very-short"]) pre.out { max-height: 60vh; }
+:root[data-height="very-short"] .page { padding-top: 8px; gap: 10px; }
+:root[data-height="very-short"] .page h1 { font-size: 17px; }
+:root[data-height="very-short"] .lead,
+:root[data-height="very-short"] .decor { display: none; }
+:root[data-height="very-short"] .empty { padding: 12px; }

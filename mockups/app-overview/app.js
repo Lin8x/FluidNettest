@@ -121,6 +121,7 @@ const VIEWS = {
   scan: { title: "Scan", section: "scan", icon: "radar" },
   capture: { title: "Capture", section: "capture", icon: "packet" },
   tools: { title: "Tools", section: "tools", icon: "grid" },
+  intel: { title: "Intel", section: "intel", icon: "network" },
   findings: { title: "Findings", section: "findings", icon: "warning" },
   tool: { title: "Tool", section: "tools", parent: "tools" },
   finding: { title: "Finding", section: "findings", parent: "findings" },
@@ -128,7 +129,7 @@ const VIEWS = {
   monitor: { title: "Monitor", section: "overview", parent: "device" },
   settings: { title: "Settings" },
 };
-const TABS = [["overview", "layers", "Overview"], ["scan", "radar", "Scan"], ["capture", "packet", "Capture"], ["tools", "grid", "Tools"], ["findings", "warning", "Findings"]];
+const TABS = [["overview", "layers", "Overview"], ["scan", "radar", "Scan"], ["capture", "packet", "Capture"], ["tools", "grid", "Tools"], ["intel", "network", "Intel"], ["findings", "warning", "Findings"]];
 const inProject = () => !!VIEWS[S.route.v].section;
 
 // Settings are grouped: a short list of categories, each its own page, plus search across all of them.
@@ -240,7 +241,9 @@ function hexDump(p) {
 const S = {
   route: { v: "projects", a: null },
   stack: [],
-  frame: "phone",
+  size: "narrow-tall",
+  fw: 390,
+  fh: 844,
   platform: "android",
   theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light",
   appearance: "system",
@@ -288,7 +291,34 @@ const projFindings = () => (S.project === "homelab" ? FINDINGS : S.project === "
 const openFindings = () => projFindings().filter((f) => f.status === "open");
 const projDevices = () => (S.project === "homelab" || (S.project === "scratch" && S.scratchFound) ? DEVICES : []);
 const wide = () => window.innerWidth >= 760;
-const layout = () => (S.frame === "desktop" && wide() ? "desktop" : "phone");
+
+/* Adaptive layout. A copy of src/ui/breakpoints.json and classify() in src/ui/layout.svelte.ts
+   (tests/layout.test.ts checks they match): the layout follows the window's width and height,
+   never the device type. */
+const BP = { width: { medium: 600, expanded: 840, large: 1600 }, height: { short: 560, veryShort: 380 }, phoneAspect: 0.6, sidebar: 1000, sidebarWhenShort: 1200, paneMin: 680, threePaneMin: 1360, railWidth: 76, sidebarWidth: 236 };
+function classify(w, h) {
+  const tall = h > 0 && w / h <= BP.phoneAspect;
+  const width = w < BP.width.medium || (tall && w < BP.width.expanded) ? "compact" : w < BP.width.expanded ? "medium" : w < BP.width.large ? "expanded" : "large";
+  const height = h < BP.height.veryShort ? "very-short" : h < BP.height.short ? "short" : "regular";
+  const nav = width === "compact" ? "bottom" : w < BP.sidebar || (height !== "regular" && w < BP.sidebarWhenShort) ? "rail" : "sidebar";
+  const content = w - (nav === "bottom" ? 0 : nav === "rail" ? BP.railWidth : BP.sidebarWidth);
+  const panes = content >= BP.threePaneMin ? 3 : content >= BP.paneMin ? 2 : 1;
+  return { width, height, nav, panes };
+}
+// The screen-size switch: the shapes in Dan's spec. Drag the frame's corner for any size between.
+const SIZES = [
+  ["narrow-tall", "Narrow and tall", 390, 844, "Phone in portrait, a desktop window dragged narrow"],
+  ["medium", "Medium", 768, 1024, "Small tablet, unfolded foldable, half-screen window"],
+  ["wide", "Wide", 1280, 800, "Tablet in landscape, laptop, desktop"],
+  ["very-wide", "Very wide", 2560, 1080, "Ultrawide monitor, TV"],
+  ["short-wide", "Short and wide", 844, 390, "Phone in landscape, docked window"],
+  ["very-short", "Very short", 1280, 340, "Split screen top and bottom"],
+];
+const frameSize = () => (wide() ? [S.fw, S.fh] : [window.innerWidth, window.innerHeight]);
+const cls = () => classify(...frameSize());
+// "phone" is the bottom-navigation layout; "desktop" is everything with navigation on the side.
+const layout = () => (cls().nav === "bottom" ? "phone" : "desktop");
+const panes = () => (wide() ? cls().panes : 1);
 // A browser can't open network connections of its own; iPhone can scan (Local Network permission) but can't capture.
 const usesAgent = () => S.platform === "browser";
 const capViaAgent = () => S.platform === "ios" || S.platform === "browser";
@@ -620,7 +650,7 @@ function scrCapture() {
     const list = `<div class="card flush pkts" role="grid" aria-label="Packets">${shown.length ? shown.map((p) => `<button class="pkt ${c.sel === p[0] ? "on" : ""}" data-act="capSel" data-i="${p[0]}"><span class="mono muted">${p[0]}</span><span class="pk-main"><span class="mono small">${p[2]} → ${p[3]}</span><span class="small pk-info">${esc(p[5])}</span></span><span class="proto" style="background:${PROTO_COLOR[p[4]]}">${p[4]}</span></button>`).join("") : `<div class="empty">No packets match this filter.</div>`}</div>`;
     const sel = PACKETS.find((p) => p[0] === c.sel);
     const detail = sel ? `<div class="card form pk-detail"><div class="inline"><strong class="grow">Packet ${sel[0]}</strong><button class="btn sm" data-act="capFollow">Follow stream</button><button class="btn sm plain" aria-label="Close" data-act="capSel" data-i="">${ic("close")}</button></div>${packetTree(sel).map(([t, kids], i) => `<details ${i === 3 ? "open" : ""}><summary>${esc(t)}</summary><ul>${kids.map((k) => `<li class="${k.startsWith("⚠") ? "warnline" : ""}">${esc(k)}</li>`).join("")}</ul></details>`).join("")}<pre class="out" style="max-height:none">${hexDump(sel)}</pre></div>` : `<div class="card muted small pk-detail">Tap a packet to see every layer, decoded, and its bytes.</div>`;
-    out += layout() === "desktop" ? `<div class="split">${list}${detail}</div>` : list + (sel ? detail : "");
+    out += panes() >= 2 ? `<div class="split">${list}${detail}</div>` : list + (sel ? detail : "");
   }
   if (c.status !== "running") out += `<div class="row-btns"><button class="btn" data-act="capSave">${ic("save")} ${c.saved ? "Saved to project" : "Save to project"}</button><button class="btn" data-act="toast" data-t="Saved capture-2026-12-06.pcapng">Export .pcapng</button></div>`;
   return out;
@@ -704,7 +734,7 @@ function catList(cur) {
 function scrSettings(cat) {
   const cats = settingsCats();
   const srch = settingsSearch();
-  if (layout() === "desktop") {
+  if (panes() >= 2) {
     const cur = cats.some(([id]) => id === cat) ? cat : "general";
     const c = cats.find(([id]) => id === cur);
     return `${head("Settings")}<div class="set-split"><div class="set-nav">${srch.box}${srch.results || catList(cur)}</div><div class="set-body"><h2 style="margin-top:0">${cur === "project" ? esc(proj().name) : c[1]}</h2>${settingsSection(cur)}</div></div>`;
@@ -951,13 +981,19 @@ function barHtml() {
   const seg = (name, cur, opts) => `<div class="seg" role="group" aria-label="${name}">${opts.map(([v, l]) => `<button class="${cur === v ? "on" : ""}" data-act="mk" data-k="${name}" data-t="${v}">${l}</button>`).join("")}</div>`;
   if (!wide() && !S.mkOpen) return `<div class="mk-bar"><strong>FluidNettest</strong><span class="mk-tag">Mockup · draft</span><button class="btn sm" style="margin-left:auto" data-act="mkToggle">Mockup controls</button></div>`;
   return `<div class="mk-bar"><strong>FluidNettest</strong><span class="mk-tag">Mockup · draft</span>${wide() ? "" : `<button class="btn sm" style="margin-left:auto" data-act="mkToggle">Done</button>`}
-  ${wide() ? `<span class="mk-group">Frame ${seg("frame", S.frame, [["phone", "Phone"], ["desktop", "Desktop"]])}</span>` : ""}
+  ${wide() ? `<span class="mk-group">Screen size ${seg("size", S.size, SIZES.map(([id, l]) => [id, l]))}</span>` : ""}
   <span class="mk-group">Platform ${seg("platform", S.platform, [["android", "Android"], ["ios", "iPhone"], ["desktop", "Desktop"], ["browser", "Browser"]])}</span>
   <span class="mk-group">State ${seg("force", S.force, [["live", "Live"], ["loading", "Loading"], ["empty", "Empty"], ["error", "Error"]])}</span>
   <span class="mk-group">Theme ${seg("theme", S.theme, [["light", "Light"], ["dark", "Dark"]])}</span>
   <button class="btn sm" data-act="mk" data-k="reset">Reset</button></div>`;
 }
 
+// Big frames (very wide) are shown scaled down to fit the page; the app inside still lays out at full size.
+function frameScale() {
+  const availW = Math.max(320, window.innerWidth - 48 - (window.innerWidth > 1500 ? 340 : 0));
+  const availH = Math.max(420, window.innerHeight - 170);
+  return Math.min(1, availW / S.fw, availH / S.fh);
+}
 function render() {
   const ae = document.activeElement;
   const focus = ae && ae.id ? { id: ae.id, s: ae.selectionStart, e: ae.selectionEnd } : null;
@@ -968,9 +1004,15 @@ function render() {
   let frame;
   document.body.classList.toggle("narrow", !wide());
   if (!wide()) frame = `<div class="full"><div class="screen">${appHtml()}</div></div>`;
-  else if (L === "desktop") frame = `<div class="window"><div class="titlebar"><span class="dots"><span></span><span></span><span></span></span><span class="ttl">${proj().name} · FluidNettest</span></div>${appHtml()}</div>`;
-  else frame = `<div><div class="phone"><div class="screen"><div class="statusbar"><span>9:41</span><span class="icons">${ic("wifi")}${ic("antenna")}${ic("battery")}</span></div>${appHtml()}${S.platform === "ios" ? '<div class="navpill"><span></span></div>' : '<div class="navpill"><span style="width:90px"></span></div>'}</div></div>
-    <div class="hw-buttons">${S.platform === "android" ? `<button data-act="back" title="Android system back">◁ Android back</button>` : ""}<button data-act="mk" data-k="frame" data-t="desktop">Show desktop layout</button></div></div>`;
+  else {
+    const c = cls();
+    const sc = frameScale();
+    const z = SIZES.find(([id]) => id === S.size);
+    const inner = L === "phone" ? `<div class="full"><div class="screen">${appHtml()}</div></div>` : `<div class="window">${appHtml()}</div>`;
+    frame = `<div class="mk-framebox"><div class="mk-frame-wrap" style="width:${Math.round(S.fw * sc)}px;height:${Math.round(S.fh * sc)}px"><div class="mk-frame" style="width:${S.fw}px;height:${S.fh}px;transform:scale(${sc})">${inner}</div><span class="mk-handle" title="Drag to resize the window" aria-hidden="true"></span></div>
+    <div class="mk-size"><strong>${S.fw} × ${S.fh}</strong> · ${z ? z[1] : "Custom"} · ${{ compact: "narrow", medium: "medium", expanded: "wide", large: "very wide" }[c.width]} width, ${c.height.replace("-", " ")} height · ${{ bottom: "bottom navigation", rail: "side rail", sidebar: "sidebar" }[c.nav]} · ${c.panes} pane${c.panes > 1 ? "s" : ""}${sc < 1 ? ` · shown at ${Math.round(sc * 100)}%` : ""}</div>
+    <div class="hw-buttons">${S.platform === "android" ? `<button data-act="back" title="Android system back">◁ Android back</button>` : ""}</div></div>`;
+  }
   root.innerHTML = barHtml() + (wide() ? `<div class="mk-stage">${frame}${helpHtml()}</div>` : frame);
   S._lastRoute = S.route.v + (S.route.a || "");
   const c = document.getElementById("content");
@@ -1188,11 +1230,16 @@ function screen() {
     case "capture": return scrCapture();
     case "tools": return scrTools();
     case "tool": return scrTool(a);
+    case "intel": return scrIntel();
     case "findings": return scrFindings();
     case "finding": return scrFinding(a);
     case "settings": return scrSettings(a);
   }
   return "";
+}
+// Intel is designed in its own mockup (mockups/intel); here it only fills the sixth tab.
+function scrIntel() {
+  return `${head("Intel", "OSINT and intelligence for this project")}<div class="card note info">${ic("info")}<div class="grow"><strong>Intel has its own mockup</strong><div class="muted small">Graph, entities, collect, timeline and analysis are in the Intel mockup. This tab is here so the navigation has all six tabs at every size.</div></div></div>`;
 }
 function tempBar() {
   if (S.project !== "scratch" || !inProject()) return "";
@@ -1200,6 +1247,8 @@ function tempBar() {
 }
 function appHtml() {
   const L = layout();
+  const C = cls();
+  const dataset = `data-width="${C.width}" data-height="${C.height}" data-nav="${C.nav}" data-panes="${C.panes}"`;
   const sec = VIEWS[S.route.v].section;
   const nOpen = openFindings().length;
   const parent = VIEWS[S.route.v].parent;
@@ -1208,13 +1257,13 @@ function appHtml() {
   const overlays = `${termOverlay()}${sheetHtml()}${paletteHtml()}${toasts}`;
   if (L === "desktop") {
     const side = inProject() || S.route.v === "settings"
-      ? `<aside class="side" aria-label="Sidebar"><button class="nav-item" data-act="allProjects">${ic("chevronLeft")}<span>All projects</span></button>
+      ? `<aside class="side ${C.nav === "rail" ? "rail" : ""}" aria-label="Sidebar"><button class="nav-item" data-act="allProjects">${ic("chevronLeft")}<span>All projects</span></button>
         <button class="proj-switch" data-act="switchSheet"><span class="logo">${ic("layers")}</span><span class="txt grow"><strong>${esc(proj().name)}</strong><span class="sub">${proj().kind || ""}</span></span>${ic("chevronDown")}</button>
-        <nav class="side-group" aria-label="Project">${TABS.map(([v, i, l]) => `<button class="nav-item ${sec === v ? "on" : ""}" data-act="go" data-v="${v}" data-tab="1">${ic(i)}<span>${l}</span>${v === "findings" && nOpen ? `<span class="count">${nOpen}</span>` : ""}</button>`).join("")}</nav>
+        <nav class="side-group" aria-label="Project">${TABS.map(([v, i, l]) => `<button class="nav-item ${sec === v ? "on" : ""}" data-act="go" data-v="${v}" data-tab="1" title="${l}">${ic(i)}<span>${l}</span>${v === "findings" && nOpen ? `<span class="count">${nOpen}</span>` : ""}</button>`).join("")}</nav>
         <div class="side-foot"><button class="nav-item" data-act="palette">${ic("search")}<span>Search</span><span class="kbd" style="margin-left:auto">Ctrl K</span></button><button class="nav-item ${S.route.v === "settings" ? "on" : ""}" data-act="go" data-v="settings">${ic("gear")}<span>Settings</span></button></div></aside>`
       : "";
     const bar = `<div class="dtoolbar">${parent ? `<button class="icon-btn" style="width:32px;height:32px" aria-label="Back" data-act="back">${ic("chevronLeft")}</button><span class="crumbs"><button data-act="back">${VIEWS[parent].title}</button>${ic("chevronRight").replace('class="i ', 'style="width:12px;height:12px" class="i ')}<strong>${esc(titleOf())}</strong></span>` : side ? `<span class="crumbs"><strong>${esc(titleOf())}</strong></span>` : `<span class="brand grow"><span class="logo">${ic("radar")}</span>FluidNettest</span>`}<button class="search-pill" data-act="palette">${ic("search")} Search <span class="kbd">Ctrl K</span></button>${side ? "" : `<button class="icon-btn" aria-label="Settings" data-act="go" data-v="settings">${ic("gear")}</button>`}</div>`;
-    return `<div class="app">${side}<div class="main">${bar}${tempBar()}${content}</div>${overlays}</div>`;
+    return `<div class="app" ${dataset}>${side}<div class="main">${bar}${tempBar()}${content}</div>${overlays}</div>`;
   }
   let left, title;
   if (parent || S.route.v === "settings") { left = `<button class="icon-btn" aria-label="Back" data-act="back">${ic("chevronLeft")}</button>`; title = `<span class="ttl">${esc(titleOf())}</span>`; }
@@ -1222,14 +1271,20 @@ function appHtml() {
   else { left = `<span class="icon-btn ghost"></span>`; title = `<span class="ttl">FluidNettest</span>`; }
   const gear = `<button class="icon-btn" aria-label="Settings" title="Settings" data-act="openSettings">${ic("gear")}</button>`;
   const right = S.route.v === "projects" ? gear : S.route.v === "settings" ? `<span class="icon-btn ghost"></span>` : `<span class="bar-r"><button class="icon-btn" aria-label="Search" data-act="palette">${ic("search")}</button>${gear}</span>`;
-  return `<div class="app"><div class="main">
+  return `<div class="app" ${dataset}><div class="main">
     <header class="appbar ${S.scrolled ? "scrolled" : ""}">${left}${title}${right}</header>
     ${tempBar()}${content}
     ${inProject() ? `<nav class="tabbar" aria-label="Project sections">${TABS.map(([v, i, l]) => `<button class="tab ${sec === v ? "on" : ""}" ${sec === v ? 'aria-current="page"' : ""} data-act="tab" data-v="${v}"><span class="pill">${ic(i)}${v === "findings" && nOpen ? `<span class="dot-count">${nOpen}</span>` : ""}</span><span>${l}</span></button>`).join("")}</nav>` : ""}
   </div>${overlays}</div>`;
 }
 function helpHtml() {
-  return `<aside class="mk-help"><h3>Draft 5: new</h3><ul>
+  return `<aside class="mk-help"><h3>Draft 6: any window size</h3><ul>
+  <li><b>Screen size</b> in the bar above switches between the six shapes: narrow and tall, medium, wide, very wide, short and wide, very short. Or drag the frame's bottom-right corner like a window.</li>
+  <li>The layout follows the window, not the device: <b>bottom tabs</b> when narrow and tall, a <b>side rail</b> at medium widths and in short windows, the full <b>sidebar</b> when wide.</li>
+  <li>Short windows shrink the bars and headers; very short ones hide decorations first. Everything still scrolls.</li>
+  <li>Two panes (Settings, Capture) wherever they fit. Very wide keeps content at a readable width.</li>
+  <li>Same features at every size, and switching keeps the screen you're on.</li></ul>
+  <h3 style="margin-top:10px">Draft 5</h3><ul>
   <li><b>Add login</b> works: it fills in the device's address, saves, and the Terminal button appears.</li>
   <li><b>Mark as unknown</b> and <b>Forget this device</b> (bottom of a device) clear your name, notes, links and history.</li>
   <li><b>Identity</b> on a device: link another IP, MAC or hostname, and follow it when its IP changes. See desktop-studio.</li>
@@ -1272,9 +1327,8 @@ const ACT = {
     if (d.k === "reset") { location.hash = ""; location.reload(); return; }
     if (d.k === "theme") { S.appearance = d.t; S.theme = d.t; }
     else S[d.k] = d.t;
-    if (d.k === "platform") S.frame = d.t === "desktop" || d.t === "browser" ? "desktop" : "phone";
-    if (d.k === "frame" && d.t === "desktop" && S.platform === "android") S.platform = "desktop";
-    if (d.k === "frame" && d.t === "phone" && (S.platform === "desktop" || S.platform === "browser")) S.platform = "android";
+    // The platform never picks the layout: any platform can have any window shape.
+    if (d.k === "size") { const z = SIZES.find(([id]) => id === d.t); if (z) [S.fw, S.fh] = [z[2], z[3]]; }
     render();
   },
   go: (d) => go(d.v, d.a || null, { tab: d.tab }),
@@ -1403,7 +1457,7 @@ const ACT = {
   scopeSheet: () => { S.sheet = { kind: "scopeEdit" }; render(); },
   closeSheetSaved: () => { S.sheet = null; toast("Scope saved", "success"); },
   reportSheet: () => { S.sheet = { kind: "report" }; render(); },
-  settingsAt: (d) => { S.setQ = ""; if (S.route.v === "settings" && (layout() === "desktop" || S.route.a)) { S.route.a = d.t; S.stack = S.stack; render(); } else go("settings", d.t); },
+  settingsAt: (d) => { S.setQ = ""; if (S.route.v === "settings" && (panes() >= 2 || S.route.a)) { S.route.a = d.t; S.stack = S.stack; render(); } else go("settings", d.t); },
   openSettings: () => go("settings", null),
   jump: (d) => document.getElementById("set-" + d.t)?.scrollIntoView({ block: "start", behavior: "smooth" }),
   goTool: (d) => { S.tool[d.t] = { input: d.x, status: "idle" }; go("tool", d.t); },
@@ -1514,7 +1568,6 @@ function init() {
   const [v, ...rest] = location.hash.replace(/^#s-/, "").split("-");
   const a = rest.join("-");
   if (VIEWS[v]) S.route = { v, a: a || null };
-  if (wide() && window.innerWidth > 1500 && !location.hash) S.frame = "phone";
   document.addEventListener("click", onClick);
   document.addEventListener("input", onInput);
   document.addEventListener("change", (e) => { if (e.target.type === "checkbox" || e.target.tagName === "SELECT") onInput(e); });
@@ -1524,7 +1577,21 @@ function init() {
   document.addEventListener("pointerup", onUp);
   let w = wide();
   window.addEventListener("hashchange", () => { const [hv, ...hr] = location.hash.replace(/^#s-/, "").split("-"); if (VIEWS[hv] && (hv !== S.route.v || (hr.join("-") || null) !== S.route.a)) { S.route = { v: hv, a: hr.join("-") || null }; render(); } });
-  window.addEventListener("resize", () => { if (wide() !== w) { w = wide(); render(); } });
+  // Re-render when the layout changes: the real window (narrow screens) or the frame's size.
+  let lastCls = JSON.stringify(cls());
+  window.addEventListener("resize", () => { const c = JSON.stringify(cls()); if (wide() !== w || c !== lastCls || wide()) { w = wide(); lastCls = c; render(); } });
+  // Drag the frame's corner to resize it like a window, from full screen down to phone size.
+  let drag = null;
+  document.addEventListener("pointerdown", (e) => { if (e.target.closest(".mk-handle")) { e.preventDefault(); drag = { x: e.clientX, y: e.clientY, w: S.fw, h: S.fh, s: frameScale() }; } });
+  window.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    S.fw = Math.round(Math.min(3840, Math.max(320, drag.w + (e.clientX - drag.x) / drag.s)));
+    S.fh = Math.round(Math.min(2160, Math.max(240, drag.h + (e.clientY - drag.y) / drag.s)));
+    S.size = (SIZES.find(([, , w, h]) => w === S.fw && h === S.fh) || ["custom"])[0];
+    cancelAnimationFrame(drag.raf);
+    drag.raf = requestAnimationFrame(render);
+  });
+  window.addEventListener("pointerup", () => (drag = null));
   render();
 }
 init();

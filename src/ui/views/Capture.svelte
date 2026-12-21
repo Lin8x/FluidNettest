@@ -322,9 +322,10 @@
   .searchbox.bad { box-shadow: inset 0 0 0 1.5px var(--red); }
   .error { color: var(--red); }
   .split { display: grid; gap: 12px; }
-  @media (min-width: 900px) { .split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
-  @media (max-width: 899px) { .hint { display: none; } }
-  .pkts { max-height: 62vh; overflow: auto; }
+  /* Packets and the packet's layers side by side wherever two panes fit. */
+  :global(:is([data-panes="2"], [data-panes="3"])) .split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  :global([data-panes="1"]) .hint { display: none; }
+  .pkts { max-height: max(200px, calc(var(--vvh, 100vh) * 0.62)); overflow: auto; }
   .pkt { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 12px; border: 0; border-bottom: 0.5px solid var(--separator); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   .pkt.on { background: var(--accent-soft); }
   .no { width: 38px; flex: none; font-size: 12px; }

@@ -11,6 +11,10 @@ Notes for Claude and other agents working in this repo. The code layout is in
 - **Server**: Rust, axum and SQLite (`server`), which also hosts the web app.
 - **Design**: Apple's Human Interface Guidelines, with the tokens in `src/ui/styles.css`
   (see Design in [CONTRIBUTING.md](CONTRIBUTING.md)).
+- **Adaptive layout**: the layout follows the window (width and height), never the device type,
+  with one set of breakpoints in `src/ui/breakpoints.json`. Follow
+  [docs/adaptive-layout.md](docs/adaptive-layout.md) for every screen, and check new screens with
+  `node tests/e2e/layout.mjs` and the mockups' screen-size switch.
 
 ## Scripts
 

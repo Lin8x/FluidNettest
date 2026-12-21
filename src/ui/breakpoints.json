@@ -1,0 +1,12 @@
+{
+  "$comment": "The one place the layout breakpoints are named, in CSS px (dp, iOS points). src/ui/layout.svelte.ts reads it; ios/FluidNettest/Layout.swift and mockups/app-overview/app.js keep copies that tests/layout.test.ts checks. See docs/adaptive-layout.md.",
+  "width": { "medium": 600, "expanded": 840, "large": 1600 },
+  "height": { "short": 560, "veryShort": 380 },
+  "phoneAspect": 0.6,
+  "sidebar": 1000,
+  "sidebarWhenShort": 1200,
+  "paneMin": 680,
+  "threePaneMin": 1360,
+  "railWidth": 76,
+  "sidebarWidth": 236
+}

@@ -65,7 +65,8 @@
 
 <style>
   .crumbs { margin-bottom: -8px; }
-  @media (max-width: 760px) { .crumbs { display: none; } }
+  /* The top bar shows where you are in the phone layout. */
+  :global([data-nav="bottom"]) .crumbs { display: none; }
   .link-btn { display: inline-flex; align-items: center; gap: 2px; min-height: 32px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 14px; cursor: pointer; }
   .search { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 10px; background: var(--fill); color: var(--secondary); }
   .search input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font: inherit; font-size: 15px; color: var(--label); user-select: text; -webkit-user-select: text; }

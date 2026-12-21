@@ -451,3 +451,50 @@ button.list-row:hover { background: var(--fill); }
 .set-nav { display: flex; flex-direction: column; gap: 10px; position: sticky; top: 0; }
 .set-nav .list-row.on { background: var(--accent-soft); }
 .set-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
+/* Draft 6: adaptive layout -------------------------------------------------- */
+/* The screen-size switch: a resizable "window" whose size picks the layout (classify() in app.js). */
+.mk-framebox { display: flex; flex-direction: column; align-items: center; gap: 10px; flex: none; }
+.mk-frame-wrap { position: relative; flex: none; }
+.mk-frame { position: absolute; left: 0; top: 0; transform-origin: 0 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 12px; background: var(--canvas); box-shadow: var(--shadow); }
+.mk-frame > .window { width: 100%; height: 100%; border-radius: 0; box-shadow: none; }
+.mk-frame > .full { height: 100%; }
+.mk-handle { position: absolute; right: -9px; bottom: -9px; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--elevated), var(--shadow-sm); cursor: nwse-resize; touch-action: none; }
+.mk-size { font-size: 12px; color: var(--secondary); text-align: center; max-width: 720px; }
+.mk-size strong { color: var(--label); font-variant-numeric: tabular-nums; }
+
+/* Side rail: medium windows and short ones. */
+.side.rail { width: 76px; padding: 10px 6px; gap: 8px; align-items: stretch; }
+.side.rail .nav-item { flex-direction: column; justify-content: center; gap: 3px; min-height: 52px; padding: 6px 2px; font-size: 10.5px; text-align: center; position: relative; }
+.side.rail .nav-item span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side.rail .nav-item .kbd { display: none; }
+.side.rail .nav-item .count { position: absolute; top: 3px; right: 8px; margin: 0; }
+.side.rail .proj-switch { justify-content: center; padding: 4px 0; }
+.side.rail .proj-switch .txt, .side.rail .proj-switch > svg.i:last-child { display: none; }
+
+/* Short windows: bars and headers shrink so the content keeps the height. */
+.app:is([data-height="short"], [data-height="very-short"]) .appbar { height: 44px; }
+.app:is([data-height="short"], [data-height="very-short"]) .tabbar { height: 50px; }
+.app:is([data-height="short"], [data-height="very-short"]) .dtoolbar { height: 40px; }
+.app:is([data-height="short"], [data-height="very-short"]) .page h1 { font-size: 21px; }
+.app:is([data-height="short"], [data-height="very-short"]) .page { padding-top: 12px; gap: 12px; }
+.app:is([data-height="short"], [data-height="very-short"]) .side.rail .nav-item { min-height: 38px; }
+.app:is([data-height="short"], [data-height="very-short"]) .side.rail .nav-item > span:not(.count) { display: none; }
+.app:is([data-height="short"], [data-height="very-short"]) .side .nav-item { min-height: 30px; }
+.app[data-height="very-short"] .tab > span:last-child { display: none; }
+.app[data-height="very-short"] .tabbar { height: 42px; }
+.app[data-height="very-short"] .page h1 { font-size: 18px; }
+.app[data-height="very-short"] .head .muted, .app[data-height="very-short"] .temp-bar .grow { display: none; }
+.app[data-height="very-short"] .dtoolbar { height: 36px; }
+/* Very wide: more room, but content stays at a readable width. */
+.app[data-width="large"] .page { max-width: 1400px; }
+.tab { min-width: 0; }
+.tab .pill { max-width: 100%; }
+.app:is([data-height="short"], [data-height="very-short"]) .side.rail { gap: 4px; padding: 6px; }
+.app:is([data-height="short"], [data-height="very-short"]) .side.rail .proj-switch { display: none; }
+.app:is([data-height="short"], [data-height="very-short"]) .side.rail .nav-item { min-height: 34px; }
+.app[data-height="very-short"] .side { gap: 4px; padding: 6px 8px; }
+.app[data-height="very-short"] .side .nav-item { min-height: 26px; }
+.app[data-height="very-short"] .side .proj-switch { padding: 3px 6px; }
+.app[data-height="very-short"] .side .proj-switch .logo, .app[data-height="very-short"] .side .proj-switch .sub { display: none; }
+.app[data-height="very-short"] .side-foot { padding-top: 4px; }

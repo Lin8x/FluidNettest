@@ -104,7 +104,8 @@
 
 <style>
   .split { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(0, 1.4fr); gap: 16px; align-items: start; }
-  @media (max-width: 860px) { .split { grid-template-columns: 1fr; } }
+  /* List and finding side by side wherever two panes fit. */
+  :global([data-panes="1"]) .split { grid-template-columns: 1fr; }
   .items { display: flex; flex-direction: column; gap: 4px; }
   .item { display: flex; gap: 10px; align-items: center; text-align: left; padding: 10px; border: 0; border-radius: var(--r-md); background: var(--elevated); box-shadow: var(--shadow-sm); cursor: pointer; color: var(--label); }
   .item.sel { outline: 2px solid var(--accent); }

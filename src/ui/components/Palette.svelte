@@ -90,7 +90,7 @@
     z-index: 1100;
     display: grid;
     place-items: start center;
-    padding-top: 14vh;
+    padding-top: min(14vh, 96px);
     background: rgba(0, 0, 0, 0.12);
   }
   .pal {
@@ -120,7 +120,9 @@
     color: var(--label);
   }
   .res {
-    max-height: 50vh;
+    /* Fits above the on-screen keyboard and in short windows. */
+    max-height: max(120px, min(50vh, calc(var(--vvh, 100vh) - min(14vh, 96px) - 80px)));
+    overflow: auto;
     padding: 6px;
   }
   .res button {

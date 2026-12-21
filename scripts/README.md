@@ -8,7 +8,7 @@ Plain bash scripts for testing and releasing. Run them from anywhere.
 | `./scripts/setup.sh` | Install npm dependencies |
 | `./scripts/dev.sh [app\|web\|server\|android\|ios]` | Run with hot reload: the desktop app (default), the browser version, the sync server, or a phone app |
 | `./scripts/doctor.sh` | Check the toolchain: Node, Rust, Docker, WebKitGTK, Android SDK/NDK and Java, Xcode, gpg, Playwright and release signing |
-| `./scripts/test.sh [name\|all] [--watch]` | Run the tests, optionally filtered; `all` adds the server and browser tests |
+| `./scripts/test.sh [name\|all] [--watch]` | Run the tests, optionally filtered; `all` adds the server and browser tests (including the layout test at six window shapes, screenshots in `release/layout/`) |
 | `./scripts/lint.sh` | Type check, Svelte check, `cargo fmt --check` and `clippy` |
 | `./scripts/format.sh` | Format the Rust code (`cargo fmt`) |
 | `./scripts/check.sh [--fast]` | Everything CI checks (types, tests, build, Rust fmt/clippy/tests) |

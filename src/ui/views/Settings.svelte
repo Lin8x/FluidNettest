@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { screen } from "../layout.svelte";
   // Settings, grouped: a short list of categories, each its own page, with search across all of
   // them. Two panes on wide screens. Opens from every screen (the gear, or Ctrl/Cmd+,).
   import { prefs, savePrefs } from "../prefs.svelte";
@@ -38,7 +39,8 @@
   const cats = $derived(ALL_CATS.filter(([id]) => id !== "project" || hasProject));
   let q = $state("");
   const results = $derived(q.trim() ? INDEX.filter(([c, label]) => (c !== "project" || hasProject) && label.toLowerCase().includes(q.trim().toLowerCase())) : []);
-  let wide = $state(typeof window !== "undefined" && window.innerWidth > 760);
+  // Categories and the open category side by side wherever two panes fit.
+  const wide = $derived(screen.panes >= 2);
   // Two panes on wide screens start on the first category.
   const cat = $derived(app.settingsCat ?? (wide ? cats[0][0] : null));
   const catInfo = $derived(ALL_CATS.find(([id]) => id === cat));
@@ -76,8 +78,6 @@
     ["Router", "Connected devices from your router"],
   ];
 </script>
-
-<svelte:window onresize={() => (wide = window.innerWidth > 760)} />
 
 <div class="page settings" class:two={wide}>
   {#if wide || !cat}
@@ -198,8 +198,6 @@
   .sub { display: block; font-size: 12px; }
   .sub-h { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--secondary); }
   .planned { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, var(--purple, #af52de) 18%, transparent); color: var(--purple, #af52de); }
-  @media (max-width: 760px) {
-    .cats :global(h1) { display: none; }
-    .pane-title { display: none; }
-  }
+  :global([data-width="compact"]) .cats :global(h1),
+  :global([data-width="compact"]) .pane-title { display: none; }
 </style>

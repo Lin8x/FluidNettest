@@ -2,7 +2,7 @@
   "name": "app-overview",
   "title": "Whole app: projects first, current screens plus the planned roadmap",
   "artifact": "https://claude.ai/artifact/6mjoPLTpGwkeGvSrxfWGuA",
-  "status": "approved",
+  "status": "draft",
   "approved": "2026-12-06",
   "app_version": "0.1.1",
   "commit": "fddb76c",
@@ -12,7 +12,10 @@
     "src/ui/styles.css",
     "src/ui/views/**",
     "src/ui/tools/**",
-    "src/ui/components/**"
+    "src/ui/components/**",
+    "src/ui/layout.svelte.ts",
+    "src/ui/breakpoints.json",
+    "ios/FluidNettest/Layout.swift"
   ],
   "screens": [
     "Projects (start screen: search by name, client, IP or range; filters, sort, pins, show all; quick test; new project from a template)",
@@ -24,7 +27,8 @@
     "Tools tab (ping, Wake-on-LAN, TLS, website security, HTTP request, DNS, domain and email, RDAP, subnet; planned: traceroute, speed test, passive recon, Wi-Fi survey, Bluetooth, cellular, NFC, leak test, breach check, default credentials, vulnerability feed)",
     "Findings tab (list, finding detail with CVSS and evidence, report, import, notes)",
     "Settings (categories with search; this project, general, notifications and background, Agent and sync, backups, security and privacy, integrations, about; two panes on desktop; gear on every screen)",
-    "Command palette, sheets, toasts; loading, empty and error states; Android, iPhone, desktop and browser variants"
+    "Command palette, sheets, toasts; loading, empty and error states; Android, iPhone, desktop and browser variants",
+    "Screen-size switch: narrow and tall, medium, wide, very wide, short and wide, very short, and a frame you drag to any size; bottom tabs, side rail or sidebar chosen by the window's size"
   ],
   "superseded_by": null,
   "notes": [
@@ -51,6 +55,9 @@
     "Built, part 2 (13f540a, 12 Dec): live capture on Linux desktop (one-time Allow capture via pkexec setcap) and on the Agent (for iPhone and the browser), interface picker, Export .pcap",
     "bb0ba06 (13 Dec): scan results crash fix and an error card when a screen fails; no change to the design",
     "Built, part 3 (fddb76c, 14 Dec): live capture on Android through the VPN slot (no root), tested in an emulator",
-    "Not built yet (still shown in the mockup as the target): live capture on macOS and Windows; per-app view of Android captures; per-device monitoring; finding detail with CVSS editor; the planned tools"
+    "Not built yet (still shown in the mockup as the target): live capture on macOS and Windows; per-app view of Android captures; per-device monitoring; finding detail with CVSS editor; the planned tools",
+    "Draft 6 (21 Dec 2026, from Dan's adaptive layout spec): the layout follows the window, not the device. The Frame switch is replaced by a Screen size switch with the six shapes from the spec, and the frame can be dragged to any size. Bottom tabs when narrow and tall, side rail at medium widths and in short windows, sidebar when wide, two panes where they fit; short windows shrink bars and headers, very short ones hide decorations. Breakpoints are a copy of src/ui/breakpoints.json (docs/adaptive-layout.md)",
+    "Draft 6 adds the Intel tab as the sixth tab so every layout has the real navigation; Intel itself is designed in mockups/intel",
+    "Draft 6 is built in the real app at the same time, as Dan asked; waiting for Dan's approval. Draft 5 stays the approved design for everything else"
   ]
 }

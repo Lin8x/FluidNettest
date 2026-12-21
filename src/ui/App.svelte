@@ -232,7 +232,7 @@
     </div>
     <nav class="groups" aria-label="Main">
       <div class="group-nav">
-        <button class="nav-item" class:on={app.view === "projects"} aria-current={app.view === "projects" ? "page" : undefined} onclick={() => app.toProjects()}><Icon name="folder" size={17} /> <span>Projects</span></button>
+        <button class="nav-item" class:on={app.view === "projects"} aria-current={app.view === "projects" ? "page" : undefined} title="Projects" onclick={() => app.toProjects()}><Icon name="folder" size={17} /> <span>Projects</span></button>
       </div>
       {#if inside}
         <div class="group-nav">
@@ -241,7 +241,7 @@
             <span class="proj-name">{app.project.name}</span>
           </button>
           {#each TABS as tab (tab.section)}
-            <button class="nav-item" class:on={section === tab.section && app.view !== "settings"} onclick={() => go(tab.view)} aria-current={section === tab.section ? "page" : undefined}>
+            <button class="nav-item" class:on={section === tab.section && app.view !== "settings"} onclick={() => go(tab.view)} aria-current={section === tab.section ? "page" : undefined} title={tab.label}>
               <Icon name={tab.icon} size={17} />
               <span>{tab.label}</span>
               {#if tab.section === "findings" && openCount}<span class="count">{openCount}</span>{/if}
@@ -251,8 +251,8 @@
       {/if}
     </nav>
     <div class="foot">
-      <button class="nav-item" onclick={() => (app.palette = true)}><Icon name="search" size={17} /> <span>Search</span> <kbd>{mod}K</kbd></button>
-      <button class="nav-item" class:on={app.view === "settings"} onclick={() => app.go("settings")} aria-current={app.view === "settings" ? "page" : undefined}><Icon name="gear" size={17} /> <span>{t("nav.settings")}</span></button>
+      <button class="nav-item" title="Search" onclick={() => (app.palette = true)}><Icon name="search" size={17} /> <span>Search</span> <kbd>{mod}K</kbd></button>
+      <button class="nav-item" class:on={app.view === "settings"} onclick={() => app.go("settings")} aria-current={app.view === "settings" ? "page" : undefined} title={t("nav.settings")}><Icon name="gear" size={17} /> <span>{t("nav.settings")}</span></button>
       <WelcomeUpdate />
     </div>
   </aside>
@@ -505,99 +505,202 @@
     justify-content: flex-end;
     gap: 8px;
   }
-  @media (max-width: 760px) {
-    .side {
-      display: none;
-    }
-    .mobile-bar {
-      display: flex;
-      flex: none;
-      align-items: center;
-      gap: 4px;
-      height: 52px;
-      padding: env(safe-area-inset-top) 4px 0;
-      border-bottom: 0.5px solid var(--separator);
-      background: var(--surface-solid);
-    }
-    .bar-btn.text {
-      width: auto;
-      padding: 0 10px;
-      font: inherit;
-      font-weight: 600;
-    }
-    .bar-sub {
-      display: block;
-      font-size: 11px;
-      font-weight: 500;
-      color: var(--secondary);
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .bar-title {
-      flex: 1;
-      line-height: 1.15;
-      text-align: center;
-      font-weight: 600;
-      font-size: 17px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .bar-btn {
-      width: 44px;
-      height: 44px;
-      flex: none;
-      display: grid;
-      place-items: center;
-      border: 0;
-      border-radius: 22px;
-      background: transparent;
-      color: var(--accent);
-    }
-    .tabbar {
-      display: grid;
-      flex: none;
-      grid-template-columns: repeat(6, minmax(0, 1fr));
-      padding: 4px 2px calc(4px + env(safe-area-inset-bottom));
-      border-top: 0.5px solid var(--separator);
-      background: var(--surface-solid);
-    }
-    .tab {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 2px;
-      min-height: 52px;
-      border: 0;
-      background: transparent;
-      color: var(--secondary);
-      font: inherit;
-      font-size: 10.5px;
-      font-weight: 500;
-    }
-    .tab.on {
-      color: var(--accent);
-      font-weight: 600;
-    }
-    .tab-icon {
-      position: relative;
-      display: grid;
-    }
-    .dot-count {
-      position: absolute;
-      top: -4px;
-      right: -10px;
-      min-width: 16px;
-      height: 16px;
-      padding: 0 4px;
-      border-radius: 8px;
-      background: var(--red);
-      color: #fff;
-      font-size: 10px;
-      font-weight: 700;
-      display: grid;
-      place-items: center;
+  .tab-icon {
+    position: relative;
+    display: grid;
+  }
+  .dot-count {
+    position: absolute;
+    top: -4px;
+    right: -10px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 8px;
+    background: var(--red);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    display: grid;
+    place-items: center;
+  }
+
+  /* The layout follows the window (see layout.svelte.ts and docs/adaptive-layout.md). Both bars
+     stay in the page in every layout, so switching keeps the open screen, its scroll position
+     and anything being typed. */
+
+  /* Rail: medium windows, and short windows that aren't very wide. */
+  :global([data-nav="rail"]) .side {
+    width: 76px;
+    padding: 10px 6px;
+    gap: 10px;
+  }
+  :global([data-nav="rail"]) .brand {
+    justify-content: center;
+    padding: 0;
+  }
+  :global([data-nav="rail"]) .brand span,
+  :global([data-nav="rail"]) .group-title,
+  :global([data-nav="rail"]) kbd,
+  :global([data-nav="rail"]) .foot :global(.wupdate) {
+    display: none;
+  }
+  :global([data-nav="rail"]) .nav-item {
+    position: relative;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    min-height: 52px;
+    padding: 6px 2px;
+    font-size: 10.5px;
+    text-align: center;
+  }
+  :global([data-nav="rail"]) .nav-item span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  :global([data-nav="rail"]) .nav-item .count {
+    position: absolute;
+    top: 3px;
+    right: 8px;
+    margin: 0;
+    padding: 0 5px;
+    font-size: 10px;
+  }
+  :global([data-nav="rail"]) .proj-btn {
+    align-items: center;
+    padding: 2px 2px 6px;
+  }
+  :global([data-nav="rail"]) .proj-name {
+    max-width: 64px;
+    font-size: 10.5px;
+  }
+
+  /* Short windows: bars and headers shrink so the content keeps most of the height. */
+  :global(:is([data-height="short"], [data-height="very-short"])) .side {
+    gap: 8px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  :global(:is([data-height="short"], [data-height="very-short"])[data-nav="sidebar"]) .nav-item {
+    min-height: 28px;
+  }
+  /* A short rail keeps every item on screen: icons only (the label is the tooltip). */
+  :global(:is([data-height="short"], [data-height="very-short"])[data-nav="rail"]) .nav-item {
+    min-height: 38px;
+    padding: 4px 2px;
+  }
+  :global(:is([data-height="short"], [data-height="very-short"])[data-nav="rail"]) .nav-item > span:not(.count),
+  :global(:is([data-height="short"], [data-height="very-short"])[data-nav="rail"]) .brand,
+  :global([data-height="very-short"]) .brand,
+  :global([data-height="very-short"]) .foot :global(.wupdate) {
+    display: none;
+  }
+  :global([data-height="very-short"][data-nav="rail"]) .nav-item {
+    min-height: 34px;
+  }
+
+  /* Bottom: the phone layout, for narrow and tall windows on any platform. */
+  :global([data-nav="bottom"]) .side {
+    display: none;
+  }
+  :global([data-nav="bottom"]) .mobile-bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    height: calc(52px + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) 4px 0;
+    border-bottom: 0.5px solid var(--separator);
+    background: var(--surface-solid);
+  }
+  :global([data-nav="bottom"]) .tabbar {
+    display: grid;
+    flex: none;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    padding: 4px 2px calc(4px + env(safe-area-inset-bottom));
+    border-top: 0.5px solid var(--separator);
+    background: var(--surface-solid);
+  }
+  :global(:is([data-height="short"], [data-height="very-short"])[data-nav="bottom"]) .mobile-bar {
+    height: calc(44px + env(safe-area-inset-top));
+  }
+  :global(:is([data-height="short"], [data-height="very-short"])) .tab {
+    min-height: 44px;
+  }
+  :global([data-height="very-short"]) .tab > span:last-child,
+  :global(:is([data-height="short"], [data-height="very-short"])) .bar-sub {
+    display: none;
+  }
+  /* The on-screen keyboard: the tab bar steps aside so the field being typed in stays visible. */
+  :global([data-keyboard][data-nav="bottom"]) .tabbar {
+    display: none;
+  }
+  .bar-btn.text {
+    width: auto;
+    padding: 0 10px;
+    font: inherit;
+    font-weight: 600;
+  }
+  .bar-sub {
+    display: block;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .bar-title {
+    flex: 1;
+    min-width: 0;
+    line-height: 1.15;
+    text-align: center;
+    font-weight: 600;
+    font-size: 17px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .bar-btn {
+    width: 44px;
+    height: 44px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 22px;
+    background: transparent;
+    color: var(--accent);
+  }
+  .tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 52px;
+    border: 0;
+    background: transparent;
+    color: var(--secondary);
+    font: inherit;
+    font-size: 10.5px;
+    font-weight: 500;
+  }
+  .tab.on {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  /* A gentle fade while the arrangement changes; styles.css turns it off with Reduce motion. */
+  :global([data-switching]) .side,
+  :global([data-switching]) .main {
+    animation: layout-in 0.24s ease-out;
+  }
+  @keyframes layout-in {
+    from {
+      opacity: 0.55;
     }
   }
 </style>

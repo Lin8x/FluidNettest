@@ -8,16 +8,20 @@ struct FluidNettestApp: App {
 
     var body: some Scene {
         WindowGroup {
-            TabView {
-                ToolkitView().tabItem { Label("Toolkit", systemImage: "bolt") }
-                DiscoverView().tabItem { Label("Discover", systemImage: "network") }
-                FindingsView()
-                    .tabItem { Label("Findings", systemImage: "exclamationmark.triangle") }
-                    .badge(store.engagement.findings.filter { $0.status == "open" }.count)
-                EngagementView().tabItem { Label("Engagement", systemImage: "doc.text") }
-                SettingsView()
-                    .tabItem { Label("Settings", systemImage: "gearshape") }
-                    .badge(updates.available ? 1 : 0)
+            // One app for every window shape: see Layout.swift.
+            AdaptiveRoot { _ in
+                TabView {
+                    ToolkitView().tabItem { Label("Toolkit", systemImage: "bolt") }
+                    DiscoverView().tabItem { Label("Discover", systemImage: "network") }
+                    FindingsView()
+                        .tabItem { Label("Findings", systemImage: "exclamationmark.triangle") }
+                        .badge(store.engagement.findings.filter { $0.status == "open" }.count)
+                    EngagementView().tabItem { Label("Engagement", systemImage: "doc.text") }
+                    SettingsView()
+                        .tabItem { Label("Settings", systemImage: "gearshape") }
+                        .badge(updates.available ? 1 : 0)
+                }
+                .adaptiveTabs()
             }
             .environmentObject(store)
             .environmentObject(updates)

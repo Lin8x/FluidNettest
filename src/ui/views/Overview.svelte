@@ -280,6 +280,6 @@
   .sevs { display: flex; gap: 4px; flex-wrap: wrap; }
   .hist { display: flex; gap: 12px; padding: 10px 16px; border-bottom: 0.5px solid var(--separator); align-items: baseline; }
   .hist .sub { display: block; }
-  @media (max-width: 760px) { .scope-link { display: none; } }
+  :global([data-width="compact"]) .scope-link { display: none; }
   .spinner.light { border-color: rgb(255 255 255 / 35%); border-top-color: #fff; }
 </style>
