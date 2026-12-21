@@ -23,6 +23,7 @@
     "Dan asked for a list of recognized routers: Nearby recognizes models from beacons and MAC prefixes, and the same model library drives planning",
     "Phone-first flow: New survey, snap the plan, tap where you stand (or walk and tap turns), then one-tap report",
     "Platform limits shown in the UI: iPhone and iPad can't read Wi-Fi signal or list networks (speed, latency and loss only); browsers scan through the Agent; Android allows a full scan every 30 s; the AR ruler needs ARCore or ARKit",
-    "Mockup data: made-up clinic, networks, readings and router models (real app ships a catalog of real models)"
+    "Mockup data: made-up clinic, networks, readings and router models (real app ships a catalog of real models)",
+    "Also merged into the whole-app mockup (app-overview, Draft 7), where it opens from Tools in the Birchwood Dental project; keep the two in step"
   ]
 }

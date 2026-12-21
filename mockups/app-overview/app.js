@@ -119,7 +119,8 @@ const VIEWS = {
   projects: { title: "Projects" },
   overview: { title: "Overview", section: "overview", icon: "layers" },
   scan: { title: "Scan", section: "scan", icon: "radar" },
-  capture: { title: "Capture", section: "capture", icon: "packet" },
+  wifi: { title: "Wi‑Fi survey", section: "tools", parent: "tools", icon: "wifi" },
+  capture: { title: "Packet capture", section: "tools", parent: "tools", icon: "packet" },
   tools: { title: "Tools", section: "tools", icon: "grid" },
   intel: { title: "Intel", section: "intel", icon: "network" },
   findings: { title: "Findings", section: "findings", icon: "warning" },
@@ -129,7 +130,10 @@ const VIEWS = {
   monitor: { title: "Monitor", section: "overview", parent: "device" },
   settings: { title: "Settings" },
 };
-const TABS = [["overview", "layers", "Overview"], ["scan", "radar", "Scan"], ["capture", "packet", "Capture"], ["tools", "grid", "Tools"], ["intel", "network", "Intel"], ["findings", "warning", "Findings"]];
+// Five tabs (Apple's limit for a tab bar): the home, the one tool used every time (Scan), everything
+// else in Tools by category, and the two places work ends up (Intel, Findings). Wi‑Fi and Capture are
+// big workspaces, but occasional ones, so they open from Tools like any other tool.
+const TABS = [["overview", "layers", "Overview"], ["scan", "radar", "Scan"], ["tools", "grid", "Tools"], ["intel", "network", "Intel"], ["findings", "warning", "Findings"]];
 const inProject = () => !!VIEWS[S.route.v].section;
 
 // Settings are grouped: a short list of categories, each its own page, plus search across all of them.
@@ -162,10 +166,14 @@ const NOT_WEB = ["android", "ios", "desktop"];
 
 // `android` says how it works on Android, so nothing is left to guess.
 const TOOLS = [
+  { id: "wifi", title: "Wi‑Fi survey and planning", text: "Heatmaps, nearby networks, planning, reports", group: "Wireless", icon: "wifi", open: "wifi", runs: ALL },
+  { id: "capture", title: "Packet capture", text: "See and decode traffic, follow streams", group: "Traffic", icon: "packet", open: "capture", runs: ALL },
+  { id: "chan", title: "Channel advisor", text: "Crowded Wi‑Fi channels and what to change", group: "Wireless", icon: "chart", w: "chanTool", runs: NOT_WEB },
+  { id: "ruler", title: "AR ruler", text: "Distances, heights and rooms with the camera", group: "Measure and calculate", icon: "ruler", w: "openAr", runs: ["android", "ios"] },
   { id: "ping", title: "Ping", text: "Is a host up, and how fast", group: "Reachability", icon: "bolt", ph: "Host or IP", def: "192.168.50.1", runs: ["android", "desktop", "ios"], android: "Uses the system's unprivileged ICMP sockets. No root." },
   { id: "trace", title: "Traceroute / MTR", text: "Every hop to a host, with loss", group: "Reachability", icon: "route", ph: "Host or IP", def: "vps.example.net", planned: "v0.1.x", runs: NOT_WEB, android: "UDP probes with rising TTL, read back through unprivileged ICMP. No root." },
   { id: "wol", title: "Wake-on-LAN", text: "Turn on a sleeping device", group: "Reachability", icon: "power", ph: "MAC address", def: "18:C0:4D:7A:3B:60", runs: NOT_WEB, android: "A UDP broadcast on the Wi‑Fi network. Works on any Android phone." },
-  { id: "speed", title: "Speed test", text: "Against your own Agent, not a third party", group: "Reachability", icon: "speed", ph: "", planned: "v0.1.x", runs: ALL, android: "Plain HTTPS to your Agent. Works on mobile data too, with a data warning." },
+  { id: "speed", title: "Speed test", text: "Against your own Agent, not a third party", group: "Traffic", icon: "speed", ph: "", w: "speedTool", runs: ALL, android: "Plain HTTPS to your Agent. Works on mobile data too, with a data warning." },
   { id: "tls", title: "TLS and certificate", text: "Expiry, protocols, chain", group: "Web and TLS", icon: "lock", ph: "host:port", def: "nas.home.arpa:443", runs: ALL },
   { id: "web", title: "Website security", text: "Headers, cookies, redirects", group: "Web and TLS", icon: "globe", ph: "https://…", def: "https://maplehouse.example", runs: ALL },
   { id: "http", title: "HTTP request", text: "Send a custom request", group: "Web and TLS", icon: "upload", ph: "https://…", def: "https://api.maplehouse.example/health", runs: ALL },
@@ -173,17 +181,17 @@ const TOOLS = [
   { id: "domain", title: "Domain and email", text: "SPF, DKIM, DMARC, DNSSEC", group: "DNS and domains", icon: "envelope", ph: "Domain", def: "maplehouse.example", runs: ALL },
   { id: "rdap", title: "Whois / RDAP", text: "Owner, registrar, network", group: "DNS and domains", icon: "info", ph: "Domain or IP", def: "maplehouse.example", runs: ALL },
   { id: "recon", title: "Passive recon", text: "Subdomains from certificate logs, ASN ranges", group: "DNS and domains", icon: "eye", ph: "Domain", def: "maplehouse.example", planned: "v0.2", runs: ALL },
-  { id: "subnet", title: "Subnet calculator", text: "Ranges, masks, host counts", group: "Calculators", icon: "list", ph: "CIDR", def: "192.168.50.0/24", runs: ALL },
-  { id: "wifi", title: "Wi‑Fi survey", text: "Nearby networks, channels, look‑alikes", group: "Wireless and radio", icon: "wifi", ph: "", planned: "v0.2", runs: NOT_WEB, android: "Android allows 4 Wi‑Fi scans every 2 minutes, so the survey paces itself. Needs Location on." },
-  { id: "bt", title: "Bluetooth scanner", text: "Nearby devices and unknown trackers", group: "Wireless and radio", icon: "bluetooth", ph: "", planned: "v0.2", runs: NOT_WEB, android: "Needs the Nearby devices permission. Tracker alerts keep running in the background." },
-  { id: "cell", title: "Cellular", text: "Cell, band and signal", group: "Wireless and radio", icon: "antenna", ph: "", planned: "v0.2", runs: ["android"], android: "Android only: reads the phone's cell info. Needs the Phone permission." },
-  { id: "nfc", title: "NFC tag reader", text: "Read what a tag holds", group: "Wireless and radio", icon: "nfc", ph: "", planned: "v0.2", runs: ["android"], android: "Android only. Hold a tag to the back of the phone." },
-  { id: "leak", title: "VPN and DNS leak test", text: "Does traffic escape your VPN?", group: "Privacy", icon: "shield", ph: "", planned: "v0.2", runs: ALL },
-  { id: "breach", title: "Password breach check", text: "Have I Been Pwned, k‑anonymity", group: "Passwords", icon: "key", ph: "Password", def: "", planned: "v0.2", runs: ALL },
-  { id: "defcreds", title: "Default credentials", text: "Devices still on factory passwords", group: "Passwords", icon: "user", ph: "", planned: "v0.2", runs: NOT_WEB, android: "Tries a short list over HTTP, SSH and Telnet, only on in-scope devices." },
-  { id: "cve", title: "Vulnerability feed", text: "Match service versions to CVEs, offline", group: "Vulnerabilities", icon: "bug", ph: "", planned: "v0.2", runs: ALL, android: "The feed is a one-time download (about 190 MB), only on Wi‑Fi by default." },
+  { id: "subnet", title: "Subnet calculator", text: "Ranges, masks, host counts", group: "Measure and calculate", icon: "list", ph: "CIDR", def: "192.168.50.0/24", runs: ALL },
+  { id: "bt", title: "Bluetooth scanner", text: "Nearby devices and unknown trackers", group: "Wireless", icon: "bluetooth", ph: "", planned: "v0.2", runs: NOT_WEB, android: "Needs the Nearby devices permission. Tracker alerts keep running in the background." },
+  { id: "cell", title: "Cellular", text: "Cell, band and signal", group: "Wireless", icon: "antenna", ph: "", planned: "v0.2", runs: ["android"], android: "Android only: reads the phone's cell info. Needs the Phone permission." },
+  { id: "nfc", title: "NFC tag reader", text: "Read what a tag holds", group: "Wireless", icon: "nfc", ph: "", planned: "v0.2", runs: ["android"], android: "Android only. Hold a tag to the back of the phone." },
+  { id: "leak", title: "VPN and DNS leak test", text: "Does traffic escape your VPN?", group: "Traffic", icon: "shield", ph: "", planned: "v0.2", runs: ALL },
+  { id: "breach", title: "Password breach check", text: "Have I Been Pwned, k‑anonymity", group: "Passwords and vulnerabilities", icon: "key", ph: "Password", def: "", planned: "v0.2", runs: ALL },
+  { id: "defcreds", title: "Default credentials", text: "Devices still on factory passwords", group: "Passwords and vulnerabilities", icon: "user", ph: "", planned: "v0.2", runs: NOT_WEB, android: "Tries a short list over HTTP, SSH and Telnet, only on in-scope devices." },
+  { id: "cve", title: "Vulnerability feed", text: "Match service versions to CVEs, offline", group: "Passwords and vulnerabilities", icon: "bug", ph: "", planned: "v0.2", runs: ALL, android: "The feed is a one-time download (about 190 MB), only on Wi‑Fi by default." },
 ];
 const toolById = (id) => TOOLS.find((t) => t.id === id);
+const TOOL_GROUPS = ["Wireless", "Traffic", "Reachability", "Web and TLS", "DNS and domains", "Passwords and vulnerabilities", "Measure and calculate"];
 
 /* ------------------------------------------------------------------ Packets (made up) */
 
@@ -261,6 +269,7 @@ const S = {
   cap: { status: "idle", n: 0, filter: "", sel: null, view: "packets", source: "phone", saved: false },
   tool: {},
   toolQ: "",
+  toolCat: "all",
   findQ: "",
   findSev: "all",
   project: "homelab",
@@ -284,10 +293,11 @@ const S = {
   scopeAsked: false,
   watch: { "192.168.50.10": true },
   mon: {},
+  wifiFindings: [],
 };
 
 const proj = () => PROJECTS.find((p) => p.id === S.project);
-const projFindings = () => (S.project === "homelab" ? FINDINGS : S.project === "scratch" ? S.scratchFindings : []);
+const projFindings = () => (S.project === "homelab" ? FINDINGS : S.project === "scratch" ? S.scratchFindings : S.project === "birchwood" ? S.wifiFindings : []);
 const openFindings = () => projFindings().filter((f) => f.status === "open");
 const projDevices = () => (S.project === "homelab" || (S.project === "scratch" && S.scratchFound) ? DEVICES : []);
 const wide = () => window.innerWidth >= 760;
@@ -334,6 +344,7 @@ function go(v, a = null, opts = {}) {
   render();
 }
 function back() {
+  if (WIFI.closeSheet()) return render();
   if (S.palette) { S.palette = null; return render(); }
   if (S.sheet) { S.sheet = null; return render(); }
   if (S.term.open) { S.term.open = false; return render(); }
@@ -446,7 +457,7 @@ function scrOverview() {
   if (S.force === "loading") return out + skeleton(5);
   if (S.force === "error") return out + errorCard("Couldn't read this project. Another device may be syncing it right now.");
   out += `<button class="card list-row" style="border:0" data-act="scopeSheet"><span class="ticon">${ic("shield")}</span><span class="txt"><strong>Scope</strong><span class="sub mono">${esc(scope.join(", ") || "Nothing yet")}${scope.length && p.exclude.length ? ` · except ${esc(p.exclude.join(", "))}` : ""}</span><span class="sub">${scope.length ? "Authorized · active tools stay inside it" : "Add what you're allowed to test"}</span></span>${ic("chevronRight")}</button>`;
-  out += netCard();
+  out += netCard() + WIFI.overviewCard();
   out += `<div class="actions3"><button class="btn primary lg" data-act="findDevices" ${S.discovering ? "disabled" : ""}>${S.discovering ? '<span class="spinner"></span> Finding…' : ic("network") + " Find devices"}</button><button class="btn lg" data-act="go" data-v="scan" data-tab="1">${ic("radar")} Scan ports</button><button class="btn lg" data-act="go" data-v="capture" data-tab="1">${ic("packet")} Capture</button></div>`;
   out += devicesSection();
   const of = openFindings();
@@ -660,11 +671,15 @@ function scrCapture() {
 
 function scrTools() {
   const q = S.toolQ.toLowerCase();
-  const list = TOOLS.filter((t) => !q || (t.title + " " + t.text + " " + t.group).toLowerCase().includes(q));
-  let out = head("Tools", "Results go into this project. Scan and Capture have their own tabs.");
+  const cat = S.toolCat || "all";
+  const list = TOOLS.filter((t) => (cat === "all" || t.group === cat) && (!q || (t.title + " " + t.text + " " + t.group).toLowerCase().includes(q)));
+  let out = head("Tools", "By category. Results go into this project.");
   out += `<div class="searchbox">${ic("search")}<input id="tool-q" data-bind="toolQ" data-live="1" placeholder="Search tools" value="${esc(S.toolQ)}"></div>`;
+  out += `<div class="chips cat-chips">${["all", ...TOOL_GROUPS].map((g) => `<button class="chip ${cat === g ? "on" : ""}" data-act="toolCat" data-t="${g}">${g === "all" ? "All" : g}</button>`).join("")}</div>`;
   if (!list.length) return out + emptyState("search", "No tools match", `Nothing called “${esc(S.toolQ)}”. Try “dns”, “wifi” or “tls”.`);
-  out += `<div class="tool-grid">${list.map((t) => `<button class="tool-tile" data-act="go" data-v="tool" data-a="${t.id}"><span class="ticon ${t.planned ? "planned" : ""}">${ic(t.icon)}</span><strong>${t.title}</strong><span class="sub">${t.text}</span>${t.planned ? soon(t.planned) : ""}${!t.runs.includes(S.platform) && !S.agent.connected ? `<span class="sub" style="color:var(--orange-text)">Needs an Agent here</span>` : ""}</button>`).join("")}</div>`;
+  const tile = (t) => `<button class="tool-tile ${t.open ? "big" : ""}" ${t.w ? `data-w="${t.w}"` : `data-act="go" data-v="${t.open || "tool"}" ${t.open ? "" : `data-a="${t.id}"`}`}><span class="ticon ${t.planned ? "planned" : ""}">${ic(t.icon)}</span><strong>${t.title}</strong><span class="sub">${t.text}</span>${t.planned ? soon(t.planned) : ""}${!t.runs.includes(S.platform) && !S.agent.connected ? `<span class="sub" style="color:var(--orange-text)">${t.id === "ruler" ? "Needs a phone camera" : "Needs an Agent here"}</span>` : ""}</button>`;
+  out += TOOL_GROUPS.filter((g) => list.some((t) => t.group === g)).map((g) => `<h2 class="tool-group">${g}</h2><div class="tool-grid">${list.filter((t) => t.group === g).map(tile).join("")}</div>`).join("");
+  if (!q && (cat === "all" || cat === "Measure and calculate")) out += WIFI.toolsCard();
   return out;
 }
 
@@ -1022,6 +1037,7 @@ function render() {
     if (el) { el.focus(); try { el.setSelectionRange(focus.s, focus.e); } catch {} }
   }
   if (S.palette && document.activeElement?.id !== "pal-in") document.getElementById("pal-in")?.focus();
+  WIFI.after();
 }
 
 function setPath(path, val) {
@@ -1252,9 +1268,9 @@ function appHtml() {
   const sec = VIEWS[S.route.v].section;
   const nOpen = openFindings().length;
   const parent = VIEWS[S.route.v].parent;
-  const content = `<main class="content" id="content"><div class="page">${screen()}</div></main>`;
+  const content = S.route.v === "wifi" ? `<main class="content wifi-host" id="content">${WIFI.html()}</main>` : `<main class="content" id="content"><div class="page">${screen()}</div></main>`;
   const toasts = `<div class="toasts" aria-live="polite">${S.toasts.map((t) => `<div class="toast ${t.kind}">${ic(t.kind === "error" ? "warning" : "check")}${esc(t.text)}</div>`).join("")}</div>`;
-  const overlays = `${termOverlay()}${sheetHtml()}${paletteHtml()}${toasts}`;
+  const overlays = `${termOverlay()}${sheetHtml()}${WIFI.sheet()}${paletteHtml()}${toasts}`;
   if (L === "desktop") {
     const side = inProject() || S.route.v === "settings"
       ? `<aside class="side ${C.nav === "rail" ? "rail" : ""}" aria-label="Sidebar"><button class="nav-item" data-act="allProjects">${ic("chevronLeft")}<span>All projects</span></button>
@@ -1278,7 +1294,14 @@ function appHtml() {
   </div>${overlays}</div>`;
 }
 function helpHtml() {
-  return `<aside class="mk-help"><h3>Draft 6: any window size</h3><ul>
+  return `<aside class="mk-help"><h3>Draft 7: Wi‑Fi, and five tabs</h3><ul>
+  <li><b>Five tabs</b>: Overview, Scan, Tools, Intel, Findings. Scan is the one tool you use every time, so it keeps a tab.</li>
+  <li><b>Tools</b> is grouped by category (Wireless, Traffic, Reachability, Web and TLS, DNS, Passwords, Measure), with chips to jump to one. <b>Packet capture</b> and <b>Wi‑Fi survey</b> are the big tiles at the top of their category.</li>
+  <li>Open <b>Birchwood Dental</b> → Tools → <b>Wi‑Fi survey and planning</b>: Nearby, Survey (click the faded Surgery 2 and Office to measure), Plan (Suggest access points) and Report. Its Overview has a Wi‑Fi card.</li>
+  <li><b>AR ruler</b> is in Tools → Measure, on its own; the survey and Plan use it too. Saved measurements are listed there.</li>
+  <li>Create a finding from a Wi‑Fi issue and it shows up in Findings with the heatmap as evidence.</li>
+  <li>Every screen works with the <b>Screen size</b> and <b>Platform</b> switches above.</li></ul>
+  <h3 style="margin-top:10px">Draft 6: any window size</h3><ul>
   <li><b>Screen size</b> in the bar above switches between the six shapes: narrow and tall, medium, wide, very wide, short and wide, very short. Or drag the frame's bottom-right corner like a window.</li>
   <li>The layout follows the window, not the device: <b>bottom tabs</b> when narrow and tall, a <b>side rail</b> at medium widths and in short windows, the full <b>sidebar</b> when wide.</li>
   <li>Short windows shrink the bars and headers; very short ones hide decorations first. Everything still scrolls.</li>
@@ -1319,6 +1342,1066 @@ function helpHtml() {
   <p class="muted small" style="margin:10px 0 0">Made-up data only. This page doesn't scan or capture anything.</p></aside>`;
 }
 
+
+/* ================================================================== Wi-Fi tab
+   Merged from mockups/wifi (Draft 1, 21 Dec 2026), so the whole app is in one mockup.
+   Nearby networks, site survey heatmaps, predictive planning, issues and reports, plus the AR
+   ruler in Tools. Its own state (WS) and its own data-w actions keep it apart from the rest. */
+const WIFI_ICONS = {
+  wifi: "M4 9.5a11 11 0 0 1 16 0M7 12.8a6.5 6.5 0 0 1 10 0M10 16a2.5 2.5 0 0 1 4 0M12 19v.2",
+  layers: "M12 4l8.5 4.5L12 13 3.5 8.5zM3.5 12.5L12 17l8.5-4.5M3.5 16.5L12 21l8.5-4.5",
+  radar: "M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM12 7.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zM12 12l5.5-5.5",
+  packet: "M4 7l8-3.5L20 7v10l-8 3.5L4 17zM4 7l8 3.5L20 7M12 10.5v10",
+  grid: "M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z",
+  graph: "M6 6.5a2 2 0 1 1 0 .1zM18 5a2 2 0 1 1 0 .1zM12 13a2.5 2.5 0 1 1 0 .1zM5.5 19a2 2 0 1 1 0 .1zM18.5 18.5a2 2 0 1 1 0 .1zM7.5 7.5l3 4M16.5 6.5l-3 5M10 14.5l-3 3.2M14 14.5l3 2.8",
+  warning: "M12 4l9 16H3zM12 10v4.5M12 17.3v.2",
+  gear: "M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM12 3l1.4 2.3 2.6-.6.6 2.6L19 8.6l-1 2.4 1 2.4-2.4 1.3-.6 2.6-2.6-.6L12 21l-1.4-2.3-2.6.6-.6-2.6L5 15.4l1-2.4-1-2.4 2.4-1.3.6-2.6 2.6.6z",
+  heat: "M4 4h16v16H4zM4 12c3-3 5 3 8 0s5 3 8 0M8 4v16M16 4v16",
+  plan: "M4 4h16v16H4zM4 11h7M11 4v10M15 20v-6h5",
+  list: "M8.5 6.5h11M8.5 12h11M8.5 17.5h11M4.5 6.5h.2M4.5 12h.2M4.5 17.5h.2",
+  doc: "M6 3.5h8l4 4v13H6zM14 3.5v4h4M9 12h6M9 15.5h6",
+  plus: "M12 5v14M5 12h14",
+  minus: "M5 12h14",
+  close: "M6 6l12 12M18 6L6 18",
+  check: "M5 12.5l4.5 4.5L19 7.5",
+  undo: "M9 6L4.5 10.5 9 15M5 10.5h9a5 5 0 0 1 0 10h-3",
+  trash: "M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5",
+  cursor: "M6 3.5l12 7.2-5.3 1.3 3.2 5.6-2.2 1.3-3.2-5.6L6.8 17z",
+  wall: "M3.5 6h17v12h-17zM3.5 10h17M3.5 14h17M9 6v4M15 6v4M6 10v4M12 10v4M18 10v4M9 14v4M15 14v4",
+  ap: "M12 13.5a1.5 1.5 0 1 1 0 .1zM8.5 10a5 5 0 0 1 7 0M6 7.5a8.5 8.5 0 0 1 12 0M12 15v5",
+  ruler: "M3.5 15.5l12-12 5 5-12 12zM7 12l2 2M10 9l2 2M13 6l2 2",
+  camera: "M4 7.5h3.5L9 5h6l1.5 2.5H20v11H4zM12 10a3 3 0 1 1 0 6 3 3 0 0 1 0-6z",
+  image: "M4 5h16v14H4zM4 15l4.5-4.5 4 4 2.5-2.5L20 17M15 9.5a1 1 0 1 1 0 .1z",
+  pencil: "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4",
+  walk: "M13 4.5a1.5 1.5 0 1 1 0 .1zM10 21l2-6 3 3v3M7.5 11l3-3.5 3 1 2 3.5h3M12 15l-1.5-6.5",
+  tap: "M9 11V5.5a1.5 1.5 0 0 1 3 0V11M12 10.5a1.5 1.5 0 0 1 3 0V12M15 11.5a1.5 1.5 0 0 1 3 0V16a5 5 0 0 1-5 5h-1.5a5 5 0 0 1-4-2l-2.8-3.7a1.5 1.5 0 0 1 2.3-1.9L9 15",
+  speed: "M4.5 17a8.5 8.5 0 1 1 15 0M12 13.5l4-5M12 12.5a1.5 1.5 0 1 1 0 3",
+  chart: "M4 20V10M10 20V4M16 20v-7M21.5 20h-19",
+  pulse: "M3 12h4l2.5-6 4 12 2.5-6H21",
+  share: "M12 15V4M7.5 8.5L12 4l4.5 4.5M5 13v6.5h14V13",
+  download: "M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14",
+  info: "M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM12 11v5.5M12 7.6v.2",
+  shield: "M12 3.5l7.5 3v5.5c0 4.5-3.2 7.6-7.5 8.5-4.3-.9-7.5-4-7.5-8.5V6.5z",
+  lock: "M6.5 11h11v9h-11zM8.5 11V8a3.5 3.5 0 0 1 7 0v3",
+  unlock: "M6.5 11h11v9h-11zM8.5 11V8a3.5 3.5 0 0 1 6.8-1.2",
+  sparkle: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z",
+  search: "M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM15.5 15.5L20 20",
+  chevronRight: "M9.5 6l6 6-6 6",
+  chevronLeft: "M14.5 6l-6 6 6 6",
+  compare: "M12 3.5v17M4 6h5v12H4zM15 6h5v12h-5z",
+  eye: "M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12zM12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6z",
+  pin: "M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11zM12 7.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z",
+  stairs: "M4 20h4v-4h4v-4h4V8h4V4",
+  area: "M5 5h14v14H5zM5 5l14 14M9 5l10 10M5 9l10 10",
+  height: "M12 3.5v17M8.5 7L12 3.5 15.5 7M8.5 17l3.5 3.5 3.5-3.5",
+  path: "M5 19l4-8 5 4 5-10",
+  folder: "M3.5 7V18a1 1 0 0 0 1 1h15a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1h-8L9.5 5.5H4.5a1 1 0 0 0-1 1z",
+  upload: "M12 15V4M7.5 8.5L12 4l4.5 4.5M5 19.5h14",
+  refresh: "M19 12a7 7 0 1 1-2.1-5M19 4.5v4h-4",
+  terminal: "M3.5 5h17v14h-17zM7 9.5l3 2.5-3 2.5M12.5 15h4.5",
+  globe: "M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM3.5 12h17M12 3.5c2.6 2.3 3.6 5.3 3.6 8.5s-1 6.2-3.6 8.5c-2.6-2.3-3.6-5.3-3.6-8.5s1-6.2 3.6-8.5z",
+  server: "M4 4.5h16v6H4zM4 13.5h16v6H4zM7.5 7.5h.2M7.5 16.5h.2M11 7.5h6M11 16.5h6",
+  sliders: "M5 6h9M18 6h1M5 12h3M12 12h7M5 18h11M20 18h-1M14 4v4M8 10v4M16 16v4",
+};
+for (const [k, v] of Object.entries(WIFI_ICONS)) if (!ICONS[k]) ICONS[k] = v;
+const WIFI = (() => {
+const isPhone = () => layout() === "phone";
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const fmt = (v, d = 0) => (Math.round(v * 10 ** d) / 10 ** d).toLocaleString("en-US");
+const openIssues = () => ISSUES.filter((i) => !WS.dismissed.includes(i.id) && !WS.findings.includes(i.id));
+/* ------------------------------------------------------------------ Made-up site */
+// Birchwood Dental, ground floor, 30 m × 18 m. Coordinates in meters.
+const W = 30, H = 18;
+const MAT = {
+  drywall: { name: "Drywall", loss: [2, 3] }, glass: { name: "Glass", loss: [2, 3] }, wood: { name: "Wood door", loss: [3, 4] },
+  brick: { name: "Brick", loss: [7, 10] }, outer: { name: "Outer wall (brick)", loss: [8, 11] }, concrete: { name: "Concrete", loss: [11, 15] },
+  metal: { name: "Metal", loss: [20, 26] }, lead: { name: "Lead-lined", loss: [30, 36] },
+};
+const wallsFrom = (list) => list.map(([x1, y1, x2, y2, m]) => ({ x1, y1, x2, y2, m }));
+const OUTER = [[0, 0, 30, 0, "outer"], [30, 0, 30, 18, "outer"], [30, 18, 0, 18, "outer"], [0, 18, 0, 0, "outer"]];
+const FLOORS = {
+  g: {
+    name: "Ground floor",
+    rooms: [["Reception", 4, 1.1], ["Waiting room", 12, 1.1], ["Surgery 1", 18.5, 1.1], ["Surgery 2", 23.5, 1.1], ["Office", 28, 1.1], ["Hallway", 24.5, 8.7], ["Staff room", 3.5, 11.1], ["Surgery 3", 9.5, 11.1], ["Surgery 4", 14.5, 11.1], ["Records", 20, 11.1], ["X-ray", 26.5, 11.1]],
+    walls: wallsFrom([...OUTER,
+      [0, 7, 3, 7, "drywall"], [4.2, 7, 10, 7, "drywall"], [11.2, 7, 17, 7, "drywall"], [18.2, 7, 22, 7, "drywall"], [23.2, 7, 27.5, 7, "drywall"], [28.7, 7, 30, 7, "drywall"],
+      [8, 0, 8, 7, "glass"], [16, 0, 16, 7, "drywall"], [21, 0, 21, 7, "drywall"], [26, 0, 26, 7, "drywall"],
+      [0, 10, 2, 10, "drywall"], [3.2, 10, 8, 10, "drywall"], [9.2, 10, 13, 10, "drywall"], [14.2, 10, 17, 10, "drywall"],
+      [17, 10, 19, 10, "concrete"], [20.2, 10, 23, 10, "concrete"], [23, 10, 25, 10, "lead"], [26.2, 10, 30, 10, "lead"],
+      [25, 10, 26.2, 10, "wood"], [19, 10, 20.2, 10, "wood"],
+      [7, 10, 7, 18, "drywall"], [12, 10, 12, 18, "drywall"], [17, 10, 17, 18, "concrete"], [23, 10, 23, 18, "lead"]]),
+  },
+  f1: {
+    name: "First floor (fit-out)",
+    rooms: [["Meeting room", 4, 1.1], ["Open office", 15, 1.1], ["Kitchen", 26, 13.1], ["Server closet", 28, 1.1]],
+    walls: wallsFrom([...OUTER, [8, 0, 8, 6, "glass"], [0, 6, 8, 6, "glass"], [22, 12, 22, 18, "drywall"], [22, 12, 30, 12, "drywall"], [26, 0, 26, 4, "brick"], [26, 4, 30, 4, "metal"]]),
+  },
+};
+
+// Access point models. Made-up vendors; the real app ships a catalog of real models and lets you add your own.
+const MODELS = [
+  { id: "nim-ax36", name: "Nimbus AX3600 Ceiling", vendor: "Nimbus Networks", std: "Wi‑Fi 6", bands: ["2.4", "5"], tx: { "2.4": 20, 5: 23 }, gain: 4, streams: "2×2 · 4×4", mount: "Ceiling", poe: "PoE+" },
+  { id: "nim-be93", name: "Nimbus BE9300 Ceiling", vendor: "Nimbus Networks", std: "Wi‑Fi 7", bands: ["2.4", "5", "6"], tx: { "2.4": 20, 5: 23, 6: 22 }, gain: 5, streams: "2×2 · 2×2 · 2×2", mount: "Ceiling", poe: "PoE+" },
+  { id: "lum-6e", name: "Lumen L-AP 6E", vendor: "Lumen Systems", std: "Wi‑Fi 6E", bands: ["2.4", "5", "6"], tx: { "2.4": 19, 5: 22, 6: 21 }, gain: 4, streams: "2×2", mount: "Ceiling", poe: "PoE+" },
+  { id: "har-620", name: "Harbor HW-620 Wall plate", vendor: "Harbor Wireless", std: "Wi‑Fi 6", bands: ["2.4", "5"], tx: { "2.4": 18, 5: 20 }, gain: 3, streams: "2×2", mount: "Wall", poe: "PoE" },
+  { id: "har-1200", name: "Harbor HW-1200 Outdoor", vendor: "Harbor Wireless", std: "Wi‑Fi 6", bands: ["2.4", "5"], tx: { "2.4": 23, 5: 26 }, gain: 6, streams: "4×4", mount: "Outdoor pole", poe: "PoE++" },
+  { id: "pico-x2", name: "Pico Home Mesh X2", vendor: "Pico Home", std: "Wi‑Fi 6", bands: ["2.4", "5"], tx: { "2.4": 20, 5: 22 }, gain: 3, streams: "2×2", mount: "Desk", poe: "Power adapter" },
+  { id: "pico-r5", name: "Pico Home Router R5", vendor: "Pico Home", std: "Wi‑Fi 5", bands: ["2.4", "5"], tx: { "2.4": 20, 5: 21 }, gain: 3, streams: "3×3", mount: "Desk", poe: "Power adapter" },
+  { id: "bw-ac12", name: "Brightwave BW-AC1200", vendor: "Brightwave", std: "Wi‑Fi 5", bands: ["2.4", "5"], tx: { "2.4": 20, 5: 20 }, gain: 2, streams: "2×2", mount: "Desk (ISP router)", poe: "Power adapter" },
+  { id: "ink-pr", name: "Inkjet printer (Wi‑Fi Direct)", vendor: "Sample Printers", std: "Wi‑Fi 4", bands: ["2.4"], tx: { "2.4": 12 }, gain: 0, streams: "1×1", mount: "Device", poe: "—" },
+];
+const model = (id) => MODELS.find((m) => m.id === id);
+
+// Radios heard on site. kind: mine, neighbor, rogue. added: snapshot it first appears in.
+const APS = [
+  { id: "ap1", label: "Front desk", x: 4, y: 3.2, model: "nim-ax36", kind: "mine", ch: { "2.4": 6, 5: 36 }, width: { "2.4": 20, 5: 80 }, since: "before", wps: true },
+  { id: "ap2", label: "Hallway", x: 15, y: 8.5, model: "nim-ax36", kind: "mine", ch: { "2.4": 1, 5: 149 }, width: { "2.4": 20, 5: 80 }, since: "before" },
+  { id: "ap3", label: "Office", x: 28, y: 3.2, model: "nim-ax36", kind: "mine", ch: { "2.4": 6, 5: 100 }, width: { "2.4": 20, 5: 80 }, since: "after" },
+  { id: "nb1", label: "Harbor Bakery (next door)", x: -6, y: 12, model: "bw-ac12", kind: "neighbor", ch: { "2.4": 6, 5: 36 }, width: { "2.4": 20, 5: 80 }, since: "before", extra: 4 },
+  { id: "nb2", label: "Upstairs tenant", x: 21, y: 9, model: "pico-x2", kind: "neighbor", ch: { "2.4": 11, 5: 149 }, width: { "2.4": 20, 5: 80 }, since: "before", extra: 14 },
+  { id: "pr1", label: "Printer", x: 10.5, y: 1, model: "ink-pr", kind: "neighbor", ch: { "2.4": 6 }, width: { "2.4": 20 }, since: "before" },
+  { id: "rg1", label: "Unknown device", x: 12.5, y: 5.5, model: null, kind: "rogue", ch: { "2.4": 11 }, width: { "2.4": 20 }, since: "after", tx: 15 },
+];
+const ap = (id) => APS.find((a) => a.id === id);
+// One row per network (SSID) a radio broadcasts on a band.
+const SSIDS = { ap1: ["Birchwood-Staff", "Birchwood-Guest"], ap2: ["Birchwood-Staff", "Birchwood-Guest"], ap3: ["Birchwood-Staff", "Birchwood-Guest"], nb1: ["HarborBakery"], nb2: ["Upstairs-5"], pr1: ["DIRECT-7Q-Inkjet"], rg1: ["Birchwood-Staff"] };
+const SEC = { "Birchwood-Staff": "WPA3 / WPA2 Personal (PMF)", "Birchwood-Guest": "WPA2 Personal (TKIP allowed)", HarborBakery: "WPA2 Personal", "Upstairs-5": "WPA3 Personal", "DIRECT-7Q-Inkjet": "WPA2 Personal" };
+let BSS = [];
+APS.forEach((a, ai) => Object.keys(a.ch).forEach((band) => SSIDS[a.id].forEach((ssid, si) => {
+  const rogue = a.kind === "rogue";
+  BSS.push({
+    id: `${a.id}-${band}-${si}`, ap: a.id, band, ssid, ch: a.ch[band], width: a.width[band],
+    sec: rogue ? "Open (no password)" : SEC[ssid], std: a.model ? model(a.model).std : "Wi‑Fi 4",
+    bssid: rogue ? `9e:21:4b:0c:7d:${(10 + si).toString(16)}` : `${["a4:3f:68", "a4:3f:68", "a4:3f:68", "3c:84:6a", "70:1b:fb", "f4:39:09"][ai]}:${(16 + ai).toString(16)}:${band === "5" ? "8" : "2"}${si}:${(40 + ai * 7).toString(16)}`,
+  });
+})));
+
+const BUILD = { name: "Birchwood Dental", client: "Birchwood Dental", address: "4 Sample Lane" };
+
+/* ------------------------------------------------------------------ Radio model */
+// Log-distance path loss plus wall losses. The real app uses measured data for surveys and this
+// kind of model (with each model's antenna pattern) for planning.
+function crosses(ax, ay, bx, by, w) {
+  const d = (bx - ax) * (w.y2 - w.y1) - (by - ay) * (w.x2 - w.x1);
+  if (Math.abs(d) < 1e-9) return false;
+  const t = ((w.x1 - ax) * (w.y2 - w.y1) - (w.y1 - ay) * (w.x2 - w.x1)) / d;
+  const u = ((w.x1 - ax) * (by - ay) - (w.y1 - ay) * (bx - ax)) / d;
+  return t > 0 && t < 1 && u >= 0 && u <= 1;
+}
+function rssiFrom(a, band, x, y, walls) {
+  const m = a.model ? model(a.model) : null;
+  const tx = (a.tx ?? m?.tx[band] ?? 18) + (m?.gain ?? 2);
+  const d = Math.max(1, Math.hypot(x - a.x, y - a.y, 2));
+  const pl = (band === "2.4" ? 40 : band === "5" ? 46.4 : 47.5) + 30 * Math.log10(d);
+  let wl = a.extra || 0;
+  const bi = band === "2.4" ? 0 : 1;
+  for (const w of walls) if (crosses(a.x, a.y, x, y, w)) wl += MAT[w.m].loss[bi];
+  return tx - pl - wl - 8; // 8 dB for the phone's small antenna and the body holding it
+}
+function noiseAt(x, y, band) {
+  const base = band === "2.4" ? -93 : -96;
+  if (band !== "2.4") return base;
+  return base + 16 * Math.exp(-((x - 3) ** 2 + (y - 15.5) ** 2) / 10); // microwave in the staff room
+}
+const overlap = (a, b) => (a.band !== b.band ? false : a.band === "2.4" ? Math.abs(a.ch - b.ch) < 5 : Math.abs(a.ch - b.ch) < (a.width >= 80 ? 16 : 8));
+const hash = (x, y, k = 0) => { const s = Math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
+
+// Everything a measurement holds at one spot: one RSSI per radio and band.
+function sample(x, y, aps, walls, jitter) {
+  const r = {};
+  for (const b of BSS) {
+    const a = aps.find((q) => q.id === b.ap);
+    if (!a) continue;
+    let v = rssiFrom(a, b.band, x, y, walls) - (b.ssid.endsWith("Guest") ? 0.5 : 0);
+    if (jitter) v += (hash(x, y, b.id.length + b.band.length) - 0.5) * 4;
+    r[b.id] = v;
+  }
+  return r;
+}
+const RATE5 = [[35, 1201], [31, 961], [28, 721], [25, 576], [22, 432], [18, 288], [14, 173], [10, 86], [6, 29], [3, 8]];
+function metrics(rs, x, y, net, band, platformLimit) {
+  const pick = BSS.filter((b) => rs[b.id] != null && (net === "*" || b.ssid === net) && (band === "all" || b.band === band));
+  // Band steering: devices prefer 5 and 6 GHz unless 2.4 GHz is much stronger.
+  const pref = (b) => rs[b.id] + (b.band === "2.4" ? 0 : 10);
+  pick.sort((a, b) => pref(b) - pref(a));
+  const best = pick[0];
+  const signal = best ? rs[best.id] : -100;
+  const secondB = pick.find((b) => best && b.ap !== best.ap);
+  const second = secondB ? rs[secondB.id] : -100;
+  const noise = noiseAt(x, y, best ? best.band : "5");
+  const snr = signal - noise;
+  let ip = 0;
+  if (best) BSS.forEach((b) => { if (rs[b.id] != null && b.ap !== best.ap && overlap(b, best) && !b.ssid.endsWith("Guest")) ip += 10 ** (rs[b.id] / 10); });
+  const sir = ip ? clamp(signal - 10 * Math.log10(ip), -10, 45) : 45;
+  const heard = new Set(BSS.filter((b) => rs[b.id] != null && rs[b.id] >= -80).map((b) => b.ap)).size;
+  const bset = ["2.4", "5", "6"].filter((bd) => BSS.some((b) => rs[b.id] != null && (net === "*" || b.ssid === net) && b.band === bd && rs[b.id] >= -72));
+  const bands = bset.length === 0 ? "None" : bset.join(" + ") + " GHz";
+  const std = signal < -82 || !best ? "None" : best.std;
+  let rate = 6;
+  for (const [s, r] of RATE5) if (Math.min(snr, sir + 8) >= s) { rate = r; break; }
+  if (best && best.band === "2.4") rate = Math.round(rate * 0.24);
+  const dead = signal < -86;
+  const down = dead ? 0 : Math.min(rate * 0.62, 940) * (sir < 8 ? 0.55 : 1);
+  return {
+    best, signal, second, noise, snr, sir, heard, bands, std, rate: dead ? 0 : rate,
+    down, up: down * 0.78, latency: dead ? 50 : 2.5 + Math.max(0, 22 - snr) * 1.4 + (sir < 8 ? 9 : 0),
+    jitter: dead ? 15 : 0.8 + Math.max(0, 22 - snr) * 0.45, loss: dead ? 20 : Math.max(0, 12 - snr) * 0.9 + (sir < 5 ? 2 : 0),
+  };
+}
+
+/* ------------------------------------------------------------------ Visualizations */
+const VIZ = [
+  { id: "signal", g: "Coverage", name: "Signal strength", unit: "dBm", lo: -90, hi: -30, good: -67, help: "Strongest access point of the network at each spot. −67 dBm or better is good for calls and video." },
+  { id: "second", g: "Coverage", name: "Backup signal (roaming)", unit: "dBm", lo: -90, hi: -40, good: -75, help: "Second-strongest access point. Good backup signal means devices can move without dropping." },
+  { id: "snr", g: "Coverage", name: "Signal to noise", unit: "dB", lo: 0, hi: 50, good: 25, help: "How far the signal stands above background noise. 25 dB or more is good." },
+  { id: "noise", g: "Coverage", name: "Noise", unit: "dBm", lo: -100, hi: -70, good: -85, lower: true, help: "Background radio noise. Microwaves, cameras and old cordless phones raise it on 2.4 GHz." },
+  { id: "sir", g: "Coverage", name: "Interference", unit: "dB", lo: -5, hi: 40, good: 15, help: "Signal against other radios on the same channel (yours and neighbors'). Low means devices wait their turn." },
+  { id: "heard", g: "Coverage", name: "Access points heard", unit: "", lo: 0, hi: 8, neutral: true, help: "How many access points (any network) are above −80 dBm. Many means a crowded channel plan." },
+  { id: "bands", g: "Coverage", name: "Bands", cat: ["2.4 + 5 GHz", "5 GHz", "2.4 GHz", "None"], help: "Which bands of the network reach each spot at −72 dBm or better." },
+  { id: "std", g: "Coverage", name: "Wi‑Fi standard", cat: ["Wi‑Fi 7", "Wi‑Fi 6E", "Wi‑Fi 6", "Wi‑Fi 5", "Wi‑Fi 4", "None"], help: "Standard of the access point you'd connect to at each spot." },
+  { id: "rate", g: "Speed", name: "Link rate", unit: "Mbps", lo: 0, hi: 1200, good: 300, active: false, help: "The rate the Wi‑Fi link would run at, from the signal and noise." },
+  { id: "down", g: "Speed", name: "Download", unit: "Mbps", lo: 0, hi: 700, good: 150, active: true, help: "Measured download to your Agent (iperf3) or a speed test server." },
+  { id: "up", g: "Speed", name: "Upload", unit: "Mbps", lo: 0, hi: 550, good: 100, active: true, help: "Measured upload." },
+  { id: "latency", g: "Speed", name: "Latency", unit: "ms", lo: 0, hi: 50, good: 20, lower: true, active: true, help: "Round trip to the gateway or Agent." },
+  { id: "jitter", g: "Speed", name: "Jitter", unit: "ms", lo: 0, hi: 15, good: 5, lower: true, active: true, help: "How much latency varies. Over 5 ms hurts calls." },
+  { id: "loss", g: "Speed", name: "Packet loss", unit: "%", lo: 0, hi: 15, good: 1, lower: true, active: true, help: "Share of test packets lost." },
+];
+const viz = (id) => VIZ.find((v) => v.id === id);
+const PLAN_VIZ = ["signal", "second", "sir", "heard", "bands", "std", "rate"];
+const IOS_OK = ["down", "up", "latency", "jitter", "loss"];
+const CAT_COL = { "2.4 + 5 GHz": "#1b998b", "2.4 + 5 + 6 GHz": "#1b998b", "5 + 6 GHz": "#2e86de", "5 GHz": "#2e86de", "2.4 GHz": "#f7a541", "Wi‑Fi 7": "#5b3cc4", "Wi‑Fi 6E": "#2e86de", "Wi‑Fi 6": "#1b998b", "Wi‑Fi 5": "#f7a541", "Wi‑Fi 4": "#d7263d", None: "#d7263d" };
+const RAMP = [[215, 38, 61], [244, 96, 54], [247, 197, 72], [123, 201, 111], [27, 153, 139]];
+const RAMP_CB = [[68, 1, 84], [59, 82, 139], [33, 145, 140], [94, 201, 98], [253, 231, 37]];
+const RAMP_N = [[222, 235, 247], [158, 202, 225], [66, 146, 198], [33, 113, 181], [8, 48, 107]];
+const DIV = [[215, 38, 61], [244, 165, 130], [240, 240, 240], [146, 197, 222], [33, 102, 172]];
+function rampAt(stops, t) {
+  t = (Number.isFinite(t) ? clamp(t, 0, 1) : 0) * (stops.length - 1);
+  const i = Math.min(stops.length - 2, Math.floor(t)), f = t - i;
+  return stops[i].map((c, k) => Math.round(c + (stops[i + 1][k] - c) * f));
+}
+const hex2 = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+function colorFor(v, value) {
+  if (v.cat) return hex2(CAT_COL[value] || "#8e8e93");
+  let t = (value - v.lo) / (v.hi - v.lo);
+  if (v.lower) t = 1 - t;
+  return rampAt(v.neutral ? RAMP_N : WS.cb ? RAMP_CB : RAMP, t);
+}
+const meets = (v, val) => (v.cat ? val !== "None" : v.neutral ? true : v.lower ? val <= WS.thr[v.id] : val >= WS.thr[v.id]);
+const rampCss = (v) => `linear-gradient(90deg, ${[0, .25, .5, .75, 1].map((t) => `rgb(${rampAt(v.neutral ? RAMP_N : WS.cb ? RAMP_CB : RAMP, v.lower ? 1 - t : t).join(",")})`).join(",")})`;
+const fmtV = (v, val) => (v.cat ? val : `${fmt(val, v.unit === "Mbps" && val < 10 ? 1 : v.unit === "%" || v.unit === "ms" ? 1 : 0)}${v.unit ? " " + v.unit : ""}`);
+
+/* ------------------------------------------------------------------ Survey data */
+// Points walked on 12 Dec (before the Office AP) and today. Today's walk skipped Surgery 2 and the Office.
+function walkPoints() {
+  const pts = [];
+  const addRoom = (x0, y0, x1, y1, nx, ny) => { for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) pts.push({ x: x0 + (x1 - x0) * (i + .5) / nx + (hash(i, j, x0) - .5) * .8, y: y0 + (y1 - y0) * (j + .5) / ny + (hash(j, i, y0) - .5) * .8 }); };
+  addRoom(0, 0, 8, 7, 2, 2); addRoom(8, 0, 16, 7, 2, 2); addRoom(16, 0, 21, 7, 1, 2); addRoom(21, 0, 26, 7, 1, 2); addRoom(26, 0, 30, 7, 1, 2);
+  for (let x = 1.5; x < 30; x += 2.6) pts.push({ x, y: 8.5 + (hash(x, 1) - .5) * .6 });
+  addRoom(0, 10, 7, 18, 2, 2); addRoom(7, 10, 12, 18, 1, 2); addRoom(12, 10, 17, 18, 1, 2); addRoom(17, 10, 23, 18, 2, 2); addRoom(23, 10, 30, 18, 2, 2);
+  return pts;
+}
+const ALL_PTS = walkPoints();
+const mkSnap = (id, name, date, pts) => ({ id, name, date, pts: pts.map((p, i) => ({ ...p, n: i + 1, t: id })) });
+const SNAPS0 = () => ({
+  before: mkSnap("before", "Before", "12 Dec", ALL_PTS),
+  after: mkSnap("after", "Today", "21 Dec", ALL_PTS.filter((p) => !(p.y < 7 && p.x > 21))),
+});
+const apsFor = (snap) => APS.filter((a) => snap === "after" || a.since === "before");
+const ptCache = new Map();
+function ptSample(p) {
+  const k = `${p.t}:${p.x.toFixed(2)}:${p.y.toFixed(2)}`;
+  if (!ptCache.has(k)) ptCache.set(k, sample(p.x, p.y, apsFor(p.t), FLOORS.g.walls, true));
+  return ptCache.get(k);
+}
+const ptMetrics = (p) => metrics(ptSample(p), p.x, p.y, WS.net, WS.band);
+
+/* ------------------------------------------------------------------ Issues */
+const ISSUES = [
+  { id: "rogue", sev: "high", title: "A device is copying the staff network's name, with no password", where: "Waiting room", x: 12.5, y: 5.5, r: 2.2, viz: "signal", fix: "Find it with Nearby (signal rises as you get closer) and remove it. Turn on rogue detection on your access points.", what: "“Birchwood-Staff” on 2.4 GHz channel 11 from an unknown vendor with a randomized MAC. Phones that saved the network may join it automatically." },
+  { id: "dead", sev: "low", title: "No usable Wi‑Fi in the X-ray room", where: "X-ray", x: 26.5, y: 14, r: 3, viz: "signal", fix: "The walls are lead-lined. Put an access point inside the room (see Plan), or run a cable to the imaging PC.", what: "Signal drops to about −88 dBm behind the lead-lined walls. 0% of the room meets −67 dBm." },
+  { id: "cochan", sev: "low", title: "Two of your access points share 2.4 GHz channel 6", where: "Hallway and Reception", x: 15, y: 5, r: 3.5, viz: "sir", fix: "Move Office to channel 11 (the bakery next door is on 6 too). Use only 1, 6 and 11 on 2.4 GHz.", what: "Front desk and Office both use channel 6 and hear each other in the hallway, so they take turns to talk." },
+  { id: "noise", sev: "info", title: "High 2.4 GHz noise in the staff room", where: "Staff room", x: 3, y: 15.5, r: 2.4, viz: "noise", fix: "Probably the microwave. Devices there should use 5 GHz; nothing to change if they already do.", what: "Noise rises to about −78 dBm near the kitchen counter, around 15 dB above the rest of the floor." },
+  { id: "tkip", sev: "medium", title: "Guest network still allows WPA2 with TKIP", where: "Every access point", x: null, viz: null, fix: "Set the guest network to WPA2/WPA3 with AES (CCMP) only.", what: "TKIP is deprecated and slows every device on the network to old Wi‑Fi speeds." },
+  { id: "wps", sev: "low", title: "WPS is on at the Front desk access point", where: "Reception", x: 4, y: 3.2, r: 1.2, viz: null, fix: "Turn off WPS. It's rarely needed and PIN mode can be brute-forced.", what: "The beacon advertises WPS (push button and PIN)." },
+];
+const SEV_ORDER = { high: 0, medium: 1, low: 2, info: 3 };
+
+/* ------------------------------------------------------------------ State */
+const WS = {
+  theme: "light", platform: "android", force: "live", size: "wide", fw: 1280, fh: 800, mkOpen: false, cb: false,
+  tab: "wifi", seg: "survey", floor: null, snap: "after", compare: false, viz: "signal", net: "Birchwood-Staff", band: "all",
+  thr: Object.fromEntries(VIZ.filter((v) => !v.cat).map((v) => [v.id, v.good ?? 0])), onlyBad: false, showAps: true, showPts: true,
+  mode: "tap", walk: null, measuring: null, selPt: null, pane: "spot", sheet: null, wiz: null, issueSel: null, dismissed: [], findings: [],
+  snaps: SNAPS0(), nsel: "ap1-5-0", nview: "list", nband: "all", nmine: false, nq: "", hist: {}, here: { x: 6, y: 8.5 }, speed: null,
+  plan: null, pfloor: "g", tool: "select", mat: "drywall", pviz: "signal", pband: "5", target: -67, psel: null, libSel: "nim-ax36", planVer: 0, people: 40,
+  ar: null, measures: [{ id: 1, label: "Hallway width", v: 3.02, kind: "Distance", when: "Today 10:14" }, { id: 2, label: "Waiting room door to window", v: 7.86, kind: "Distance", when: "Today 10:16" }],
+  units: "m", report: { fmt: "pdf", vizs: ["signal", "snr", "sir", "down"], bands: true, issues: true, aps: true, plan: true, raw: false, project: true }, reportState: null,
+  toasts: [], newSurvey: false, scaleSet: true, zoom: 1,
+};
+function initPlan() {
+  WS.plan = {
+    g: { aps: APS.filter((a) => a.kind === "mine").map((a) => ({ id: a.id, label: a.label, x: a.x, y: a.y, model: a.model, ch: { ...a.ch }, width: { ...a.width } })), walls: FLOORS.g.walls.map((w) => ({ ...w })) },
+    f1: { aps: [], walls: FLOORS.f1.walls.map((w) => ({ ...w })) },
+  };
+}
+initPlan();
+
+
+/* ------------------------------------------------------------------ Heatmaps */
+const GW = 120, GH = 72;
+const heatCache = new Map();
+// Survey: interpolate measured points (inverse distance), fading out far from any point.
+function surveyGrid(snapId) {
+  const pts = WS.snaps[snapId].pts;
+  const v = viz(WS.viz);
+  const vals = pts.map((p) => ptMetrics(p)[WS.viz]);
+  if (!pts.length) return Array.from({ length: GW * GH }, () => ({ val: v.cat ? "None" : v.lo, conf: 0 }));
+  const out = new Array(GW * GH);
+  for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
+    const x = (i + .5) * W / GW, y = (j + .5) * H / GH;
+    let sw = 0, sv = 0, dmin = 1e9, near = null;
+    for (let k = 0; k < pts.length; k++) {
+      const d2 = (pts[k].x - x) ** 2 + (pts[k].y - y) ** 2 + .05;
+      if (d2 < dmin) { dmin = d2; near = vals[k]; }
+      if (!v.cat) { const w = 1 / (d2 * d2); sw += w; sv += w * vals[k]; }
+    }
+    out[j * GW + i] = { val: v.cat ? near : sv / sw, conf: clamp(1 - (Math.sqrt(dmin) - 3) / 2.5, 0, 1) };
+  }
+  return out;
+}
+// Planning: predict from the plan's access points and walls.
+function planGrid(fl, vid, band) {
+  const P = WS.plan[fl];
+  const aps = P.aps.map((a) => ({ ...a, kind: "mine" }));
+  const out = new Array(GW * GH);
+  for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
+    const x = (i + .5) * W / GW, y = (j + .5) * H / GH;
+    const rs = {};
+    aps.forEach((a) => Object.keys(a.ch).forEach((bd) => { if (band === "all" || bd === band) rs[`${a.id}|${bd}`] = rssiFrom(a, bd, x, y, P.walls); }));
+    out[j * GW + i] = { val: planMetric(rs, aps, vid, x, y), conf: 1 };
+  }
+  return out;
+}
+function planMetric(rs, aps, vid, x, y) {
+  const ent = Object.entries(rs).sort((a, b) => b[1] + (b[0].endsWith("|2.4") ? 0 : 10) - a[1] - (a[0].endsWith("|2.4") ? 0 : 10));
+  if (!ent.length) return vid === "bands" || vid === "std" ? "None" : vid === "heard" ? 0 : vid === "rate" ? 0 : -100;
+  const [bk, sig] = ent[0];
+  const [bid, bband] = bk.split("|");
+  const bap = aps.find((a) => a.id === bid);
+  if (vid === "signal") return sig;
+  if (vid === "second") { const s = ent.find(([k]) => k.split("|")[0] !== bid); return s ? s[1] : -100; }
+  if (vid === "heard") return new Set(ent.filter(([, v]) => v >= -80).map(([k]) => k.split("|")[0])).size;
+  if (vid === "bands") { const b = ["2.4", "5", "6"].filter((bd) => ent.some(([k, v]) => k.endsWith("|" + bd) && v >= -72)); return b.length ? b.join(" + ") + " GHz" : "None"; }
+  if (vid === "std") return sig < -82 ? "None" : model(bap.model).std;
+  let ip = 0;
+  ent.forEach(([k, v]) => { const [id, bd] = k.split("|"); const o = aps.find((a) => a.id === id); if (id !== bid && bd === bband && overlap({ band: bd, ch: o.ch[bd], width: o.width[bd] }, { band: bband, ch: bap.ch[bband], width: bap.width[bband] })) ip += 10 ** (v / 10); });
+  const sir = ip ? clamp(sig - 10 * Math.log10(ip), -10, 45) : 45;
+  if (vid === "sir") return sir;
+  const snr = sig - noiseAt(x, y, bband);
+  let rate = 6;
+  for (const [s, r] of RATE5) if (Math.min(snr, sir + 8) >= s) { rate = r; break; }
+  return bband === "2.4" ? Math.round(rate * .24) : sig < -86 ? 0 : rate;
+}
+function heatKey(kind) {
+  if (kind === "plan") return `plan|${WS.pfloor}|${WS.pviz}|${WS.pband}|${WS.planVer}|${WS.cb}|${WS.onlyBad}|${WS.thr[WS.pviz]}`;
+  return `survey|${WS.snap}|${WS.compare}|${WS.viz}|${WS.net}|${WS.band}|${WS.cb}|${WS.onlyBad}|${WS.thr[WS.viz]}|${WS.snaps.after.pts.length}|${WS.snaps.before.pts.length}`;
+}
+function heatImage(kind) {
+  const key = heatKey(kind);
+  if (heatCache.has(key)) return heatCache.get(key);
+  const c = document.createElement("canvas"); c.width = GW; c.height = GH;
+  const ctx = c.getContext("2d"), img = ctx.createImageData(GW, GH);
+  let ok = 0, tot = 0;
+  if (kind === "plan") {
+    const v = viz(WS.pviz), g = planGrid(WS.pfloor, WS.pviz, WS.pband);
+    g.forEach((c2, k) => { const m = meets(v, c2.val); tot++; if (m) ok++; const col = colorFor(v, c2.val); const a = WS.onlyBad && m ? 0 : 160; img.data.set([...col, a], k * 4); });
+  } else if (WS.compare) {
+    const v = viz(WS.viz), a = surveyGrid("after"), b = surveyGrid("before");
+    a.forEach((c2, k) => { const d = v.cat ? 0 : (c2.val - b[k].val) * (v.lower ? -1 : 1); const col = rampAt(DIV, .5 + d / 30); img.data.set([...col, 175 * Math.min(c2.conf, b[k].conf)], k * 4); });
+  } else {
+    const v = viz(WS.viz), g = surveyGrid(WS.snap);
+    g.forEach((c2, k) => { if (c2.conf > .3) { tot++; if (meets(v, c2.val)) ok++; } const m = meets(v, c2.val); const col = colorFor(v, c2.val); img.data.set([...col, (WS.onlyBad && m ? 0 : 165) * c2.conf], k * 4); });
+  }
+  ctx.putImageData(img, 0, 0);
+  const res = { canvas: c, pct: tot ? Math.round(100 * ok / tot) : 0 };
+  if (heatCache.size > 60) heatCache.clear();
+  heatCache.set(key, res);
+  return res;
+}
+function drawCanvases() {
+  document.querySelectorAll("canvas[data-heat]").forEach((cv) => {
+    const kind = cv.dataset.heat;
+    const r = cv.getBoundingClientRect();
+    cv.width = Math.max(60, Math.round(r.width / (r.width > 400 ? 1.5 : 1)));
+    cv.height = Math.round(cv.width * H / W);
+    const ctx = cv.getContext("2d");
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+    if (kind === "thumb-plan") { const saved = [WS.pviz, WS.pband]; ctx.drawImage(heatImage("plan").canvas, 0, 0, cv.width, cv.height); [WS.pviz, WS.pband] = saved; }
+    else if (kind.startsWith("thumb-")) {
+      const saved = [WS.viz, WS.compare, WS.snap]; WS.viz = kind.slice(6); WS.compare = false; WS.snap = "after";
+      ctx.drawImage(heatImage("survey").canvas, 0, 0, cv.width, cv.height);
+      [WS.viz, WS.compare, WS.snap] = saved;
+    } else ctx.drawImage(heatImage(kind).canvas, 0, 0, cv.width, cv.height);
+    if (cv.dataset.outline) { ctx.strokeStyle = "rgba(60,60,67,.5)"; ctx.lineWidth = 1; const sx = cv.width / W, sy = cv.height / H; FLOORS.g.walls.forEach((w) => { ctx.beginPath(); ctx.moveTo(w.x1 * sx, w.y1 * sy); ctx.lineTo(w.x2 * sx, w.y2 * sy); ctx.stroke(); }); }
+  });
+}
+
+/* ------------------------------------------------------------------ Floor plan drawing */
+function planSvg(o) {
+  const fl = FLOORS[o.floor];
+  const walls = o.walls || fl.walls;
+  const rooms = fl.rooms.map(([n, x, y]) => `<text class="rlbl" x="${x}" y="${y}">${esc(n)}</text>`).join("");
+  const ws = walls.map((w, i) => `<line class="wall m-${w.m} ${o.wsel === i ? "sel" : ""}" data-wall="${i}" x1="${w.x1}" y1="${w.y1}" x2="${w.x2}" y2="${w.y2}"/>`).join("");
+  let extra = "";
+  if (o.path && o.pts?.length > 1) extra += `<polyline class="path" points="${o.pts.map((p) => `${p.x},${p.y}`).join(" ")}"/>`;
+  if (o.issues) extra += o.issues.map((s) => `<g class="issue" data-w="issue" data-i="${s.id}"><circle cx="${s.x}" cy="${s.y}" r="${s.r}"/><text x="${s.x}" y="${s.y - s.r - .2}">${esc(s.where)}</text></g>`).join("");
+  if (o.pts && o.showPts) extra += o.pts.map((p) => `<circle class="pt ${o.sel === p.n ? "sel" : ""} ${p.fresh ? "new" : ""}" data-pt="${p.n}" cx="${p.x}" cy="${p.y}" r="${o.sel === p.n ? .32 : .2}"/>`).join("");
+  if (o.aps) extra += o.aps.map((a) => `<g class="ap ${a.kind || "mine"} ${o.asel === a.id ? "sel" : ""}" data-ap="${a.id}" transform="translate(${a.x},${a.y})"><circle r=".55"/><path d="M-.25 .05a.36 .36 0 0 1 .5 0M-.42-.15a.6 .6 0 0 1 .84 0M0 .25v.01"/><text y="1.15">${esc(a.label)}</text></g>`).join("");
+  if (o.walkLine) extra += `<polyline class="path" style="stroke:var(--accent);opacity:1;stroke-width:.09" points="${o.walkLine.map((p) => `${p.x},${p.y}`).join(" ")}"/>`;
+  if (o.me) extra += `<circle class="me-ring" cx="${o.me.x}" cy="${o.me.y}" r=".7"/><circle class="me" cx="${o.me.x}" cy="${o.me.y}" r=".3"/>`;
+  if (o.ruler) { const r = o.ruler, d = Math.hypot(r.x2 - r.x1, r.y2 - r.y1); extra += `<g class="ruler"><line x1="${r.x1}" y1="${r.y1}" x2="${r.x2}" y2="${r.y2}"/><circle cx="${r.x1}" cy="${r.y1}" r=".12" fill="var(--accent)"/><circle cx="${r.x2}" cy="${r.y2}" r=".12" fill="var(--accent)"/><text x="${(r.x1 + r.x2) / 2}" y="${(r.y1 + r.y2) / 2 - .3}">${lenTxt(d)}</text></g>`; }
+  if (o.draft) extra += `<line class="wall m-${WS.mat} new" x1="${o.draft.x1}" y1="${o.draft.y1}" x2="${o.draft.x2}" y2="${o.draft.y2}"/>`;
+  const scale = `<g class="scalebar" transform="translate(${W - 5.6},${H - .6})"><line x1="0" y1="0" x2="5" y2="0"/><line x1="0" y1="-.15" x2="0" y2=".15"/><line x1="5" y1="-.15" x2="5" y2=".15"/><text x="2.5" y="-.25" text-anchor="middle">${WS.units === "m" ? "5 m" : "16 ft"}</text></g>`;
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${rooms}${ws}${extra}${scale}</svg>`;
+}
+const lenTxt = (m) => (WS.units === "m" ? `${fmt(m, 2)} m` : `${fmt(m * 3.28084, 1)} ft`);
+
+/* ------------------------------------------------------------------ Wi-Fi tab */
+const SEGS = [["nearby", "list", "Nearby"], ["survey", "heat", "Survey"], ["plan", "plan", "Plan"], ["report", "doc", "Report"]];
+function wifiHtml() {
+  const segs = `<div class="wseg"><div class="seg-tabs" role="tablist">${SEGS.map(([id, icon, l], i) => `<button class="${WS.seg === id ? "on" : ""}" data-w="seg" data-s="${id}" title="${l} (${i + 1})">${ic(icon)}${l}</button>`).join("")}</div>
+    ${isPhone() ? "" : `<span class="muted small hide-phone">${WS.seg === "nearby" ? "Networks around you, live" : WS.seg === "survey" ? "Walk the site and measure" : WS.seg === "plan" ? "Design coverage before installing" : "Share what you found"}</span>`}</div>`;
+  if (S.force === "loading") return segs + `<div class="content"><div class="page">${[1, 2, 3, 4, 5].map(() => `<div class="card" style="display:flex;flex-direction:column;gap:8px"><div class="skel" style="width:40%"></div><div class="skel" style="width:75%"></div></div>`).join("")}</div></div>`;
+  if (S.force === "error" && (WS.seg === "nearby" || WS.seg === "survey")) return segs + errorHtml();
+  return segs + ({ nearby: nearbyHtml, survey: surveyHtml, plan: planHtml, report: reportHtml })[WS.seg]();
+}
+function errorHtml() {
+  const p = S.platform;
+  const msg = p === "android" ? ["Wi‑Fi scanning needs Location", "Android only shares nearby networks with apps that have the Location permission while the app is open. FluidNettest doesn't record where you are.", "Allow Location"]
+    : p === "desktop" ? ["Wi‑Fi is turned off", "Turn Wi‑Fi on to see networks and measure. On a Mac, FluidNettest also needs Location Services to read network names.", "Turn on Wi‑Fi"]
+    : p === "ios" ? ["Speed tests need your Agent or the internet", "FluidNettest couldn't reach agent.birchwood-dental.example or a speed test server.", "Try again"]
+    : ["Couldn't reach your Agent", "The browser can't scan Wi‑Fi itself, so it uses your Agent. It didn't answer.", "Try again"];
+  return `<div class="content"><div class="page"><div class="empty"><div class="big" style="color:var(--red)">${ic("warning")}</div><strong>${msg[0]}</strong>${msg[1]}<div class="row-btns" style="justify-content:center"><button class="btn primary" data-w="mk" data-k="force" data-t="live">${msg[2]}</button><button class="btn" data-w="seg" data-s="plan">Plan without measuring</button></div></div></div></div>`;
+}
+
+/* ---------- Nearby */
+function liveRssi(b) {
+  const h = WS.hist[b.id];
+  return h ? h[h.length - 1] : null;
+}
+function tickNearby() {
+  const rs = sample(WS.here.x, WS.here.y, APS, FLOORS.g.walls, false);
+  BSS.forEach((b) => { const v = rs[b.id] + (Math.random() - .5) * 5; const h = (WS.hist[b.id] ||= []); h.push(Math.round(v)); if (h.length > 40) h.shift(); });
+}
+for (let i = 0; i < 40; i++) tickNearby();
+const sigCol = (v) => (v >= -60 ? "var(--green)" : v >= -70 ? "#b8a40b" : v >= -80 ? "var(--orange)" : "var(--red)");
+function nearbyList() {
+  const q = WS.nq.toLowerCase();
+  return BSS.filter((b) => (WS.nband === "all" || b.band === WS.nband) && (!WS.nmine || ap(b.ap).kind === "mine") && (!q || b.ssid.toLowerCase().includes(q) || b.bssid.includes(q) || (ap(b.ap).model && model(ap(b.ap).model).name.toLowerCase().includes(q))))
+    .filter((b) => liveRssi(b) > -92).sort((a, b) => liveRssi(b) - liveRssi(a));
+}
+function kindTag(a) { return a.kind === "mine" ? `<span class="tag mine">Yours</span>` : a.kind === "rogue" ? `<span class="tag bad">Rogue?</span>` : `<span class="tag">Neighbor</span>`; }
+function nearbyHtml() {
+  if (S.platform === "ios") return `<div class="content"><div class="page"><div class="card note warn">${ic("info")}<div class="small"><b>iPhone and iPad don't let apps list nearby Wi‑Fi networks or read their signal.</b> Here you get the network you're on and speed tests. To see every network, use Nearby on an Android phone, a Mac, Windows or Linux, or <button class="link" data-w="mk" data-k="platform" data-t="browser">scan from your Agent</button>.</div></div>
+    <div class="card flush"><div class="kv"><span class="k">Connected to</span><span class="v">Birchwood-Staff<span class="sub">Signal isn't available on iPhone</span></span></div><div class="kv"><span class="k">Security</span><span class="v">WPA3 Personal</span></div><div class="kv"><span class="k">Router</span><span class="v mono">10.20.0.1</span></div></div>${speedCard()}</div></div>`;
+  if (S.force === "empty") return `<div class="content"><div class="page"><div class="empty"><div class="big">${ic("wifi")}</div><strong>No networks found</strong>Nothing is broadcasting nearby, or Wi‑Fi scanning is paused. FluidNettest scans again every few seconds.</div></div></div>`;
+  const list = nearbyList();
+  const agentNote = S.platform === "browser" ? `<div class="hint" style="position:static;max-width:none;box-shadow:none;background:var(--accent-soft)">${ic("server")}<span>Scanning from your Agent <b>agent.birchwood-dental.example</b> (its Wi‑Fi adapter, in the server room). Signal is what the Agent hears, not where you are.</span></div>` : "";
+  const andNote = S.platform === "android" ? `<span class="muted small hide-phone" title="Android limits apps to 4 full scans every 2 minutes; the network you're on updates every second">Full scan every 30 s · Android limit</span>` : "";
+  const tools = `<div class="wtool"><div class="searchbox" style="min-height:34px;flex:0 1 220px"><svg class="i" viewBox="0 0 24 24"><path d="${ICONS.search}"/></svg><input id="nq" placeholder="Name, BSSID or model" value="${esc(WS.nq)}" aria-label="Search networks"></div>
+    ${["all", "2.4", "5", "6"].map((b) => `<button class="chip ${WS.nband === b ? "on" : ""}" data-w="nband" data-b="${b}">${b === "all" ? "All bands" : b + " GHz"}</button>`).join("")}
+    <button class="chip ${WS.nmine ? "on" : ""}" data-w="nmine">${WS.nmine ? ic("check") : ""}Yours only</button><span class="sep"></span>
+    <div class="tabs-mini" style="flex:none">${[["list", "List"], ["channels", "Channels"], ["time", "Over time"]].map(([id, l]) => `<button class="${WS.nview === id ? "on" : ""}" data-w="nview" data-v="${id}">${l}</button>`).join("")}</div>
+    <button class="btn sm" data-w="toast" data-t="Saved nearby-networks.csv with every reading since you opened Nearby">${ic("download")}<span class="hide-phone">CSV</span></button>${andNote}</div>`;
+  const rows = list.map((b) => { const a = ap(b.ap), v = liveRssi(b), h = WS.hist[b.id]; const pts = h.map((y, i) => `${i * 100 / 39},${30 - (y + 95) / 65 * 30}`).join(" ");
+    return `<button class="netrow ${WS.nsel === b.id && panes() >= 2 ? "on" : ""}" data-w="nsel" data-b="${b.id}"><span class="sbar"><span style="width:${clamp((v + 95) / 60 * 100, 4, 100)}%;background:${sigCol(v)}"></span></span>
+      <span class="txt"><strong>${esc(b.ssid)} ${kindTag(a)}${b.sec.startsWith("Open") ? `<span class="tag bad">Open</span>` : ""}</strong><span class="sub">${a.model ? esc(model(a.model).name) : "Unknown vendor · randomized MAC"} · ${b.band} GHz ch ${b.ch}${b.width > 20 ? ` (${b.width} MHz)` : ""} · ${b.std}</span></span>
+      ${isPhone() ? "" : `<svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none"><polyline points="${pts}" stroke="${sigCol(v)}"/></svg>`}<span class="dbm">${v} dBm</span></button>`; }).join("");
+  let main;
+  if (WS.nview === "channels") main = `<div class="page">${chanSvg("2.4")}${chanSvg("5")}${chanAdvice()}</div>`;
+  else if (WS.nview === "time") main = `<div class="page">${timeSvg()}<p class="muted small" style="margin:0">Last 80 seconds at your spot. Walk around to watch it change; tap a line's network in the list to follow just that one.</p></div>`;
+  else main = `<div class="page" style="gap:10px">${agentNote}<div class="card flush">${rows}</div>${isPhone() ? speedCard() : ""}</div>`;
+  const detail = panes() >= 2 ? `<aside class="inspector">${bssDetail(BSS.find((b) => b.id === WS.nsel))}</aside>` : "";
+  return tools + `<div class="wsplit"><div class="mainpane"><div class="content">${main}</div></div>${detail}</div>`;
+}
+function bssDetail(b) {
+  if (!b) return `<div class="empty">Pick a network</div>`;
+  const a = ap(b.ap), m = a.model ? model(a.model) : null, v = liveRssi(b);
+  const how = a.kind === "rogue" ? "Couldn't recognize it: no vendor data and a randomized MAC address" : a.id === "pr1" ? "Wi‑Fi Direct name and the vendor's MAC prefix" : "Model name in the beacon (WPS information), confirmed by the vendor's MAC prefix";
+  const siblings = BSS.filter((o) => o.ap === b.ap && o.id !== b.id);
+  return `<div class="ent-head" style="display:flex;gap:12px;align-items:center"><span class="apicon" style="${a.kind === "rogue" ? "background:color-mix(in srgb,var(--red) 15%,transparent);color:var(--red)" : ""}">${ic("ap")}</span><div class="grow"><h2 style="margin:0;font-size:18px">${esc(b.ssid)}</h2><div class="muted small">${esc(a.label)} · ${b.band} GHz</div></div></div>
+    <div class="chips">${kindTag(a)}${b.sec.startsWith("Open") ? `<span class="tag bad">No password</span>` : b.sec.includes("TKIP") ? `<span class="tag warn">TKIP allowed</span>` : `<span class="tag ok">${b.sec.includes("WPA3") ? "WPA3" : "WPA2"}</span>`}${a.wps ? `<span class="tag warn">WPS on</span>` : ""}</div>
+    <div class="card" style="padding:10px 12px"><div class="inline" style="justify-content:space-between"><strong style="font-size:22px;color:${sigCol(v)}">${v} dBm</strong><span class="muted small">${v >= -67 ? "Good here" : v >= -75 ? "Usable" : "Weak here"}</span></div>
+      <svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none" style="width:100%;height:46px"><polyline fill="none" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke="${sigCol(v)}" points="${WS.hist[b.id].map((y, i) => `${i * 100 / 39},${30 - (y + 95) / 65 * 30}`).join(" ")}"/></svg></div>
+    <div class="card flush"><div class="kv"><span class="k">Recognized</span><span class="v">${m ? esc(m.name) : "Unknown"}<span class="sub">${how}</span></span></div>
+      <div class="kv"><span class="k">BSSID</span><span class="v mono" style="font-size:13px">${b.bssid}<span class="sub">${m ? esc(m.vendor) : "Locally administered (randomized)"}</span></span></div>
+      <div class="kv"><span class="k">Channel</span><span class="v">${b.ch} · ${b.width} MHz · ${b.band} GHz</span></div>
+      <div class="kv"><span class="k">Standard</span><span class="v">${b.std}${m ? `<span class="sub">${m.streams} streams · up to ${m.std === "Wi‑Fi 7" ? "5,765" : m.std.includes("6") ? "2,402" : m.std === "Wi‑Fi 5" ? "867" : "150"} Mbps</span>` : ""}</span></div>
+      <div class="kv"><span class="k">Security</span><span class="v">${esc(b.sec)}</span></div>
+      <div class="kv"><span class="k">Same radio</span><span class="v">${siblings.map((o) => `${esc(o.ssid)} (${o.band} GHz)`).join(", ") || "None"}</span></div></div>
+    <div class="row-btns">${a.kind !== "mine" ? `<button class="btn sm" data-w="toast" data-t="Marked as yours: it now counts in coverage and issues">${ic("check")} Mark as yours</button>` : ""}
+      ${a.kind === "rogue" ? `<button class="btn sm" data-w="issueFinding" data-i="rogue">${ic("warning")} Create finding</button><button class="btn sm" data-w="toast" data-t="Locate: the signal reading gets a big gauge and beeps faster as you get closer">${ic("radar")} Locate it</button>` : ""}
+      ${m ? `<button class="btn sm" data-w="planModel" data-m="${m.id}">${ic("plan")} Use this model in Plan</button>` : ""}
+      <button class="btn sm" data-w="toast" data-t="Saved ${b.ssid}-${b.band}GHz.csv">${ic("download")} CSV</button></div>`;
+}
+function speedCard() {
+  const s = WS.speed;
+  return `<div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="inline" style="justify-content:space-between"><div><strong>Test this spot</strong><div class="muted small">Download, upload and latency to your Agent (iperf3), or the internet</div></div><button class="btn sm primary" data-w="speed" ${s && s.p < 1 ? "disabled" : ""}>${s && s.p < 1 ? `<span class="spinner"></span> Testing` : ic("speed") + " Test"}</button></div>
+    ${s ? `<div class="metric-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="metric"><strong>${s.p >= .4 ? "412" : "…"}</strong><span>Download Mbps</span></div><div class="metric"><strong>${s.p >= .8 ? "318" : "…"}</strong><span>Upload Mbps</span></div><div class="metric"><strong>${s.p >= .2 ? "4.1" : "…"}</strong><span>Latency ms</span></div></div>` : ""}</div>`;
+}
+function chanSvg(band) {
+  const is24 = band === "2.4";
+  const chans = is24 ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] : [36, 44, 52, 60, 100, 108, 116, 124, 132, 140, 149, 157, 165];
+  const X = (ch) => is24 ? 30 + (ch - 1) / 12 * 540 : 30 + (ch - 36) / 129 * 540;
+  const Y = (db) => 160 - (db + 95) / 65 * 140;
+  const list = BSS.filter((b) => b.band === band && !b.ssid.endsWith("Guest"));
+  const curves = list.map((b) => { const v = liveRssi(b); const half = is24 ? 2 * 540 / 12 : (b.width / 5 / 2) * 540 / 129; const cx = X(b.ch), col = ap(b.ap).kind === "mine" ? "#007aff" : ap(b.ap).kind === "rogue" ? "#ff3b30" : "#8e8e93";
+    return `<path d="M${cx - half},160 C${cx - half * .6},${Y(v)} ${cx + half * .6},${Y(v)} ${cx + half},160" stroke="${col}" fill="${col}"/><text class="lbl" x="${cx}" y="${Y(v) + 8}" text-anchor="middle" fill="${col}">${esc(b.ssid.length > 14 ? b.ssid.slice(0, 13) + "…" : b.ssid)}</text>`; }).join("");
+  return `<div><div class="sec-head"><h3 style="margin:0 0 6px">${band} GHz channels</h3></div><svg class="chan" viewBox="0 0 600 190" preserveAspectRatio="xMidYMid meet"><line class="ax" x1="30" y1="160" x2="570" y2="160"/>${[-90, -70, -50].map((d) => `<line class="ax" x1="30" x2="570" y1="${Y(d)}" y2="${Y(d)}" stroke-dasharray="3 3"/><text x="2" y="${Y(d) + 3}">${d}</text>`).join("")}${chans.map((c) => `<text x="${X(c)}" y="178" text-anchor="middle">${c}</text>`).join("")}${curves}</svg></div>`;
+}
+function chanAdvice() {
+  return `<div class="card note info">${ic("sparkle")}<div class="small"><b>Channel advice.</b> On 2.4 GHz, Front desk and Office share channel 6 with the bakery next door: move <b>Office to 11</b>. On 5 GHz, Hallway and the upstairs tenant overlap on 149: move <b>Hallway to 52</b> (DFS, clear here). <button class="link" data-w="issue" data-i="cochan">See the issue</button></div></div>`;
+}
+function timeSvg() {
+  const list = BSS.filter((b) => !b.ssid.endsWith("Guest") && b.band === (WS.nband === "2.4" ? "2.4" : "5") && liveRssi(b) > -90);
+  const lines = list.map((b) => { const col = ap(b.ap).kind === "mine" ? ["#007aff", "#34c759", "#af52de"][["ap1", "ap2", "ap3"].indexOf(b.ap)] : "#8e8e93";
+    return `<polyline fill="none" stroke="${col}" stroke-width="2" points="${WS.hist[b.id].map((y, i) => `${30 + i * 540 / 39},${10 + (-30 - y) / 65 * 150}`).join(" ")}"/><text x="574" y="${10 + (-30 - liveRssi(b)) / 65 * 150 + 3}" fill="${col}" font-size="10">${esc(ap(b.ap).label)}</text>`; }).join("");
+  return `<h3 style="margin:0">Signal over time · ${WS.nband === "2.4" ? "2.4" : "5"} GHz</h3><svg class="chan" viewBox="0 0 660 180" style="height:220px">${[-40, -60, -80].map((d) => `<line class="ax" x1="30" x2="570" y1="${10 + (-30 - d) / 65 * 150}" y2="${10 + (-30 - d) / 65 * 150}" stroke-dasharray="3 3"/><text x="2" y="${13 + (-30 - d) / 65 * 150}">${d}</text>`).join("")}${lines}</svg>`;
+}
+
+/* ---------- Survey */
+function surveyHtml() {
+  if (S.project !== "birchwood" && !WS.newSurvey && WS.floor === null) return otherProjectHome();
+  if (WS.floor === null) return surveyHome();
+  const c = cls(), P = panes();
+  const snap = WS.snaps[WS.snap];
+  const pts = WS.compare ? WS.snaps.after.pts : snap.pts;
+  const v = viz(WS.viz);
+  const issues = openIssues().filter((i) => i.x != null && i.id === WS.issueSel);
+  const apsShown = WS.showAps ? apsFor(WS.compare ? "after" : WS.snap).filter((a) => a.kind !== "neighbor") : null;
+  const iosLimited = S.platform === "ios" && !IOS_OK.includes(WS.viz);
+  const tools = `<div class="wtool">${P < 3 ? `<button class="btn sm plain" data-w="floor" data-f="">${ic("chevronLeft")}${isPhone() ? "" : "Surveys"}</button>` : ""}
+    <strong class="hide-phone" style="font-size:13px;white-space:nowrap">${FLOORS.g.name}</strong>
+    <div class="tabs-mini" style="flex:none">${[["before", "12 Dec"], ["after", "Today"]].map(([id, l]) => `<button class="${!WS.compare && WS.snap === id ? "on" : ""}" data-w="snap" data-s="${id}">${l}</button>`).join("")}<button class="${WS.compare ? "on" : ""}" data-w="compare" title="Difference between the two walks">${ic("compare")}</button></div>
+    <button class="chip on" data-w="sheet" data-s="viz">${esc(v.name)} ▾</button>
+    <select class="chip" data-w="net" aria-label="Network">${["Birchwood-Staff", "Birchwood-Guest", "*"].map((n) => `<option value="${n}" ${WS.net === n ? "selected" : ""}>${n === "*" ? "All networks" : n}</option>`).join("")}</select>
+    <select class="chip" data-w="band" aria-label="Band">${["all", "2.4", "5"].map((b) => `<option value="${b}" ${WS.band === b ? "selected" : ""}>${b === "all" ? "Both bands" : b + " GHz"}</option>`).join("")}</select>
+    <span class="sep"></span>
+    <button class="tool-btn ${WS.mode === "tap" ? "on" : ""}" data-w="mode" data-m="tap" title="Tap where you stand to measure">${ic("tap")}</button>
+    <button class="tool-btn ${WS.mode === "walk" ? "on" : ""}" data-w="mode" data-m="walk" title="Walk: tap each turn, it measures along the way">${ic("walk")}</button>
+    <button class="tool-btn" data-w="undo" title="Undo last point (Z)">${ic("undo")}</button>
+    <button class="tool-btn ${WS.showAps ? "on" : ""}" data-w="showAps" title="Show access points and issues">${ic("eye")}</button>
+    ${P < 2 ? `<button class="btn sm" data-w="sheet" data-s="details">${ic("info")} ${openIssues().length ? `Issues ${openIssues().length}` : "Details"}</button>` : ""}</div>`;
+  let hint = "";
+  if (S.platform === "browser") hint = `<div class="hint">${ic("info")}<span>Measuring needs the app on a phone or laptop. In the browser you can view, compare, plan and make reports.</span></div>`;
+  else if (iosLimited) hint = `<div class="hint">${ic("info")}<span>iPhone can't read Wi‑Fi signal, so new points only add speed, latency and loss. This map shows points measured with an Android phone.</span></div>`;
+  else if (!pts.length) hint = `<div class="hint">${ic("tap")}<span><b>Tap where you're standing</b> and hold still for 3 seconds. Then move a few steps and tap again. ${WS.mode === "walk" ? "" : "Or switch to walk mode and just tap each turn."}</span></div>`;
+  else if (WS.walk) hint = `<div class="hint">${ic("walk")}<span>Walking: tap each turn as you reach it, at a steady pace. ${WS.walk.length} turn${WS.walk.length === 1 ? "" : "s"} so far.</span></div>`;
+  else if (WS.snap === "after" && !WS.compare && !pts.some((p) => p.y < 7 && p.x > 21)) hint = `<div class="hint">${ic("sparkle")}<span><b>Surgery 2 and the Office</b> have no points yet, so they're faded. Tap there to fill them in.</span></div>`;
+  const meas = WS.measuring ? `<div class="measuring"><div class="inline"><span class="spinner"></span><strong>${esc(WS.measuring.stage)}</strong><span class="muted small" style="margin-left:auto">Hold still</span></div><div class="progress"><span style="width:${WS.measuring.p * 100}%"></span></div>${S.platform === "android" ? `<span class="muted small">Android allows a full scan every 30 seconds; in between FluidNettest measures the network you're on.</span>` : ""}</div>` : "";
+  const fab = isPhone() ? `<div class="fab">${WS.walk ? `<button class="btn lg primary" data-w="endWalk">${ic("check")} Finish walk</button>` : `<button class="btn" data-w="sheet" data-s="details">${ic("info")} Details</button><button class="btn primary" data-w="seg" data-s="report">${ic("share")} Report</button>`}</div>` : WS.walk ? `<div class="fab"><button class="btn lg primary" data-w="endWalk">${ic("check")} Finish walk</button></div>` : "";
+  const svg = planSvg({ floor: "g", pts, showPts: WS.showPts, sel: WS.selPt, path: false, aps: apsShown, issues, walkLine: WS.walk, me: WS.measuring ? WS.measuring : null });
+  const legend = legendBar(v, WS.compare, heatImage("survey").pct, false);
+  const map = `<div class="mapbox"><div class="planwrap ${WS.zoom > 1 ? "zoomed" : ""}" style="--z:${WS.zoom}"><div class="plan cross" id="plan" data-kind="survey"><canvas data-heat="survey"></canvas>${svg}</div></div>${zoomBtns()}${hint}${meas}${fab}</div>`;
+  const left = P >= 3 ? `<div class="listpane">${floorList()}</div>` : "";
+  const right = P >= 2 ? `<aside class="inspector">${surveyInspector()}</aside>` : "";
+  return tools + `<div class="wsplit">${left}<div class="mainpane">${map}${legend}</div>${right}</div>`;
+}
+const zoomBtns = () => `<div class="pzoom"><button data-w="zoom" data-z="1" aria-label="Zoom in">${ic("plus")}</button><button data-w="zoom" data-z="-1" aria-label="Zoom out" ${WS.zoom <= 1 ? "disabled" : ""}>${ic("minus")}</button></div>`;
+function legendBar(v, compare, pct, plan) {
+  if (compare) return `<div class="legend-bar"><span>Worse</span><span class="ramp" style="background:linear-gradient(90deg,${DIV.map((c) => `rgb(${c})`).join(",")})"></span><span>Better</span><span class="muted">Today against 12 Dec · the Office access point fixed the east side</span></div>`;
+  if (v.cat) return `<div class="legend-bar">${v.cat.filter((x) => !["2.4 + 5 + 6 GHz", "5 + 6 GHz"].includes(x)).map((x) => `<span class="cat"><i style="background:${CAT_COL[x]}"></i>${x}</span>`).join("")}</div>`;
+  const thrKey = plan ? "target" : "thr";
+  const thrVal = plan ? WS.target : WS.thr[v.id];
+  return `<div class="legend-bar"><span>${fmtV(v, v.lower ? v.hi : v.lo)}</span><span class="ramp" style="background:${rampCss(v)}"></span><span>${fmtV(v, v.lower ? v.lo : v.hi)}</span>
+    ${v.neutral ? "" : `<span class="tl-row"><span class="hide-phone">${plan ? "Target" : "Good from"}</span><input type="range" id="${thrKey}" min="${v.lo}" max="${v.hi}" step="${(v.hi - v.lo) / 60}" value="${thrVal}" aria-label="Threshold"><strong>${fmtV(v, thrVal)}</strong></span>
+    <strong style="color:var(--label)">${pct}%</strong><span>${plan ? "of the floor" : "of surveyed area"}</span>
+    <label class="inline" style="gap:4px"><input type="checkbox" data-w="onlyBad" ${WS.onlyBad ? "checked" : ""}>Only problems</label>`}</div>`;
+}
+function floorList() {
+  return `<div class="sec-head"><h3 style="margin:0">${esc(BUILD.name)}</h3></div><div class="card flush site">
+    <button class="floor-row ${WS.floor === "g" ? "on" : ""}" data-w="floor" data-f="g"><span class="thumb"><canvas data-heat="thumb-signal" data-outline="1"></canvas></span><span class="txt"><strong>Ground floor</strong><span class="sub">2 walks · ${WS.snaps.after.pts.length} points today</span></span></button>
+    <button class="floor-row" data-w="planFloor" data-f="f1"><span class="thumb" style="display:grid;place-items:center;color:var(--secondary)">${ic("plan")}</span><span class="txt"><strong>First floor</strong><span class="sub">Plan only · not surveyed</span></span></button></div>
+    <button class="btn" data-w="newSurvey">${ic("plus")} New survey</button>`;
+}
+function surveyHome() {
+  if (S.force === "empty") return `<div class="content"><div class="page">${ctaCard()}<div class="card note info">${ic("info")}<div class="small">No floor plan? Use a grid, or snap a photo of the fire escape plan by the door. You can add the real plan later and your points move with it.</div></div></div></div>`;
+  return `<div class="content"><div class="page">${ctaCard(true)}
+    <div class="sec-head"><h2>${esc(BUILD.name)}</h2><button class="btn sm plain" data-w="toast" data-t="Import a survey file (.fntsurvey) or a CSV of measurements">${ic("upload")} Import</button></div>
+    <div class="card flush site"><button class="floor-row" data-w="floor" data-f="g"><span class="thumb"><canvas data-heat="thumb-signal" data-outline="1"></canvas></span><span class="txt"><strong>Ground floor</strong><span class="sub">Walked 12 Dec and today · ${WS.snaps.after.pts.length} points · ${openIssues().length} issues</span></span>${ic("chevronRight")}</button>
+    <button class="floor-row" data-w="planFloor" data-f="f1"><span class="thumb" style="display:grid;place-items:center;color:var(--secondary)">${ic("plan")}</span><span class="txt"><strong>First floor (fit-out)</strong><span class="sub">Plan only · 0 access points placed</span></span>${ic("chevronRight")}</button></div>
+    <p class="muted small" style="margin:0">Surveys sync to your other devices: walk with your phone, then open the same survey on your laptop to plan and write the report.</p></div></div>`;
+}
+const ctaCard = (compact) => `<div class="bigcta"><h2>${compact ? "Make a Wi‑Fi heatmap" : "Make your first Wi‑Fi heatmap"}</h2><div class="steps3"><span><b>1 · Floor plan</b>Snap a photo, pick a file, trace it with the camera or use a grid</span><span><b>2 · Walk</b>Tap where you stand, or tap each turn and keep walking</span><span><b>3 · Share</b>See problems on the map and send a report</span></div><button class="btn primary lg" data-w="newSurvey">${ic("plus")} New survey</button></div>`;
+function surveyInspector() {
+  const tabs = `<div class="tabs-mini">${[["spot", "Spot"], ["issues", `Issues ${openIssues().length}`], ["aps", "Access points"]].map(([id, l]) => `<button class="${WS.pane === id ? "on" : ""}" data-w="pane" data-p="${id}">${l}</button>`).join("")}</div>`;
+  return tabs + (WS.pane === "issues" ? issuesList() : WS.pane === "aps" ? apsList() : spotPane());
+}
+function spotPane() {
+  const pts = WS.snaps[WS.compare ? "after" : WS.snap].pts;
+  const p = pts.find((q) => q.n === WS.selPt);
+  if (!p) {
+    const v = viz(WS.viz);
+    return `<div class="card" style="display:flex;flex-direction:column;gap:6px"><strong>${esc(v.name)}</strong><span class="muted small">${esc(v.help)}</span></div>
+      <div class="card coverage"><div class="inline" style="justify-content:space-between"><strong>${heatImage("survey").pct}% good</strong><span class="muted small">${pts.length} points</span></div><div class="progress"><span style="width:${heatImage("survey").pct}%"></span></div><span class="muted small">${v.cat || v.neutral ? "" : `${fmtV(v, WS.thr[v.id])} or better across the surveyed area`}</span></div>
+      <p class="muted small" style="margin:0">Click a dot to see everything measured there. Click the map where you're standing to add a point.</p>`;
+  }
+  const m = ptMetrics(p);
+  const iosPt = false;
+  const cell = (id) => { const vv = viz(id); const val = m[id]; const good = vv.cat ? val !== "None" : vv.neutral ? null : meets(vv, val); return `<button class="metric ${WS.viz === id ? "on" : ""} ${good === false ? "bad" : good ? "good" : ""}" data-w="setViz" data-v="${id}"><strong>${vv.cat ? esc(val) : fmtV(vv, val)}</strong><span>${vv.name}</span></button>`; };
+  return `<div class="inline" style="justify-content:space-between"><strong>Point ${p.n}</strong><span class="muted small">${p.t === "after" ? "Today" : "12 Dec"} · ${p.fresh ? "just now" : "Android phone"}</span></div>
+    <div class="card flush"><div class="kv"><span class="k">Connected</span><span class="v">${m.best ? `${esc(ap(m.best.ap).label)} · ${m.best.band} GHz ch ${m.best.ch}` : "Nothing in range"}</span></div></div>
+    <div class="metric-grid">${VIZ.map((v) => cell(v.id)).join("")}</div>
+    <div class="row-btns"><button class="btn sm" data-w="remeasure">${ic("refresh")} Measure again</button><button class="btn sm danger" data-w="delPt">${ic("trash")} Delete point</button></div>${iosPt ? "" : ""}`;
+}
+function issuesList() {
+  const list = openIssues().sort((a, b) => SEV_ORDER[a.sev] - SEV_ORDER[b.sev]);
+  if (!list.length) return `<div class="empty"><div class="big">${ic("check")}</div><strong>No open issues</strong>Everything found is a finding now or marked as not an issue.</div>`;
+  return `<div class="card flush">${list.map((i) => `<div class="issue-row" style="${WS.issueSel === i.id ? "background:var(--accent-soft)" : ""}"><span class="badge sev-${i.sev}">${i.sev}</span><div class="txt"><strong>${esc(i.title)}</strong><span class="sub">${esc(i.where)} · ${esc(i.what)}</span><span><b>Fix:</b> ${esc(i.fix)}</span>
+    <div class="row-btns">${i.x != null ? `<button class="btn sm" data-w="issue" data-i="${i.id}">${ic("pin")} Show</button>` : ""}<button class="btn sm" data-w="issueFinding" data-i="${i.id}">${ic("warning")} Create finding</button><button class="btn sm plain" data-w="dismiss" data-i="${i.id}">Not an issue</button></div></div></div>`).join("")}</div>
+    <p class="muted small" style="margin:0">FluidNettest looks for dead zones, weak roaming, low signal to noise, noise sources, channel overlap, rogue and open networks, old security and WPS.</p>`;
+}
+function apsList() {
+  const list = apsFor(WS.compare ? "after" : WS.snap);
+  return `<div class="card flush">${list.map((a) => `<div class="lib-row"><span class="apicon" style="${a.kind === "rogue" ? "color:var(--red)" : a.kind !== "mine" ? "color:var(--secondary);background:var(--fill)" : ""}">${ic("ap")}</span><div class="txt"><strong>${esc(a.label)} ${kindTag(a)}</strong><span class="sub">${a.model ? esc(model(a.model).name) : "Unknown vendor"} · ${Object.entries(a.ch).map(([b, c]) => `${b} GHz ch ${c}`).join(" · ")}</span><span class="sub">${a.x < 0 ? "Outside the building (estimated)" : "Position estimated from your points"}</span></div></div>`).join("")}</div>
+    <button class="btn sm" data-w="sheet" data-s="lib">${ic("list")} Access point models</button>`;
+}
+
+/* ---------- Plan */
+function planHtml() {
+  const P = WS.plan[WS.pfloor], v = viz(WS.pviz);
+  if (S.force === "empty") return `<div class="content"><div class="page"><div class="empty"><div class="big">${ic("plan")}</div><strong>Plan Wi‑Fi before you install it</strong>Add a floor plan, draw the walls and pick where access points go. FluidNettest predicts coverage, speed and interference, and how many access points you need.<button class="btn primary" data-w="mk" data-k="force" data-t="live">${ic("plus")} New plan</button></div></div></div>`;
+  const tb = (t, icon, title) => `<button class="tool-btn ${WS.tool === t ? "on" : ""}" data-w="tool" data-t="${t}" title="${title}">${ic(icon)}</button>`;
+  const tools = `<div class="wtool"><select class="chip" data-w="pfloor" aria-label="Floor">${Object.entries(FLOORS).map(([id, f]) => `<option value="${id}" ${WS.pfloor === id ? "selected" : ""}>${f.name}</option>`).join("")}</select><span class="sep"></span>
+    ${tb("select", "cursor", "Select and move (S)")}${tb("ap", "ap", "Place an access point (A)")}${tb("wall", "wall", "Draw walls (W)")}${tb("ruler", "ruler", "Measure (R)")}
+    ${WS.tool === "wall" ? `<select class="chip" data-w="mat" aria-label="Wall material">${Object.entries(MAT).filter(([k]) => k !== "outer").map(([k, m]) => `<option value="${k}" ${WS.mat === k ? "selected" : ""}>${m.name} · ${m.loss[1]} dB</option>`).join("")}</select>` : ""}
+    ${WS.tool === "ap" ? `<button class="chip" data-w="sheet" data-s="lib">${esc(model(WS.libSel).name)} ▾</button>` : ""}
+    <span class="sep"></span><select class="chip" data-w="pviz" aria-label="Show">${PLAN_VIZ.map((id) => `<option value="${id}" ${WS.pviz === id ? "selected" : ""}>${viz(id).name}</option>`).join("")}</select>
+    <select class="chip" data-w="pband" aria-label="Band">${["5", "2.4", "6", "all"].map((b) => `<option value="${b}" ${WS.pband === b ? "selected" : ""}>${b === "all" ? "All bands" : b + " GHz"}</option>`).join("")}</select>
+    <button class="btn sm primary" data-w="suggest">${ic("sparkle")} Suggest access points</button>
+    ${panes() < 2 ? `<button class="btn sm" data-w="sheet" data-s="planinfo">${ic("info")} Details</button>` : ""}</div>`;
+  const pct = heatImage("plan").pct;
+  const svg = planSvg({ floor: WS.pfloor, walls: P.walls, aps: P.aps.map((a) => ({ ...a, kind: "mine" })), asel: WS.psel?.t === "ap" ? WS.psel.id : null, wsel: WS.psel?.t === "wall" ? WS.psel.i : null, ruler: WS.ruler, draft: WS.draft });
+  const hint = !P.aps.length ? `<div class="hint">${ic("ap")}<span><b>No access points yet.</b> Pick the access point tool and click where one would go, or let FluidNettest suggest places.</span></div>`
+    : WS.tool === "wall" ? `<div class="hint">${ic("wall")}<span>Drag to draw a ${MAT[WS.mat].name.toLowerCase()} wall. It blocks about ${MAT[WS.mat].loss[1]} dB on 5 GHz.</span></div>` : WS.tool === "ruler" ? `<div class="hint">${ic("ruler")}<span>Drag to measure on the plan. On a phone, the AR ruler in Tools measures the real room.</span></div>` : "";
+  const map = `<div class="mapbox"><div class="planwrap ${WS.zoom > 1 ? "zoomed" : ""}" style="--z:${WS.zoom}"><div class="plan ${WS.tool === "select" ? "" : "cross"}" id="plan" data-kind="plan"><canvas data-heat="plan"></canvas>${svg}</div></div>${zoomBtns()}${hint}</div>`;
+  const legend = legendBar(v.id === "signal" ? { ...v, good: WS.target } : v, false, pct, true);
+  return tools + `<div class="wsplit"><div class="mainpane">${map}${legend}</div>${panes() >= 2 ? `<aside class="inspector">${planInspector(pct)}</aside>` : ""}</div>`;
+}
+function planInspector(pct) {
+  const P = WS.plan[WS.pfloor];
+  let sel = "";
+  if (WS.psel?.t === "ap") {
+    const a = P.aps.find((q) => q.id === WS.psel.id);
+    if (a) { const m = model(a.model);
+      sel = `<div class="card flush"><div class="kv"><span class="k">Name</span><span class="v"><input class="field" style="min-height:34px" value="${esc(a.label)}" data-w="apname" aria-label="Name"></span></div>
+        <div class="kv"><span class="k">Model</span><span class="v"><select class="field" style="min-height:34px" data-w="apmodel">${MODELS.filter((q) => q.mount !== "Device").map((q) => `<option value="${q.id}" ${q.id === a.model ? "selected" : ""}>${q.name}</option>`).join("")}</select><span class="sub">${m.std} · ${m.bands.join(" / ")} GHz · ${m.mount}</span></span></div>
+        ${m.bands.map((b) => `<div class="kv"><span class="k">${b} GHz</span><span class="v"><select class="field" style="min-height:34px" data-w="apch" data-b="${b}">${(b === "2.4" ? [1, 6, 11] : b === "5" ? [36, 52, 100, 116, 149] : [5, 37, 69]).map((c) => `<option ${a.ch[b] === c ? "selected" : ""}>${c}</option>`).join("")}</select></span></div>`).join("")}</div>
+        <button class="btn sm danger" data-w="delSel">${ic("trash")} Remove access point</button>`; }
+  } else if (WS.psel?.t === "wall") {
+    const w = P.walls[WS.psel.i];
+    if (w) sel = `<div class="card flush"><div class="kv"><span class="k">Wall</span><span class="v"><select class="field" style="min-height:34px" data-w="wallmat">${Object.entries(MAT).map(([k, m]) => `<option value="${k}" ${w.m === k ? "selected" : ""}>${m.name} · ${m.loss[1]} dB</option>`).join("")}</select><span class="sub">${lenTxt(Math.hypot(w.x2 - w.x1, w.y2 - w.y1))} long</span></span></div></div><button class="btn sm danger" data-w="delSel">${ic("trash")} Delete wall</button>`;
+  }
+  const counts = {};
+  P.aps.forEach((a) => (counts[a.model] = (counts[a.model] || 0) + 1));
+  const cap = P.aps.length * 2 * 35;
+  return `<div class="card coverage"><div class="inline" style="justify-content:space-between"><strong>${pct}% covered</strong><span class="muted small">${WS.target} dBm · ${WS.pband === "all" ? "any band" : WS.pband + " GHz"}</span></div><div class="progress"><span style="width:${pct}%"></span></div><span class="muted small">${pct >= 95 ? "Meets the target. Good for calls and video everywhere." : "Below 95%. Try Suggest access points."}</span></div>
+    <div class="card" style="display:flex;flex-direction:column;gap:6px"><div class="inline" style="justify-content:space-between"><strong>People on this floor</strong><input class="field" type="number" min="1" max="500" value="${WS.people}" data-w="people" style="width:80px;min-height:32px" aria-label="People"></div><span class="muted small">About ${WS.people * 2} devices. ${P.aps.length} access points handle about ${cap} busy devices: ${cap >= WS.people * 2 ? "enough" : `<b style="color:var(--red-text)">add ${Math.ceil((WS.people * 2 - cap) / 70)} more</b>`}.</span></div>
+    ${sel || `<p class="muted small" style="margin:0">Select an access point or wall to change it. Walls show their material by color and thickness.</p>`}
+    <h3 style="margin:4px 0 0">Parts list</h3><div class="card flush">${Object.entries(counts).map(([id, n]) => `<div class="lib-row"><span class="apicon">${ic("ap")}</span><div class="txt"><strong>${n} × ${esc(model(id).name)}</strong><span class="sub">${model(id).poe} · ${model(id).mount}</span></div></div>`).join("") || `<div class="lib-row muted small">Nothing placed yet</div>`}</div>
+    <div class="row-btns"><button class="btn sm" data-w="sheet" data-s="lib">${ic("list")} Access point models</button>${WS.pfloor === "g" ? `<button class="btn sm" data-w="vsSurvey">${ic("compare")} Check against the survey</button>` : ""}</div>`;
+}
+function suggestAps() {
+  const P = WS.plan[WS.pfloor];
+  const band = WS.pband === "all" ? "5" : WS.pband;
+  const G = [];
+  for (let y = .5; y < H; y += .9) for (let x = .5; x < W; x += .9) G.push([x, y]);
+  const best = G.map(([x, y]) => Math.max(-120, ...P.aps.map((a) => rssiFrom(a, band, x, y, P.walls))));
+  const m = model(WS.libSel);
+  let added = 0;
+  const cover = () => best.filter((v) => v >= WS.target).length / best.length;
+  while (cover() < .95 && added < 4) {
+    let pick = null, gain = -1;
+    for (let cy = 1.5; cy < H; cy += 2) for (let cx = 1.5; cx < W; cx += 2) {
+      const cand = { x: cx, y: cy, model: m.id };
+      let g = 0;
+      G.forEach(([x, y], k) => { if (best[k] < WS.target && rssiFrom(cand, band, x, y, P.walls) >= WS.target) g++; });
+      if (g > gain) { gain = g; pick = cand; }
+    }
+    if (!pick || gain <= 0) break;
+    added++;
+    const n = P.aps.length;
+    const a = { id: "new" + Date.now() + added, label: `New ${n + 1}`, x: pick.x, y: pick.y, model: m.id, ch: {}, width: {} };
+    m.bands.forEach((b) => { a.ch[b] = (b === "2.4" ? [1, 6, 11] : b === "5" ? [36, 52, 100, 149, 116] : [5, 37, 69])[n % (b === "2.4" ? 3 : b === "5" ? 5 : 3)]; a.width[b] = b === "2.4" ? 20 : 80; });
+    P.aps.push(a);
+    G.forEach(([x, y], k) => (best[k] = Math.max(best[k], rssiFrom(a, band, x, y, P.walls))));
+  }
+  WS.planVer++;
+  toast(added ? `Added ${added} access point${added > 1 ? "s" : ""} (${m.name}) with channels that don't overlap` : "Coverage already meets the target");
+}
+
+/* ---------- Report */
+function reportHtml() {
+  const R = WS.report;
+  const vizChips = VIZ.map((v) => `<button class="chip ${R.vizs.includes(v.id) ? "on" : ""}" data-w="repViz" data-v="${v.id}">${R.vizs.includes(v.id) ? ic("check") : ""}${v.name}</button>`).join("");
+  const sw = (k, l, sub) => `<div class="opt"><div class="txt"><strong>${l}</strong>${sub ? `<span class="sub">${sub}</span>` : ""}</div><input type="checkbox" class="switch" data-w="rep" data-k="${k}" ${R[k] ? "checked" : ""}></div>`;
+  const state = WS.reportState === "making" ? `<button class="btn primary lg" disabled><span class="spinner"></span> Making the report</button>`
+    : WS.reportState === "ready" ? `<div class="card note info">${ic("check")}<div class="grow"><strong>Birchwood Wi‑Fi survey.${R.fmt === "markdown" ? "md" : R.fmt}</strong><div class="muted small">${7 + R.vizs.length} pages · ${R.project ? "also added to the project report" : "stand-alone"}</div><div class="row-btns" style="margin-top:8px">${isPhone() ? `<button class="btn sm primary" data-w="toast" data-t="Opens the share sheet: Mail, Messages, Drive…">${ic("share")} Share</button>` : `<button class="btn sm primary" data-w="toast" data-t="Saved to Downloads">${ic("download")} Save</button>`}<button class="btn sm" data-w="toast" data-t="Opens the report">${ic("eye")} Open</button></div></div></div>`
+    : `<button class="btn primary lg" data-w="makeReport">${ic("doc")} Make report</button>`;
+  const opts = `<div class="card flush"><div class="kv"><span class="k">Title</span><span class="v"><input class="field" style="min-height:36px" value="Birchwood Dental · Wi‑Fi survey"></span></div><div class="kv"><span class="k">Floors</span><span class="v">Ground floor (survey, 12 Dec and today)<span class="sub">First floor (plan)</span></span></div></div>
+    <h3>Heatmaps</h3><div class="chips">${vizChips}</div>
+    <h3>Sections</h3><div class="card flush">${sw("bands", "Coverage by band", "2.4 and 5 GHz side by side")}${sw("issues", "Issues and how to fix them", `${openIssues().length} open, ${WS.findings.length} findings`)}${sw("aps", "Access points", "Recognized models, channels, security")}${sw("plan", "Plan and parts list", "Predicted coverage with the suggested access points")}${sw("raw", "Every measurement", "Table of points, as an appendix")}${sw("project", "Add to the project report", "Shows up in Findings → Report too")}</div>
+    <h3>Format</h3><div class="seg-tabs">${[["pdf", "PDF"], ["html", "HTML"], ["markdown", "Markdown"], ["csv", "CSV data"]].map(([id, l]) => `<button class="${R.fmt === id ? "on" : ""}" data-w="repFmt" data-f="${id}">${l}</button>`).join("")}</div>${state}
+    <button class="btn" data-w="toast" data-t="Saved birchwood-ground-floor.fntsurvey: open it on another device or send it to a colleague">${ic("folder")} Share the survey file instead</button>`;
+  const page = (title, inner) => `<div class="pthumb"><b>${title}</b>${inner}</div>`;
+  const ln = `<div class="ln"></div><div class="ln s"></div><div class="ln"></div>`;
+  const pages = [page("Birchwood Dental", `<span>Wi‑Fi survey · 21 Dec 2026</span><canvas data-heat="thumb-signal" data-outline="1"></canvas>${ln}`),
+    page("Summary", `<span>${heatImage("survey").pct}% of the floor meets −67 dBm · ${openIssues().length + WS.findings.length} issues</span>${ln}${ln}`),
+    ...R.vizs.map((id) => page(viz(id).name, `<canvas data-heat="thumb-${id}" data-outline="1"></canvas>${ln}`)),
+    R.issues ? page("Issues and fixes", ln + ln + ln) : "", R.aps ? page("Access points", ln + ln) : "", R.plan ? page("Plan", `<canvas data-heat="thumb-plan" data-outline="1"></canvas>${ln}`) : ""].join("");
+  const preview = `<h3>Preview</h3><div class="page-thumbs">${pages}</div>`;
+  if (panes() >= 2) return `<div class="content"><div class="page" style="max-width:1200px;display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:20px;align-items:start"><div style="display:flex;flex-direction:column;gap:12px">${opts}</div><div style="display:flex;flex-direction:column;gap:12px">${preview}</div></div></div>`;
+  return `<div class="content"><div class="page">${opts}${preview}</div></div>`;
+}
+
+/* ------------------------------------------------------------------ Sheets */
+function sheetHtml() {
+  if (!WS.sheet) return "";
+  const s = WS.sheet;
+  let b = "", wideSheet = false;
+  if (s === "viz") {
+    const list = WS.seg === "plan" ? VIZ.filter((v) => PLAN_VIZ.includes(v.id)) : VIZ;
+    const groups = [...new Set(list.map((v) => v.g))];
+    b = `<h2>Show on the map</h2><div class="vizlist">${groups.map((g) => `<div class="grp">${g}</div>${list.filter((v) => v.g === g).map((v) => { const off = S.platform === "ios" && !IOS_OK.includes(v.id) && WS.snaps.after.pts.every((p) => p.fresh); return `<button class="vizopt ${WS.viz === v.id ? "on" : ""}" data-w="setViz" data-v="${v.id}" ${off ? "disabled" : ""}><span class="sw" style="background:${v.cat ? `linear-gradient(90deg,${v.cat.slice(0, 4).map((c) => CAT_COL[c]).join(",")})` : rampCss(v)}"></span><span class="txt"><strong>${v.name}</strong><span>${esc(v.help)}</span></span>${WS.viz === v.id ? ic("check") : ""}</button>`; }).join("")}`).join("")}</div>
+      <div class="opt"><div class="txt"><strong>Colorblind-safe colors</strong><span class="sub">Blue to yellow instead of red to green</span></div><input type="checkbox" class="switch" data-w="cb" ${WS.cb ? "checked" : ""}></div>`;
+    wideSheet = true;
+  } else if (s === "details") b = `<h2>${FLOORS.g.name}</h2>${surveyInspector()}`;
+  else if (s === "planinfo") b = `<h2>Plan</h2>${planInspector(heatImage("plan").pct)}`;
+  else if (s === "finding") {
+    const i = ISSUES.find((q) => q.id === WS.sheetIssue);
+    b = `<h2>New finding</h2><div class="card flush"><div class="kv"><span class="k">Title</span><span class="v">${esc(i.title)}</span></div><div class="kv"><span class="k">Severity</span><span class="v"><span class="badge sev-${i.sev}" style="align-self:flex-start">${i.sev}</span></span></div><div class="kv"><span class="k">Where</span><span class="v">${esc(i.where)} · ${FLOORS.g.name}</span></div><div class="kv"><span class="k">Evidence</span><span class="v">Heatmap (${i.viz ? viz(i.viz).name : "Signal strength"}) with the spot marked, the measurements there, and the network's details</span></div><div class="kv"><span class="k">Fix</span><span class="v">${esc(i.fix)}</span></div></div>
+      ${i.x != null ? `<canvas data-heat="thumb-${i.viz || "signal"}" data-outline="1" style="width:100%;aspect-ratio:30/18;border-radius:10px;background:var(--fill)"></canvas>` : ""}
+      <div class="actions"><button class="btn" data-w="close">Cancel</button><button class="btn primary" data-w="saveFinding" data-i="${i.id}">Create finding</button></div>`;
+  } else if (s === "lib") {
+    const seen = new Set(APS.map((a) => a.model));
+    b = `<h2>Access point models</h2><p>Recognized from beacons and MAC prefixes, and used to plan. ${WS.seg === "plan" ? "Pick one to place." : ""}</p><div class="searchbox"><svg class="i" viewBox="0 0 24 24"><path d="${ICONS.search}"/></svg><input placeholder="Search 1,400 models" aria-label="Search models"></div>
+      <div class="card flush">${MODELS.filter((m) => m.mount !== "Device").map((m) => `<div class="lib-row"><span class="apicon">${ic("ap")}</span><div class="txt"><strong>${esc(m.name)} ${seen.has(m.id) ? `<span class="tag mine">On this site</span>` : ""}</strong><span class="sub">${m.std} · ${m.bands.join(" / ")} GHz · ${m.streams} · up to ${Math.max(...Object.values(m.tx))} dBm · ${m.mount}</span></div><button class="btn sm ${WS.libSel === m.id ? "primary" : ""}" data-w="libPick" data-m="${m.id}">${WS.libSel === m.id ? "Selected" : "Use"}</button></div>`).join("")}</div>
+      <div class="actions"><button class="btn" data-w="toast" data-t="Add your own: name, bands, power per band and antenna gain, or import the vendor's antenna file">${ic("plus")} Add a model</button><button class="btn primary" data-w="close">Done</button></div>`;
+    wideSheet = true;
+  } else if (s === "new") b = wizardHtml();
+  else if (s === "ar") { b = arHtml(); wideSheet = true; }
+  else if (s === "issue") { b = `<h2>Issue</h2>${issuesList()}`; }
+  else if (s === "bss") { b = bssDetail(BSS.find((q) => q.id === WS.nsel)); }
+  return `<div class="scrim" data-w="scrim"><div class="sheet ${wideSheet ? "wide" : ""}" role="dialog"><div class="grab"></div>${b}${["viz", "details", "planinfo", "issue", "bss"].includes(s) ? `<div class="actions"><button class="btn primary" data-w="close">Done</button></div>` : ""}</div></div>`;
+}
+function wizardHtml() {
+  const z = WS.wiz;
+  const steps = `<div class="wiz-steps">${[1, 2, 3].map((n) => `<span class="${n <= z.step ? "on" : ""}"></span>`).join("")}</div>`;
+  const choice = (k, v, icon, t, sub, dis) => `<button class="choice ${z[k] === v ? "on" : ""}" data-w="wiz" data-k="${k}" data-v="${v}" ${dis ? "disabled" : ""}><span class="ticon">${ic(icon)}</span><span class="txt"><strong>${t}</strong><span>${sub}</span></span></button>`;
+  const noAr = S.platform === "desktop" || S.platform === "browser";
+  if (z.step === 1) return `${steps}<h2>Floor plan</h2><p>Any picture of the layout works. You can swap in a better one later.</p>
+    ${choice("src", "photo", "camera", "Take a photo", "Of a printed plan or the fire escape plan by the door", noAr)}
+    ${choice("src", "file", "image", "Choose a file", "Image or PDF, or a plan from another survey tool")}
+    ${choice("src", "trace", "ruler", "Trace it with the camera", S.platform === "ios" ? "Walk around: iPhone with LiDAR draws the walls for you" : "Tap each corner of the room with the AR ruler", noAr)}
+    ${choice("src", "grid", "grid", "No plan: use a grid", "Measure on a blank grid; add the plan later")}
+    <div class="actions"><button class="btn" data-w="close">Cancel</button><button class="btn primary" data-w="wizNext">Next</button></div>`;
+  if (z.step === 2) return `${steps}<h2>Set the scale</h2><p>Tell FluidNettest how long one thing on the plan is, so distances and the AR ruler line up.</p>
+    <div class="plan" style="width:100%;position:relative">${planSvg({ floor: "g", ruler: { x1: 3, y1: 7, x2: 3, y2: 10 } })}</div>
+    <div class="inline"><span class="lbl" style="flex:none">Hallway width</span><input class="field" style="min-height:40px" value="${z.scale ? lenTxt(z.scale) : ""}" placeholder="e.g. 3 m" aria-label="Length of the line"></div>
+    <div class="row-btns">${noAr ? "" : `<button class="btn" data-w="openAr" data-ret="wiz">${ic("ruler")} Measure it with the AR ruler</button>`}<button class="btn" data-w="wiz" data-k="scale" data-v="0.9">Use a door (0.9 m)</button></div>
+    <div class="actions"><button class="btn" data-w="wizBack">Back</button><button class="btn primary" data-w="wizNext">${z.scale ? "Next" : "Skip"}</button></div>`;
+  return `${steps}<h2>What to measure</h2>
+    <div class="card flush"><div class="kv"><span class="k">Name</span><span class="v"><input class="field" style="min-height:36px" value="Ground floor"></span></div><div class="kv"><span class="k">Network</span><span class="v">Birchwood-Staff<span class="sub">The one you're on. Every network nearby is recorded too.</span></span></div></div>
+    <div class="card flush"><div class="opt"><div class="txt"><strong>Signal and networks</strong><span class="sub">${S.platform === "ios" ? "Not available on iPhone and iPad" : "Passive: every network, band and channel"}</span></div><input type="checkbox" class="switch" ${S.platform === "ios" ? "disabled" : "checked"}></div>
+    <div class="opt"><div class="txt"><strong>Speed at each point</strong><span class="sub">Active: download, upload, latency, jitter and loss to your Agent (iperf3) or the internet. Adds 5 s a point.</span></div><input type="checkbox" class="switch" data-w="wiz" data-k="active" ${z.active ? "checked" : ""}></div></div>
+    <div class="actions"><button class="btn" data-w="wizBack">Back</button><button class="btn primary" data-w="wizDone">${ic("walk")} Start walking</button></div>`;
+}
+
+/* ---------- AR ruler */
+const AR_MODES = [["distance", "Distance", "ruler"], ["height", "Height", "height"], ["path", "Path", "path"], ["area", "Room", "area"]];
+function arWorld(u, v) { v = Math.max(v, .5); const z = 1.4 * .9 / (v - .46); return { x: (u - .5) * 1.6 * z / .9, z }; }
+function arResult() {
+  const a = WS.ar, pts = [...a.pts];
+  if (a.mode === "height") { if (pts.length < 1) return null; const p0 = pts[0], p1 = pts[1] || a.cur; if (!p1) return null; const w = arWorld(p0.u, p0.v); return { v: Math.max(0, (p0.v - p1.v) * w.z * 1.15), kind: "Height" }; }
+  const all = a.done ? pts : a.cur ? [...pts, a.cur] : pts;
+  if (all.length < 2) return null;
+  const W3 = all.map((p) => arWorld(p.u, p.v));
+  let len = 0; for (let i = 1; i < W3.length; i++) len += Math.hypot(W3[i].x - W3[i - 1].x, W3[i].z - W3[i - 1].z);
+  if (a.mode === "area") { if (W3.length < 3) return { v: len, kind: "Path" }; let ar = 0; W3.forEach((p, i) => { const q = W3[(i + 1) % W3.length]; ar += p.x * q.z - q.x * p.z; }); return { v: Math.abs(ar) / 2, kind: "Area", per: len + Math.hypot(W3[0].x - W3.at(-1).x, W3[0].z - W3.at(-1).z) }; }
+  return { v: len, kind: a.mode === "path" ? "Path" : "Distance" };
+}
+function arHtml() {
+  const a = WS.ar;
+  if (S.platform === "desktop" || S.platform === "browser") return `<h2>AR ruler</h2><div class="empty"><div class="big">${ic("camera")}</div><strong>The AR ruler needs a phone or tablet camera</strong>It uses ARCore on Android and ARKit on iPhone and iPad (most accurate with LiDAR). Measurements you take there sync to this project.</div>
+    <div class="actions"><button class="btn" data-w="planRuler">${ic("ruler")} Measure on a floor plan</button><button class="btn primary" data-w="toast" data-t="Sent: open FluidNettest on your phone, it opens the AR ruler in this project">${ic("share")} Open on my phone</button></div>`;
+  const r = arResult();
+  const dims = { w: 600, h: 420 };
+  const P = (p) => [p.u * dims.w, p.v * dims.h];
+  const all = a.cur && !a.done && !(a.mode === "distance" && a.pts.length >= 2) && !(a.mode === "height" && a.pts.length >= 2) ? [...a.pts, a.cur] : a.pts;
+  let svg = "";
+  if (all.length > 1) svg += `<polyline class="ar-line" fill="none" points="${all.map((p) => P(p).join(",")).join(" ")}${a.mode === "area" && a.done ? " " + P(all[0]).join(",") : ""}"/>`;
+  if (a.mode === "area" && all.length > 2) svg += `<polygon fill="rgba(10,132,255,.25)" points="${all.map((p) => P(p).join(",")).join(" ")}"/>`;
+  svg += a.pts.map((p) => `<circle class="ar-dot" cx="${P(p)[0]}" cy="${P(p)[1]}" r="8"/>`).join("");
+  if (r && all.length > 1) { const m = all[Math.floor((all.length - 1) / 2)], n = all[Math.ceil((all.length - 1) / 2) === Math.floor((all.length - 1) / 2) ? all.length - 1 : Math.ceil((all.length - 1) / 2)]; svg += `<text class="ar-lbl" x="${(P(m)[0] + P(n)[0]) / 2}" y="${(P(m)[1] + P(n)[1]) / 2 - 14}">${r.kind === "Area" ? (WS.units === "m" ? fmt(r.v, 2) + " m²" : fmt(r.v * 10.764, 1) + " ft²") : lenTxt(r.v)}</text>`; }
+  const msg = !a.ready ? "Move your phone slowly to find the floor" : a.pts.length === 0 ? "Point at the start and tap +" : a.done || (a.mode === "distance" && a.pts.length >= 2) || (a.mode === "height" && a.pts.length >= 2) ? "Saved below, or measure again" : a.mode === "height" ? "Tilt up to the top and tap +" : a.mode === "distance" ? "Move to the end and tap +" : "Tap + at each corner, ✓ to finish";
+  const finished = a.done || (a.mode === "distance" && a.pts.length >= 2) || (a.mode === "height" && a.pts.length >= 2);
+  return `<div class="inline" style="justify-content:space-between"><h2>AR ruler</h2><div class="tabs-mini" style="width:100px">${["m", "ft"].map((u) => `<button class="${WS.units === u ? "on" : ""}" data-w="units" data-u="${u}">${u}</button>`).join("")}</div></div>
+    <div class="tabs-mini">${AR_MODES.map(([id, l]) => `<button class="${a.mode === id ? "on" : ""}" data-w="arMode" data-m="${id}">${l}</button>`).join("")}</div>
+    <div class="ar" id="ar"><div class="door"></div><div class="plug"></div>${a.ready ? "" : `<div class="scanning"><span class="spinner" style="border-color:rgba(255,255,255,.3);border-top-color:#fff;width:28px;height:28px"></span></div>`}
+      <svg viewBox="0 0 600 420" preserveAspectRatio="none">${svg}</svg>${a.ready && !finished ? `<div class="reticle" style="left:${(a.cur?.u ?? .5) * 100}%;top:${(a.cur?.v ?? .66) * 100}%"></div>` : ""}
+      <div class="ar-msg">${msg}</div>
+      <div class="ar-ctl"><button class="ar-sm" data-w="arUndo" aria-label="Undo">${ic("undo")}</button><button class="shutter" data-w="arAdd" aria-label="Add point" ${a.ready ? "" : "disabled"}>${ic(finished ? "refresh" : "plus")}</button><button class="ar-sm" data-w="arDone" aria-label="Finish">${ic("check")}</button></div></div>
+    <div class="card" style="display:flex;align-items:center;gap:12px;padding:10px 14px"><div class="grow"><strong style="font-size:20px">${r ? (r.kind === "Area" ? (WS.units === "m" ? fmt(r.v, 2) + " m²" : fmt(r.v * 10.764, 1) + " ft²") : lenTxt(r.v)) : "—"}</strong><div class="muted small">${r?.kind === "Area" ? `Perimeter ${lenTxt(r.per)} · ` : ""}${S.platform === "ios" ? "LiDAR: about ±1 cm" : "About ±1 cm per meter. Move slowly for the best result."}</div></div></div>
+    <div class="actions"><button class="btn" data-w="close">Close</button>${a.ret === "wiz" ? `<button class="btn primary" data-w="arUse" ${r ? "" : "disabled"}>Use as the plan's scale</button>` : `<button class="btn" data-w="arPlan" ${r ? "" : "disabled"}>${ic("wall")} Add to a plan as a wall</button><button class="btn primary" data-w="arSave" ${r ? "" : "disabled"}>${ic("check")} Save</button>`}</div>`;
+}
+
+/* ------------------------------------------------------------------ Actions */
+function planPoint(ev) {
+  const el = document.getElementById("plan");
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return { x: clamp((ev.clientX - r.left) / r.width * W, 0, W), y: clamp((ev.clientY - r.top) / r.height * H, 0, H) };
+}
+function measureAt(x, y) {
+  if (S.platform === "browser") { toast("Measuring needs the app on a phone or laptop", "error"); return; }
+  if (WS.measuring) return;
+  if (WS.compare || WS.snap !== "after") { WS.compare = false; WS.snap = "after"; }
+  const stages = S.platform === "ios" ? ["Download test", "Upload test", "Latency and loss"] : ["Scanning 2.4 GHz", "Scanning 5 GHz", "Scanning 6 GHz", "Download test", "Upload test", "Latency and loss"];
+  WS.measuring = { x, y, p: 0, stage: stages[0] };
+  let i = 0;
+  const step = () => {
+    i++;
+    if (i >= stages.length) { addPoint(x, y); WS.measuring = null; render(); return; }
+    WS.measuring.p = i / stages.length; WS.measuring.stage = stages[i]; render(); setTimeout(step, 320);
+  };
+  render(); setTimeout(step, 320);
+}
+function addPoint(x, y) {
+  const pts = WS.snaps.after.pts;
+  pts.forEach((p) => delete p.fresh);
+  const n = Math.max(0, ...WS.snaps.after.pts.map((p) => p.n), ...WS.snaps.before.pts.map((p) => p.n)) + 1;
+  pts.push({ x, y, n, t: "after", fresh: true });
+  WS.selPt = n;
+}
+function act(d, el, ev) {
+  switch (d.w) {
+    case "mk": ACT.mk({ k: d.k, t: d.t }); return;
+    case "mkOld":
+      if (d.k === "reset") { const keep = { theme: WS.theme, size: WS.size, fw: WS.fw, fh: WS.fh }; Object.assign(S, { tab: "wifi", seg: "survey", floor: null, snap: "after", compare: false, viz: "signal", selPt: null, sheet: null, findings: [], dismissed: [], snaps: SNAPS0(), force: "live", platform: "android", reportState: null, psel: null, tool: "select", issueSel: null, walk: null, newSurvey: false }, keep); initPlan(); WS.planVer++; heatCache.clear(); }
+      else if (d.k === "size") { WS.size = d.t; const z = SIZES.find(([id]) => id === d.t); [WS.fw, WS.fh] = [z[2], z[3]]; }
+      else S[d.k] = d.t;
+      if (d.k === "platform" && d.t === "ios" && !IOS_OK.includes(WS.viz)) { /* keep showing the Android points */ }
+      break;
+    case "mkToggle": WS.mkOpen = !WS.mkOpen; break;
+    case "tab": WS.sheet = null; go(d.t, null, { tab: 1 }); return;
+    case "seg": WS.seg = d.s; WS.sheet = null; if (S.route.v !== "wifi") { go("wifi", null, { tab: 1 }); return; } break;
+    case "floor": WS.floor = d.f || null; WS.selPt = null; break;
+    case "planFloor": WS.seg = "plan"; WS.pfloor = d.f; WS.psel = null; break;
+    case "snap": WS.snap = d.s; WS.compare = false; WS.selPt = null; break;
+    case "compare": WS.compare = !WS.compare; break;
+    case "net": WS.net = el.value; break;
+    case "band": WS.band = el.value; break;
+    case "mode": WS.mode = d.m; if (d.m === "tap") WS.walk = null; break;
+    case "endWalk": WS.walk = null; WS.mode = "tap"; toast("Walk saved"); return;
+    case "undo": { const pts = WS.snaps.after.pts; const last = pts.filter((p) => p.fresh || p.n > ALL_PTS.length).pop() || pts[pts.length - 1]; if (last) { pts.splice(pts.indexOf(last), 1); toast(`Removed point ${last.n}`); } return; }
+    case "showAps": WS.showAps = !WS.showAps; break;
+    case "pane": WS.pane = d.p; break;
+    case "setViz": if (WS.seg === "plan") WS.pviz = d.v; else WS.viz = d.v; if (WS.sheet === "viz") WS.sheet = null; break;
+    case "cb": WS.cb = el.checked; break;
+    case "onlyBad": WS.onlyBad = el.checked; break;
+    case "sheet": WS.sheet = d.s; break;
+    case "close": WS.sheet = null; if (WS.ar?.ret === "wiz") { WS.sheet = "new"; WS.ar = null; } break;
+    case "scrim": if (ev && ev.target === el) { WS.sheet = null; break; } return;
+    case "toast": toast(d.t); return;
+    case "issue": { const i = ISSUES.find((q) => q.id === d.i); if (S.route.v !== "wifi") go("wifi", null, { tab: 1 }); WS.seg = "survey"; WS.floor = "g"; WS.issueSel = WS.issueSel === d.i && !isPhone() ? null : d.i; WS.pane = "issues"; WS.showAps = true; if (i.viz) WS.viz = i.viz; if (i.id === "rogue") { WS.net = "*"; WS.band = "2.4"; } else if (i.id === "cochan" || i.id === "noise") WS.band = "2.4"; else { WS.band = "all"; WS.net = "Birchwood-Staff"; } WS.compare = false; WS.snap = "after"; WS.sheet = null; break; }
+    case "issueFinding": WS.sheetIssue = d.i; WS.sheet = "finding"; break;
+    case "saveFinding": WS.findings.push(d.i); addWifiFinding(d.i); WS.sheet = null; WS.issueSel = null; toast("Finding created with the heatmap as evidence · see Findings"); return;
+    case "dismiss": WS.dismissed.push(d.i); WS.issueSel = null; toast("Marked as not an issue · undo in the log"); return;
+    case "delPt": { const pts = WS.snaps[WS.snap].pts; const i = pts.findIndex((p) => p.n === WS.selPt); if (i >= 0) pts.splice(i, 1); WS.selPt = null; toast("Point deleted"); return; }
+    case "remeasure": { const p = WS.snaps[WS.snap].pts.find((q) => q.n === WS.selPt); if (p) { WS.snaps.after.pts = WS.snaps.after.pts.filter((q) => q !== p); WS.sheet = null; measureAt(p.x, p.y); } return; }
+    case "newSurvey": WS.wiz = { step: 1, src: S.platform === "desktop" || S.platform === "browser" ? "file" : "photo", scale: null, active: true }; WS.sheet = "new"; break;
+    case "wiz": WS.wiz[d.k] = d.k === "scale" ? Number(d.v) : d.k === "active" ? el.checked : d.v; if (d.k === "active") return; break;
+    case "wizNext": WS.wiz.step++; break;
+    case "wizBack": WS.wiz.step--; break;
+    case "wizDone": WS.sheet = null; S.force = "live"; if (S.route.v !== "wifi") go("wifi", null, { tab: 1 }); WS.seg = "survey"; WS.floor = "g"; WS.snaps.after.pts = []; WS.snap = "after"; WS.compare = false; WS.selPt = null; WS.newSurvey = true; toast("Survey started. Tap where you're standing."); return;
+    case "speed": WS.speed = { p: 0 }; { const t = () => { WS.speed.p += .2; render(); if (WS.speed.p < 1) setTimeout(t, 350); }; setTimeout(t, 350); } break;
+    case "speedTool": if (S.route.v !== "wifi") go("wifi", null, { tab: 1 }); WS.seg = "nearby"; WS.nview = "list"; act({ w: "speed" }); return;
+    case "chanTool": if (S.route.v !== "wifi") go("wifi", null, { tab: 1 }); WS.seg = "nearby"; WS.nview = "channels"; break;
+    case "nsel": WS.nsel = d.b; if (panes() < 2) { WS.sheet = "bss"; } break;
+    case "nband": WS.nband = d.b; break;
+    case "nmine": WS.nmine = !WS.nmine; break;
+    case "nview": WS.nview = d.v; break;
+    case "planModel": WS.libSel = d.m; WS.seg = "plan"; WS.tool = "ap"; WS.sheet = null; toast(`${model(d.m).name} selected: click the plan to place it`); return;
+    // Plan
+    case "tool": WS.tool = d.t; WS.ruler = null; break;
+    case "mat": WS.mat = el.value; break;
+    case "pfloor": WS.pfloor = el.value; WS.psel = null; break;
+    case "pviz": WS.pviz = el.value; break;
+    case "pband": WS.pband = el.value; break;
+    case "suggest": suggestAps(); return;
+    case "libPick": WS.libSel = d.m; if (WS.seg === "plan") { WS.tool = "ap"; WS.sheet = null; } break;
+    case "delSel": deleteSel(); return;
+    case "apmodel": { const a = WS.plan[WS.pfloor].aps.find((q) => q.id === WS.psel.id); a.model = el.value; const m = model(a.model); m.bands.forEach((b) => { if (!a.ch[b]) { a.ch[b] = b === "6" ? 37 : b === "5" ? 36 : 1; a.width[b] = b === "2.4" ? 20 : 80; } }); Object.keys(a.ch).forEach((b) => { if (!m.bands.includes(b)) { delete a.ch[b]; delete a.width[b]; } }); WS.planVer++; break; }
+    case "apch": { const a = WS.plan[WS.pfloor].aps.find((q) => q.id === WS.psel.id); a.ch[d.b] = Number(el.value); WS.planVer++; break; }
+    case "apname": { const a = WS.plan[WS.pfloor].aps.find((q) => q.id === WS.psel.id); a.label = el.value; break; }
+    case "wallmat": WS.plan[WS.pfloor].walls[WS.psel.i].m = el.value; WS.planVer++; break;
+    case "people": WS.people = clamp(Number(el.value) || 1, 1, 500); break;
+    case "vsSurvey": WS.seg = "survey"; WS.floor = "g"; WS.compare = false; WS.snap = "after"; toast("Measured today vs the plan: within 3 dB at 36 of 41 points; the plan is a little optimistic in Records"); return;
+    // Report
+    case "repViz": { const L = WS.report.vizs; const i = L.indexOf(d.v); if (i >= 0) L.splice(i, 1); else L.push(d.v); WS.reportState = null; break; }
+    case "rep": WS.report[d.k] = el.checked; WS.reportState = null; break;
+    case "repFmt": WS.report.fmt = d.f; WS.reportState = null; break;
+    case "makeReport": WS.reportState = "making"; setTimeout(() => { WS.reportState = "ready"; render(); }, 1300); break;
+    // Tools and AR
+    case "units": WS.units = d.u; break;
+    case "zoom": WS.zoom = clamp(WS.zoom + Number(d.z) * .75, 1, 4); break;
+    case "openAr": WS.ar = { mode: "distance", pts: [], cur: null, ready: false, done: false, ret: d.ret || null }; WS.sheet = "ar"; setTimeout(() => { if (WS.ar) { WS.ar.ready = true; render(); } }, 900); break;
+    case "arMode": WS.ar.mode = d.m; WS.ar.pts = []; WS.ar.done = false; break;
+    case "arAdd": { const a = WS.ar; if (!a.ready) return; const fin = a.done || (a.mode === "distance" && a.pts.length >= 2) || (a.mode === "height" && a.pts.length >= 2); if (fin) { a.pts = []; a.done = false; } else a.pts.push(a.cur || { u: .5, v: .66 }); break; }
+    case "arUndo": WS.ar.pts.pop(); WS.ar.done = false; break;
+    case "arDone": if (WS.ar.pts.length >= 2) WS.ar.done = true; break;
+    case "arSave": { const r = arResult(); WS.measures.unshift({ id: Date.now(), label: `${r.kind} ${WS.measures.length + 1}`, v: r.v, kind: r.kind, when: "Just now" }); WS.ar.pts = []; WS.ar.done = false; WS.sheet = null; go("tools", null, { tab: 1 }); toast("Saved to Measurements, with a photo"); return; }
+    case "arUse": { const r = arResult(); WS.wiz.scale = r.v; WS.ar = null; WS.sheet = "new"; break; }
+    case "arPlan": WS.sheet = null; if (S.route.v !== "wifi") go("wifi", null, { tab: 1 }); WS.seg = "plan"; WS.tool = "wall"; toast("Draw the wall on the plan: it snaps to the length you measured"); return;
+    case "planRuler": WS.sheet = null; if (S.route.v !== "wifi") go("wifi", null, { tab: 1 }); WS.seg = "plan"; WS.tool = "ruler"; break;
+    default: return;
+  }
+  render();
+}
+function deleteSel() {
+  const P = WS.plan[WS.pfloor];
+  if (!WS.psel) return;
+  if (WS.psel.t === "ap") P.aps = P.aps.filter((a) => a.id !== WS.psel.id); else if (MAT[P.walls[WS.psel.i]?.m] && P.walls[WS.psel.i].m !== "outer") P.walls.splice(WS.psel.i, 1); else { toast("Outer walls stay; change their material instead", "error"); return; }
+  WS.psel = null; WS.planVer++; render();
+}
+
+/* ------------------------------------------------------------------ Events */
+document.addEventListener("click", (ev) => {
+  const el = ev.target.closest("[data-w]");
+  if (!el || el.disabled) return;
+  if ((el.tagName === "INPUT" && el.type !== "button") || el.tagName === "SELECT") return;
+  ev.preventDefault(); act({ ...el.dataset }, el, ev);
+});
+document.addEventListener("change", (ev) => { const el = ev.target; if (el.dataset?.w && (el.tagName === "SELECT" || el.tagName === "INPUT")) act(el.dataset, el, ev); });
+document.addEventListener("input", (ev) => {
+  const el = ev.target;
+  if (el.id === "nq") { WS.nq = el.value; render(); }
+  if (el.id === "thr") { WS.thr[WS.viz] = Number(el.value); render(); }
+  if (el.id === "target") { WS.target = Math.round(Number(el.value)); render(); }
+});
+// Pointer on the plan: measure (survey), or select, drag, draw and measure (plan).
+let pdrag = null;
+document.addEventListener("pointerdown", (ev) => {
+  if (ev.target.closest(".mk-handle")) return;
+  const arEl = ev.target.closest("#ar");
+  if (arEl && !ev.target.closest("button")) { const r = arEl.getBoundingClientRect(); WS.ar.cur = { u: (ev.clientX - r.left) / r.width, v: (ev.clientY - r.top) / r.height }; act({ w: "arAdd" }); return; }
+  const plan = ev.target.closest("#plan");
+  if (!plan) return;
+  const p = planPoint(ev);
+  if (plan.dataset.kind === "survey") {
+    const ptEl = ev.target.closest("[data-pt]");
+    if (ptEl) { WS.selPt = Number(ptEl.dataset.pt); if (panes() < 2) WS.sheet = "details"; WS.pane = "spot"; render(); return; }
+    if (ev.target.closest("[data-w='issue']")) return;
+    if (WS.mode === "walk") {
+      if (S.platform === "browser") { toast("Measuring needs the app on a phone or laptop", "error"); return; }
+      WS.walk ||= [];
+      const last = WS.walk[WS.walk.length - 1];
+      WS.walk.push(p);
+      if (last) { const d = Math.hypot(p.x - last.x, p.y - last.y), n = Math.max(1, Math.floor(d / 1.5)); for (let k = 1; k <= n; k++) addPoint(last.x + (p.x - last.x) * k / n, last.y + (p.y - last.y) * k / n); if (WS.compare || WS.snap !== "after") { WS.compare = false; WS.snap = "after"; } }
+      render(); return;
+    }
+    measureAt(p.x, p.y); return;
+  }
+  // Plan editor
+  const P = WS.plan[WS.pfloor];
+  const apEl = ev.target.closest("[data-ap]"), wEl = ev.target.closest("[data-wall]");
+  if (WS.tool === "select") {
+    if (apEl) { WS.psel = { t: "ap", id: apEl.dataset.ap }; pdrag = { ap: P.aps.find((a) => a.id === apEl.dataset.ap), moved: false }; }
+    else if (wEl) WS.psel = { t: "wall", i: Number(wEl.dataset.wall) };
+    else WS.psel = null;
+    if (WS.psel && panes() < 2 && !pdrag) WS.sheet = "planinfo";
+    render(); return;
+  }
+  if (WS.tool === "ap") {
+    const n = P.aps.length, m = model(WS.libSel);
+    const a = { id: "u" + Date.now(), label: `AP ${n + 1}`, x: p.x, y: p.y, model: m.id, ch: {}, width: {} };
+    m.bands.forEach((b) => { a.ch[b] = (b === "2.4" ? [1, 6, 11] : b === "5" ? [36, 52, 100, 149] : [5, 37, 69])[n % (b === "5" ? 4 : 3)]; a.width[b] = b === "2.4" ? 20 : 80; });
+    P.aps.push(a); WS.psel = { t: "ap", id: a.id }; WS.planVer++; render(); return;
+  }
+  if (WS.tool === "wall") { pdrag = { wall: true, x1: p.x, y1: p.y }; WS.draft = { x1: p.x, y1: p.y, x2: p.x, y2: p.y }; render(); return; }
+  if (WS.tool === "ruler") { pdrag = { ruler: true }; WS.ruler = { x1: p.x, y1: p.y, x2: p.x, y2: p.y }; render(); }
+});
+let raf = 0;
+document.addEventListener("pointermove", (ev) => {
+  const arEl = ev.target.closest?.("#ar");
+  if (arEl && WS.ar?.ready) { const r = arEl.getBoundingClientRect(); WS.ar.cur = { u: (ev.clientX - r.left) / r.width, v: (ev.clientY - r.top) / r.height }; cancelAnimationFrame(raf); raf = requestAnimationFrame(render); return; }
+  if (!pdrag) return;
+  const p = planPoint(ev);
+  if (!p) return;
+  const snap = (v) => (ev.shiftKey ? v : Math.round(v * 4) / 4);
+  if (pdrag.ap) { pdrag.ap.x = snap(p.x); pdrag.ap.y = snap(p.y); pdrag.moved = true; WS.planVer++; }
+  else if (pdrag.wall) { let x2 = snap(p.x), y2 = snap(p.y); if (Math.abs(x2 - pdrag.x1) < Math.abs(y2 - pdrag.y1) * .2) x2 = pdrag.x1; if (Math.abs(y2 - pdrag.y1) < Math.abs(x2 - pdrag.x1) * .2) y2 = pdrag.y1; WS.draft = { x1: pdrag.x1, y1: pdrag.y1, x2, y2 }; }
+  else if (pdrag.ruler) { WS.ruler.x2 = p.x; WS.ruler.y2 = p.y; }
+  cancelAnimationFrame(raf); raf = requestAnimationFrame(render);
+});
+document.addEventListener("pointerup", () => {
+  if (!pdrag) return;
+  if (pdrag.ap && !pdrag.moved && panes() < 2) WS.sheet = "planinfo";
+  if (pdrag.wall && WS.draft && Math.hypot(WS.draft.x2 - WS.draft.x1, WS.draft.y2 - WS.draft.y1) > .4) { WS.plan[WS.pfloor].walls.push({ ...WS.draft, m: WS.mat }); WS.planVer++; toast(`${MAT[WS.mat].name} wall, ${lenTxt(Math.hypot(WS.draft.x2 - WS.draft.x1, WS.draft.y2 - WS.draft.y1))}`); }
+  WS.draft = null; pdrag = null; render();
+});
+document.addEventListener("keydown", (ev) => {
+  const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName);
+  if (ev.key === "Escape" || ev.altKey || ev.metaKey || ev.ctrlKey || S.palette || S.sheet) return;
+  if (typing || WS.sheet) return;
+  if (S.route.v === "wifi" && /^[1-4]$/.test(ev.key)) { act({ w: "seg", s: SEGS[Number(ev.key) - 1][0] }); return; }
+  if (S.route.v !== "wifi") return;
+  const k = ev.key.toLowerCase();
+  if (WS.seg === "survey" && WS.floor) {
+    if (k === "v") { const i = VIZ.findIndex((v) => v.id === WS.viz); WS.viz = VIZ[(i + 1) % VIZ.length].id; render(); }
+    if (k === "z") act({ w: "undo" });
+  }
+  if (WS.seg === "plan") {
+    const t = { s: "select", a: "ap", w: "wall", r: "ruler" }[k];
+    if (t) act({ w: "tool", t });
+    if (k === "v") { const i = PLAN_VIZ.indexOf(WS.pviz); WS.pviz = PLAN_VIZ[(i + 1) % PLAN_VIZ.length]; render(); }
+    if (ev.key === "Delete" || ev.key === "Backspace") deleteSel();
+  }
+});
+
+// Nearby is live: new readings every 2 seconds.
+setInterval(() => { tickNearby(); if (S.route.v === "wifi" && WS.seg === "nearby" && !WS.sheet && !S.sheet && document.activeElement?.id !== "nq") render(); }, 2000);
+
+// Findings from Wi-Fi issues go into the project's findings, with the heatmap as evidence.
+function addWifiFinding(id) {
+  const i = ISSUES.find((q) => q.id === id);
+  S.wifiFindings.push({ id: 100 + S.wifiFindings.length, title: i.title, target: `${i.where} · Ground floor`, sev: i.sev, status: "open", cwe: "", source: "Wi‑Fi survey", detail: i.what, fix: i.fix, cvss: null,
+    evidence: [["Wi‑Fi survey", "2026-12-21 10:42", "c3e18a90b27d4f15", `Heatmap: ${i.viz ? viz(i.viz).name : "Signal strength"}, Ground floor, today\nSpot marked on the plan; measurements attached`]] });
+}
+// Tools tab: the AR ruler is a tool of its own, and the survey and Plan use it too.
+function toolsCard() {
+  return `<div class="sec-head"><h2 class="tool-group">Saved measurements</h2><div class="tabs-mini" style="width:110px">${["m", "ft"].map((u) => `<button class="${WS.units === u ? "on" : ""}" data-w="units" data-u="${u}">${u}</button>`).join("")}</div></div>
+    <div class="card flush measure-list">${WS.measures.map((m) => `<div class="list-row" style="cursor:default"><span class="ticon">${ic(m.kind === "Area" ? "area" : m.kind === "Height" ? "height" : m.kind === "Path" ? "path" : "ruler")}</span><span class="txt"><strong>${esc(m.label)}</strong><span class="sub">${m.kind} · ${m.when} · AR ruler, saved with a photo</span></span><strong class="mono">${m.kind === "Area" ? (WS.units === "m" ? `${fmt(m.v, 1)} m²` : `${fmt(m.v * 10.764, 0)} ft²`) : lenTxt(m.v)}</strong></div>`).join("")}</div>`;
+}
+function overviewCard() {
+  if (S.project !== "birchwood") return "";
+  return `<div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="sec-head"><h2>Wi‑Fi</h2><button class="btn sm plain" data-w="seg" data-s="survey">Open</button></div>
+    <div style="display:grid;grid-template-columns:${isPhone() ? "1fr" : "200px 1fr"};gap:12px;align-items:center"><canvas data-heat="thumb-signal" data-outline="1" style="width:100%;aspect-ratio:30/18;border-radius:8px;background:var(--fill)"></canvas>
+    <div class="metric-grid"><div class="metric"><strong>${heatImage("survey").pct}%</strong><span>Ground floor at −67 dBm</span></div><div class="metric"><strong>3</strong><span>Access points</span></div><div class="metric ${openIssues().some((i) => i.sev === "high") ? "bad" : ""}"><strong>${openIssues().length}</strong><span>Open Wi‑Fi issues</span></div><div class="metric"><strong>1</strong><span>Rogue network</span></div></div></div></div>`;
+}
+// Projects without a survey start empty; the sample survey is in Birchwood Dental.
+function otherProjectHome() {
+  return `<div class="content"><div class="page">${ctaCard()}<div class="card note info">${ic("info")}<div class="grow small">The sample survey in this mockup is in <b>Birchwood Dental</b>. <button class="link" data-act="openProject" data-id="birchwood">Open it</button></div></div></div></div>`;
+}
+return {
+  html: wifiHtml,
+  sheet: sheetHtml,
+  after: drawCanvases,
+  toolsCard, overviewCard,
+  closeSheet() { if (!WS.sheet) return false; act({ w: "close" }); return true; },
+};
+})();
+
 /* ------------------------------------------------------------------ Actions */
 
 let root;
@@ -1332,6 +2415,7 @@ const ACT = {
     render();
   },
   go: (d) => go(d.v, d.a || null, { tab: d.tab }),
+  toolCat: (d) => { S.toolCat = d.t; render(); },
   tab(d) {
     if (VIEWS[S.route.v].section === d.v && S.route.v !== d.v) { S.stack = []; S.route = { v: d.v, a: null }; syncHash(); return render(); }
     if (S.route.v === d.v) { document.getElementById("content")?.scrollTo({ top: 0, behavior: "smooth" }); return; }

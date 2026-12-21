@@ -23,8 +23,9 @@
     "Device (your own name and notes, known or unknown, identity with linked IPs, MACs and hostnames, login, findings, terminal, audit, monitoring summary, forget)",
     "Monitor (one device in depth: uptime, latency, activity, who it talks to, ports, DNS, alert rules)",
     "Scan tab (targets, presets, scope question, progress, results)",
-    "Capture tab (built-in packet capture and inspection: display filters, decoded layers, hex, follow stream, apps, conversations, protocols)",
-    "Tools tab (ping, Wake-on-LAN, TLS, website security, HTTP request, DNS, domain and email, RDAP, subnet; planned: traceroute, speed test, passive recon, Wi-Fi survey, Bluetooth, cellular, NFC, leak test, breach check, default credentials, vulnerability feed)",
+    "Wi-Fi survey, opened from Tools (from mockups/wifi: Nearby, Survey heatmaps, Plan, Report); AR ruler and saved measurements in Tools; Wi-Fi card on Overview",
+    "Packet capture, opened from Tools (built-in packet capture and inspection: display filters, decoded layers, hex, follow stream, apps, conversations, protocols)",
+    "Tools tab by category (ping, Wake-on-LAN, TLS, website security, HTTP request, DNS, domain and email, RDAP, subnet; planned: traceroute, speed test, passive recon, Wi-Fi survey, Bluetooth, cellular, NFC, leak test, breach check, default credentials, vulnerability feed)",
     "Findings tab (list, finding detail with CVSS and evidence, report, import, notes)",
     "Settings (categories with search; this project, general, notifications and background, Agent and sync, backups, security and privacy, integrations, about; two panes on desktop; gear on every screen)",
     "Command palette, sheets, toasts; loading, empty and error states; Android, iPhone, desktop and browser variants",
@@ -59,6 +60,7 @@
     "Draft 6 (21 Dec 2026, from Dan's adaptive layout spec): the layout follows the window, not the device. The Frame switch is replaced by a Screen size switch with the six shapes from the spec, and the frame can be dragged to any size. Bottom tabs when narrow and tall, side rail at medium widths and in short windows, sidebar when wide, two panes where they fit; short windows shrink bars and headers, very short ones hide decorations. Breakpoints are a copy of src/ui/breakpoints.json (docs/adaptive-layout.md)",
     "Draft 6 adds the Intel tab as the sixth tab so every layout has the real navigation; Intel itself is designed in mockups/intel",
     "Draft 6 is built in the real app at the same time, as Dan asked; waiting for Dan's approval. Draft 5 stays the approved design for everything else",
-    "Draft 6 screenshots: screenshots/layout-*.png, one per shape, made by tests/e2e/layout.mjs"
+    "Draft 6 screenshots: screenshots/layout-*.png, one per shape, made by tests/e2e/layout.mjs",
+    "Draft 7 (21 Dec 2026): Dan asked to put the Wi-Fi mockup with everything else, and for Tools by category with only the necessary tools as tabs. Tabs cut to five (Overview, Scan, Tools, Intel, Findings); Packet capture and Wi-Fi survey open from Tools; Tools grouped into Wireless, Traffic, Reachability, Web and TLS, DNS and domains, Passwords and vulnerabilities, Measure and calculate; the Wi-Fi mockup is merged in (sample survey in Birchwood Dental)"
   ]
 }
