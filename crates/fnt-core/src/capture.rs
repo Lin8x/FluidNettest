@@ -718,7 +718,7 @@ mod tests {
 
         // Reads packets the tunnel sends back to the "app" (the duplex may join them).
         let mut pending: Vec<u8> = Vec::new();
-        let mut next = |pending: &mut Vec<u8>| -> Option<Vec<u8>> {
+        let next = |pending: &mut Vec<u8>| -> Option<Vec<u8>> {
             if pending.len() < 4 {
                 return None;
             }
@@ -765,7 +765,7 @@ mod tests {
             .unwrap();
         app.write_all(&pkt).await.unwrap();
         seq += 1;
-        let mut server_seq = 0u32;
+        let mut server_seq: u32;
         let mut got = Vec::new();
         let mut sent = false;
         for _ in 0..50 {
