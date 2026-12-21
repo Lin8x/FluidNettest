@@ -6,6 +6,8 @@ All notable changes to FluidNettest are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-21
+
 ### Added
 - Adaptive layout: the app picks its layout from the window's width and height, on every platform, and switches live as the window changes. Narrow and tall windows get the phone layout (bottom tabs, bottom sheets, bigger touch targets); medium and short windows a side rail; wide ones the full sidebar with list and detail side by side; very wide ones more room at a readable width. Short windows shrink the bars and headers, and very short ones hide decorations first. Switching keeps the open screen, scroll position and anything being typed, and is instant with Reduce motion
 - The on-screen keyboard no longer covers what you're typing: the tab bar steps aside and sheets fit above it
@@ -14,6 +16,9 @@ All notable changes to FluidNettest are listed here. The format follows
 
 ### Fixed
 - The Intel tab no longer fails to open in a new project or a quick test
+
+### Added
+- Adaptive layout that follows the window in width and height
 
 ## [0.4.0] - 2026-12-18
 
