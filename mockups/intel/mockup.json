@@ -5,7 +5,7 @@
   "status": "approved",
   "approved": "2026-12-18",
   "app_version": "0.3.0",
-  "commit": "1fa73f0",
+  "commit": "b876693",
   "sources": [
     "src/ui/views/Intel.svelte",
     "src/ui/components/IntelGraph.svelte",
@@ -36,6 +36,7 @@
     "Approved by Dan on 18 Dec 2026 (\"approved release\"), at Draft 1",
     "Built (1fa73f0, 18 Dec): Intel tab with Graph, Entities, Collect, Timeline and Analysis; rules of engagement, Add evidence, Source (hash check, regrade), Ask to add to scope and API key sheets; Overview card; report section; STIX export. Engine collectors: certificate transparency, site crawl, document metadata, email pattern, breach exposure (Have I Been Pwned breached-domain), duplicate finder",
     "Differences from the mockup: the assistant calls a model you run (Ollama-compatible API, local by default, asks before sending anywhere else); physical assessment is manual capture rather than a playbook; code hosting search isn't built yet",
-    "Not built yet: Intel on the native iOS app"
+    "Not built yet: Intel on the native iOS app",
+    "Brought in line at b876693 (21 Dec): Intel follows the shared adaptive layout (inspector beside the graph wherever two panes fit and there's height, otherwise a sheet) and no longer fails to open in a new project; no change to the design"
   ]
 }
