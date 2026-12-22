@@ -6,6 +6,8 @@ All notable changes to FluidNettest are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-22
+
 ### Added
 - Wi‑Fi survey, opened from Tools: Nearby lists the networks around you with the router or device type recognized (access points, printers, phone hotspots), signal, band, channel, security and Wi‑Fi standard, with channel graphs and issues such as open or WEP networks and possible rogue copies
 - Survey heatmaps from a phone: pick a site and floor, add a photo or file of the floor plan (or use a grid), set the scale, then tap where you stand or walk and tap turns. 14 views, including signal, backup signal for roaming, signal to noise, interference, bands, standards, link rate and, with "Speed test at each point", download, upload, latency, jitter and loss. A threshold slider, only-problems view, colour-blind safe colours, compare two surveys, and issues you can add to findings
@@ -16,6 +18,13 @@ All notable changes to FluidNettest are listed here. The format follows
 - Android: Wi‑Fi scan, Bluetooth LE scan, cellular info (LTE, 5G, WCDMA, GSM) and an NFC tag reader, asking for each permission when it's first needed
 - iPhone and iPad: traceroute, speed test, leak test, known vulnerabilities, default passwords, password breach check, Bluetooth scanner and an AR ruler with ARKit. Wi‑Fi survey isn't on iPhone because iOS doesn't let apps list nearby networks
 - Server: speed test endpoints for the Agent (`/api/v1/agent/speed/down` and `/up`)
+
+### Added
+- Wi-Fi survey and planning, tools by category, and the planned tools
+
+### Fixed
+- Link libc on every Unix so traceroute builds for macOS and iOS
+- Clear the two clippy errors in the capture tunnel test
 
 ## [0.5.0] - 2026-12-21
 
