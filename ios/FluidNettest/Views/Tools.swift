@@ -4,9 +4,27 @@ struct ToolkitView: View {
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    NavigationLink { BluetoothTool() } label: { Label("Bluetooth scanner", systemImage: "dot.radiowaves.right") }
+                    NavigationLink { RulerTool() } label: { Label("AR ruler", systemImage: "ruler") }
+                } header: {
+                    Text("Wireless")
+                } footer: {
+                    Text("Wi-Fi survey and channel advice are in the Android, desktop and web apps: iPhones don't let apps list nearby Wi-Fi networks.")
+                }
+                Section("Traffic") {
+                    NavigationLink { SpeedTool() } label: { Label("Speed test", systemImage: "speedometer") }
+                    NavigationLink { LeakTool() } label: { Label("VPN and DNS leak test", systemImage: "lock.trianglebadge.exclamationmark") }
+                }
                 Section("Reachability") {
                     NavigationLink { PingTool() } label: { Label("Ping (TCP)", systemImage: "dot.radiowaves.left.and.right") }
+                    NavigationLink { TraceTool() } label: { Label("Traceroute", systemImage: "point.topleft.down.to.point.bottomright.curvepath") }
                     NavigationLink { PortsTool() } label: { Label("Port scan", systemImage: "list.bullet.rectangle") }
+                }
+                Section("Weaknesses") {
+                    NavigationLink { VulnTool() } label: { Label("Known vulnerabilities", systemImage: "ant") }
+                    NavigationLink { DefCredsTool() } label: { Label("Default passwords", systemImage: "key") }
+                    NavigationLink { BreachTool() } label: { Label("Password breach check", systemImage: "person.badge.key") }
                 }
                 Section("Services") {
                     NavigationLink { TlsTool() } label: { Label("TLS and certificate", systemImage: "lock.shield") }
@@ -23,6 +41,7 @@ struct ToolkitView: View {
                 }
             }
             .navigationTitle("Toolkit")
+
         }
     }
 }

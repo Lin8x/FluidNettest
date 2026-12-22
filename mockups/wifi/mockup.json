@@ -2,11 +2,23 @@
   "name": "wifi",
   "title": "Wi-Fi tab: nearby networks, site survey heatmaps, predictive planning, issues and reports; AR ruler in Tools",
   "artifact": "https://claude.ai/artifact/NF9RJUrTBbH9FjFL6iBqCo",
-  "status": "draft",
-  "approved": null,
+  "status": "approved",
+  "approved": "2026-12-22",
   "app_version": "0.5.0",
-  "commit": "fc59eba",
-  "sources": [],
+  "commit": "PENDING",
+  "sources": [
+    "src/ui/views/Wifi.svelte",
+    "src/ui/components/WifiMap.svelte",
+    "src/ui/heat.ts",
+    "src/ui/wifi.svelte.ts",
+    "src/core/wifi.ts",
+    "src/core/speed.ts",
+    "src/ui/tools/Ruler.svelte",
+    "src/ui/tools/Speed.svelte",
+    "src/ui/tools/Channels.svelte",
+    "crates/fnt-core/src/wifi.rs",
+    "src-tauri/plugins/fnt-native/android/src/main/java/io/github/lin8x/fluidnettest/fntnative/Radios.kt"
+  ],
   "screens": [
     "Wi-Fi tab (new seventh project tab, after Scan) with Nearby, Survey, Plan and Report",
     "Nearby: live networks with recognized router models, filters, channel graphs for 2.4 and 5 GHz, signal over time, channel advice, network details, speed test, CSV export",
@@ -24,6 +36,9 @@
     "Phone-first flow: New survey, snap the plan, tap where you stand (or walk and tap turns), then one-tap report",
     "Platform limits shown in the UI: iPhone and iPad can't read Wi-Fi signal or list networks (speed, latency and loss only); browsers scan through the Agent; Android allows a full scan every 30 s; the AR ruler needs ARCore or ARKit",
     "Mockup data: made-up clinic, networks, readings and router models (real app ships a catalog of real models)",
-    "Also merged into the whole-app mockup (app-overview, Draft 7), where it opens from Tools in the Birchwood Dental project; keep the two in step"
+    "Also merged into the whole-app mockup (app-overview, Draft 7), where it opens from Tools in the Birchwood Dental project; keep the two in step",
+    "Approved by Dan on 22 Dec 2026 (\"ok release, make sure all things including planned things are in there\"), at Draft 1, together with app-overview Draft 7",
+    "Built for 0.6.0: Nearby, Survey (tap and walk, 14 views, threshold, compare, issues to findings), Plan (walls, access points, suggest, from survey), Report (HTML, Markdown, CSV, notes) and the Overview card",
+    "Differences from the mockup: the ruler on Android, desktop and the web app measures from a photo with a known reference instead of live AR (a web view can't run ARCore); the iPhone app has a real ARKit ruler. Router recognition uses SSID patterns and the MAC vendor with generic access point classes, not a catalog of real models. The Wi-Fi survey isn't in the iPhone app because iOS doesn't let apps list networks"
   ]
 }

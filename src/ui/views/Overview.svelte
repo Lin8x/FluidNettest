@@ -229,6 +229,15 @@
     </button>
   {/if}
 
+  {#if p.wifiSites?.length}
+    {@const pts = p.wifiSites.reduce((a, s) => a + s.floors.reduce((b, f) => b + f.snapshots.reduce((c2, sn) => c2 + sn.points.length, 0), 0), 0)}
+    <button class="card scope" onclick={() => app.go("wifi")}>
+      <span class="ticon"><Icon name="wifi" size={19} /></span>
+      <span class="grow"><strong>Wi‑Fi survey</strong> <span class="muted small">{p.wifiSites.map((s) => s.name).join(", ")} · {pts} measured point{pts === 1 ? "" : "s"}</span></span>
+      <Icon name="chevronRight" size={16} />
+    </button>
+  {/if}
+
   {#if app.history.length}
     <h2>Recent activity</h2>
     <div class="card flush">

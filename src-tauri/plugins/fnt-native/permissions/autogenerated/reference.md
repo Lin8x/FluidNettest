@@ -26,6 +26,58 @@ Everything FluidNettest's own native code offers.
 <tr>
 <td>
 
+`fnt-native:allow-bt-scan`
+
+</td>
+<td>
+
+Enables the bt_scan command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`fnt-native:deny-bt-scan`
+
+</td>
+<td>
+
+Denies the bt_scan command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`fnt-native:allow-cell-info`
+
+</td>
+<td>
+
+Enables the cell_info command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`fnt-native:deny-cell-info`
+
+</td>
+<td>
+
+Denies the cell_info command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `fnt-native:allow-check-permissions`
 
 </td>
@@ -123,6 +175,58 @@ Enables the network_info command without any pre-configured scope.
 <td>
 
 Denies the network_info command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`fnt-native:allow-nfc-read`
+
+</td>
+<td>
+
+Enables the nfc_read command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`fnt-native:deny-nfc-read`
+
+</td>
+<td>
+
+Denies the nfc_read command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`fnt-native:allow-nfc-stop`
+
+</td>
+<td>
+
+Enables the nfc_stop command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`fnt-native:deny-nfc-stop`
+
+</td>
+<td>
+
+Denies the nfc_stop command without any pre-configured scope.
 
 </td>
 </tr>
@@ -305,6 +409,32 @@ Enables the vpn_stop command without any pre-configured scope.
 <td>
 
 Denies the vpn_stop command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`fnt-native:allow-wifi-scan`
+
+</td>
+<td>
+
+Enables the wifi_scan command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`fnt-native:deny-wifi-scan`
+
+</td>
+<td>
+
+Denies the wifi_scan command without any pre-configured scope.
 
 </td>
 </tr>

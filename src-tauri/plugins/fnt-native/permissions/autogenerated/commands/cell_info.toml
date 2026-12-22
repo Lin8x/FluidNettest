@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-cell-info"
+description = "Enables the cell_info command without any pre-configured scope."
+commands.allow = ["cell_info"]
+
+[[permission]]
+identifier = "deny-cell-info"
+description = "Denies the cell_info command without any pre-configured scope."
+commands.deny = ["cell_info"]

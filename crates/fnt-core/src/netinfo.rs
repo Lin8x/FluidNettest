@@ -212,7 +212,8 @@ pub fn parse_windows_route(text: &str) -> Option<(String, String)> {
     best.map(|(_, local, gw)| (local, gw))
 }
 
-fn command(cmd: &str, args: &[&str]) -> Option<String> {
+/// Runs a system command and returns what it printed, if it succeeded.
+pub(crate) fn command(cmd: &str, args: &[&str]) -> Option<String> {
     let mut c = std::process::Command::new(cmd);
     c.args(args);
     #[cfg(windows)]

@@ -78,6 +78,14 @@ impl<R: Runtime> Native<R> {
     }
 }
 
+impl<R: Runtime> Native<R> {
+    /// Android: one of the radio readers (wifiScan, cellInfo, btScan, nfcRead, nfcStop). Errors
+    /// that start with "permission:" name the permission the user has to allow first.
+    pub fn radio(&self, cmd: &str, args: serde_json::Value) -> Result<serde_json::Value, String> {
+        self.call::<serde_json::Value, _>(cmd, args)
+    }
+}
+
 pub trait NativeExt<R: Runtime> {
     fn native(&self) -> &Native<R>;
 }

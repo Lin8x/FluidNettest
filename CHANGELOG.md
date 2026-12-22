@@ -6,6 +6,17 @@ All notable changes to FluidNettest are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Wi‑Fi survey, opened from Tools: Nearby lists the networks around you with the router or device type recognized (access points, printers, phone hotspots), signal, band, channel, security and Wi‑Fi standard, with channel graphs and issues such as open or WEP networks and possible rogue copies
+- Survey heatmaps from a phone: pick a site and floor, add a photo or file of the floor plan (or use a grid), set the scale, then tap where you stand or walk and tap turns. 14 views, including signal, backup signal for roaming, signal to noise, interference, bands, standards, link rate and, with "Speed test at each point", download, upload, latency, jitter and loss. A threshold slider, only-problems view, colour-blind safe colours, compare two surveys, and issues you can add to findings
+- Predictive planning: draw walls by material, place access points from generic models, see predicted coverage for each band, "Suggest access points" for a coverage target with channels that don't overlap, and start a plan from a survey
+- Wi‑Fi reports with the heatmaps and sections you pick: HTML (print to PDF), Markdown, CSV of points, or saved to the project notes
+- Tools grouped by category (Wireless, Traffic, Reachability, Web and TLS, DNS and domains, Passwords and vulnerabilities, Measure and calculate), with Packet capture and Wi‑Fi survey as big tiles. Five project tabs: Overview, Scan, Tools, Intel and Findings
+- New tools: traceroute, speed test against your own Agent, VPN and DNS leak test, password breach check (only a hash prefix leaves the device), passive recon, default passwords, known vulnerabilities (built-in rules for well-known flaws and an NVD lookup), Bluetooth scanner with tracker detection, channel advisor, and a ruler that saves measurements to the project
+- Android: Wi‑Fi scan, Bluetooth LE scan, cellular info (LTE, 5G, WCDMA, GSM) and an NFC tag reader, asking for each permission when it's first needed
+- iPhone and iPad: traceroute, speed test, leak test, known vulnerabilities, default passwords, password breach check, Bluetooth scanner and an AR ruler with ARKit. Wi‑Fi survey isn't on iPhone because iOS doesn't let apps list nearby networks
+- Server: speed test endpoints for the Agent (`/api/v1/agent/speed/down` and `/up`)
+
 ## [0.5.0] - 2026-12-21
 
 ### Added

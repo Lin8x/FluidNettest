@@ -10,8 +10,10 @@
 
 #[cfg(feature = "ssh")]
 pub mod audit;
+pub mod bt;
 pub mod calc;
 pub mod capture;
+pub mod defcreds;
 pub mod discover;
 pub mod dns;
 pub mod domain;
@@ -19,6 +21,7 @@ pub mod domain;
 pub mod ffi;
 pub mod http;
 pub mod intel;
+pub mod leak;
 pub mod netinfo;
 pub mod oui;
 pub mod ports;
@@ -28,6 +31,9 @@ pub mod scope;
 pub mod ssh;
 pub mod tls;
 pub mod tools;
+pub mod trace;
+pub mod vuln;
+pub mod wifi;
 pub mod wol;
 #[cfg(feature = "ffi")]
 uniffi::setup_scaffolding!();

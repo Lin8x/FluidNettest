@@ -1,5 +1,7 @@
 // Where things live in the app. It opens on Projects; inside a project there are five tabs
-// (Overview, Scan, Capture, Tools, Intel, Findings), and every other screen is one step from a tab.
+// (Overview, Scan, Tools, Intel, Findings), and every other screen is one step from a tab.
+// Packet capture and the Wi-Fi survey are workspaces opened from Tools: five tabs fit a phone's
+// tab bar without a "More" tab (Apple's guidelines), and they're used less often than Scan.
 // Settings open from every screen. Phones show the tabs at the bottom, wider screens in a sidebar.
 
 export type View =
@@ -9,6 +11,7 @@ export type View =
   | "device"
   | "scan"
   | "capture"
+  | "wifi"
   | "tools"
   | "findings"
   | "intel"
@@ -17,7 +20,7 @@ export type View =
   | "engagement"
   | "settings";
 
-export type Section = "projects" | "overview" | "scan" | "capture" | "tools" | "intel" | "findings" | "settings";
+export type Section = "projects" | "overview" | "scan" | "tools" | "intel" | "findings" | "settings";
 
 /** Which tab a view belongs to. */
 export const SECTION_OF: Record<View, Section> = {
@@ -29,18 +32,18 @@ export const SECTION_OF: Record<View, Section> = {
   audit: "overview",
   engagement: "overview",
   scan: "scan",
-  capture: "capture",
+  capture: "tools",
+  wifi: "tools",
   tools: "tools",
   findings: "findings",
   intel: "intel",
   settings: "settings",
 };
 
-/** The six tabs inside a project. */
+/** The five tabs inside a project. */
 export const TABS: { section: Section; view: View; icon: string; label: string }[] = [
   { section: "overview", view: "overview", icon: "layers", label: "Overview" },
   { section: "scan", view: "scan", icon: "radar", label: "Scan" },
-  { section: "capture", view: "capture", icon: "packet", label: "Capture" },
   { section: "tools", view: "tools", icon: "grid", label: "Tools" },
   { section: "intel", view: "intel", icon: "graph", label: "Intel" },
   { section: "findings", view: "findings", icon: "warning", label: "Findings" },
@@ -52,7 +55,8 @@ export const TITLES: Record<View, string> = {
   devices: "Devices",
   device: "Device",
   scan: "Scan",
-  capture: "Capture",
+  capture: "Packet capture",
+  wifi: "Wi‑Fi survey",
   tools: "Tools",
   findings: "Findings",
   intel: "Intel",
@@ -69,10 +73,15 @@ export const PARENT: Partial<Record<View, View>> = {
   hosts: "overview",
   audit: "overview",
   engagement: "overview",
+  capture: "tools",
+  wifi: "tools",
 };
 
 /** Views that belong to the open project (everything but Projects and Settings). */
 export const inProject = (v: View) => v !== "projects" && v !== "settings";
+
+/** Where a tool can run: the desktop app, the Android app, or a browser (the PWA, with or without an Agent). */
+export type Platform = "desktop" | "android" | "browser";
 
 export interface ToolInfo {
   id: string;
@@ -80,10 +89,28 @@ export interface ToolInfo {
   text: string;
   group: string;
   icon: string;
+  /** A workspace with its own screen (Packet capture, Wi-Fi survey) instead of a tool page. */
+  open?: View;
+  /** Platforms it works on by itself. Unlisted ones need an Agent (desktop tools) or can't run it. */
+  runs?: Platform[];
+  /** Search words beyond the title. */
+  keys?: string;
 }
 
+/** Tool categories, in the order Tools shows them. */
+export const TOOL_GROUPS = ["Wireless", "Traffic", "Reachability", "Web and TLS", "DNS and domains", "Passwords and vulnerabilities", "Measure and calculate"];
+
 export const TOOLS: ToolInfo[] = [
+  { id: "wifi", title: "Wi‑Fi survey and planning", text: "Heatmaps, nearby networks, planning, reports", group: "Wireless", icon: "wifi", open: "wifi", keys: "heatmap site survey access point router signal coverage netspot" },
+  { id: "capture", title: "Packet capture", text: "See and decode traffic, follow streams", group: "Traffic", icon: "packet", open: "capture", keys: "pcap wireshark sniff" },
+  { id: "chan", title: "Channel advisor", text: "Crowded Wi‑Fi channels and what to change", group: "Wireless", icon: "chart", runs: ["desktop", "android"], keys: "interference 2.4 5 6 GHz" },
+  { id: "bt", title: "Bluetooth scanner", text: "Nearby devices and unknown trackers", group: "Wireless", icon: "bluetooth", runs: ["android", "desktop"], keys: "ble airtag tracker tile smarttag" },
+  { id: "cell", title: "Cellular", text: "Cell, band and signal", group: "Wireless", icon: "antenna", runs: ["android"], keys: "lte 5g mobile tower rsrp" },
+  { id: "nfc", title: "NFC tag reader", text: "Read what a tag holds", group: "Wireless", icon: "nfc", runs: ["android"], keys: "ndef rfid" },
+  { id: "speed", title: "Speed test", text: "Against your own Agent, not a third party", group: "Traffic", icon: "speed", keys: "bandwidth throughput download upload" },
+  { id: "leak", title: "VPN and DNS leak test", text: "Does traffic escape your VPN?", group: "Traffic", icon: "shield", keys: "ipv6 resolver privacy" },
   { id: "ping", title: "Ping", text: "Is a host up, and how fast", group: "Reachability", icon: "bolt" },
+  { id: "trace", title: "Traceroute / MTR", text: "Every hop to a host, with loss", group: "Reachability", icon: "route", keys: "mtr hops path tracert" },
   { id: "wol", title: "Wake-on-LAN", text: "Turn on a sleeping device", group: "Reachability", icon: "power" },
   { id: "tls", title: "TLS and certificate", text: "Expiry, protocols, chain", group: "Web and TLS", icon: "lock" },
   { id: "web", title: "Website security", text: "Headers, cookies, redirects", group: "Web and TLS", icon: "globe" },
@@ -91,7 +118,12 @@ export const TOOLS: ToolInfo[] = [
   { id: "dns", title: "DNS lookup", text: "A, AAAA, MX, TXT and more", group: "DNS and domains", icon: "search" },
   { id: "domain", title: "Domain and email", text: "SPF, DKIM, DMARC, DNSSEC", group: "DNS and domains", icon: "envelope" },
   { id: "rdap", title: "Whois / RDAP", text: "Owner, registrar, network", group: "DNS and domains", icon: "info" },
-  { id: "subnet", title: "Subnet calculator", text: "Ranges, masks, host counts", group: "Calculators", icon: "list" },
+  { id: "recon", title: "Passive recon", text: "Subdomains from certificate logs, ASN ranges", group: "DNS and domains", icon: "eye", keys: "subdomain ct asn osint" },
+  { id: "breach", title: "Password breach check", text: "Have I Been Pwned, k‑anonymity", group: "Passwords and vulnerabilities", icon: "key", keys: "hibp pwned" },
+  { id: "defcreds", title: "Default credentials", text: "Devices still on factory passwords", group: "Passwords and vulnerabilities", icon: "user", keys: "admin password factory login" },
+  { id: "cve", title: "Vulnerability check", text: "Match service versions to CVEs", group: "Passwords and vulnerabilities", icon: "bug", keys: "cve nvd vulnerability feed kev" },
+  { id: "subnet", title: "Subnet calculator", text: "Ranges, masks, host counts", group: "Measure and calculate", icon: "list" },
+  { id: "ruler", title: "Ruler", text: "Distances, heights and rooms from a photo or the camera", group: "Measure and calculate", icon: "ruler", keys: "ar measure distance tape" },
 ];
 
 export const toolById = (id: string | null) => TOOLS.find((t) => t.id === id) ?? null;

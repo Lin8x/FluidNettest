@@ -28,7 +28,7 @@ enum Engine {
     static var version: String { engineVersion() }
 
     /// Tools that send traffic to other machines; they're checked against the engagement's scope.
-    static let active: Set<String> = ["ping", "ports", "tls", "http", "http_review", "discover", "banner"]
+    static let active: Set<String> = ["ping", "ports", "tls", "http", "http_review", "discover", "banner", "traceroute", "default_creds"]
 }
 
 extension Dictionary where Key == String, Value == Any {

@@ -7,6 +7,12 @@ const COMMANDS: &[&str] = &[
     // Packet capture through the VPN slot.
     "vpn_start",
     "vpn_stop",
+    // The radios: Wi-Fi survey, Bluetooth, Cellular and NFC tools.
+    "wifi_scan",
+    "cell_info",
+    "bt_scan",
+    "nfc_read",
+    "nfc_stop",
     // Location access, only for the Wi-Fi network's name.
     "check_permissions",
     "request_permissions",

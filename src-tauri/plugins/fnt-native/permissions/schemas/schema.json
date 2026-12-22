@@ -295,6 +295,30 @@
       "type": "string",
       "oneOf": [
         {
+          "description": "Enables the bt_scan command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-bt-scan",
+          "markdownDescription": "Enables the bt_scan command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the bt_scan command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-bt-scan",
+          "markdownDescription": "Denies the bt_scan command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the cell_info command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-cell-info",
+          "markdownDescription": "Enables the cell_info command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the cell_info command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-cell-info",
+          "markdownDescription": "Denies the cell_info command without any pre-configured scope."
+        },
+        {
           "description": "Enables the check_permissions command without any pre-configured scope.",
           "type": "string",
           "const": "allow-check-permissions",
@@ -341,6 +365,30 @@
           "type": "string",
           "const": "deny-network-info",
           "markdownDescription": "Denies the network_info command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the nfc_read command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-nfc-read",
+          "markdownDescription": "Enables the nfc_read command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the nfc_read command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-nfc-read",
+          "markdownDescription": "Denies the nfc_read command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the nfc_stop command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-nfc-stop",
+          "markdownDescription": "Enables the nfc_stop command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the nfc_stop command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-nfc-stop",
+          "markdownDescription": "Denies the nfc_stop command without any pre-configured scope."
         },
         {
           "description": "Enables the register_listener command without any pre-configured scope.",
@@ -425,6 +473,18 @@
           "type": "string",
           "const": "deny-vpn-stop",
           "markdownDescription": "Denies the vpn_stop command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the wifi_scan command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-wifi-scan",
+          "markdownDescription": "Enables the wifi_scan command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the wifi_scan command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-wifi-scan",
+          "markdownDescription": "Denies the wifi_scan command without any pre-configured scope."
         },
         {
           "description": "Everything FluidNettest's own native code offers.\n#### This default permission set includes:\n\n- `allow-install-source`\n- `allow-signing-cert`\n- `allow-install-apk`\n- `allow-schedule-background`\n- `allow-network-info`\n- `allow-check-permissions`\n- `allow-request-permissions`\n- `allow-register-listener`\n- `allow-remove-listener`",

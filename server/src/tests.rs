@@ -370,6 +370,23 @@ async fn agent_runs_tools_for_admins_only_and_honours_the_allow_list() {
     )
     .await;
     assert_eq!(s, StatusCode::UNAUTHORIZED);
+    // Speed test: download a set size, upload and get the count back.
+    let (s, body) = call(&r, "GET", "/api/v1/agent/speed/down?bytes=5000", Some(&ta), None, &[]).await;
+    assert_eq!(s, StatusCode::OK);
+    assert!(matches!(body, Value::String(_)));
+    let (s, up) = call(
+        &r,
+        "POST",
+        "/api/v1/agent/speed/up",
+        Some(&ta),
+        Some(json!("x".repeat(1000))),
+        &[],
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(up["bytes"], 1002);
+    let (s, _) = call(&r, "GET", "/api/v1/agent/speed/down", None, None, &[]).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
     let (s, _) = call(
         &r,
         "POST",

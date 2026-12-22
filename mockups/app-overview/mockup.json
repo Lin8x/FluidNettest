@@ -2,10 +2,10 @@
   "name": "app-overview",
   "title": "Whole app: projects first, current screens plus the planned roadmap",
   "artifact": "https://claude.ai/artifact/6mjoPLTpGwkeGvSrxfWGuA",
-  "status": "draft",
-  "approved": "2026-12-06",
-  "app_version": "0.1.1",
-  "commit": "fddb76c",
+  "status": "approved",
+  "approved": "2026-12-22",
+  "app_version": "0.5.0",
+  "commit": "PENDING",
   "sources": [
     "src/ui/App.svelte",
     "src/ui/nav.ts",
@@ -15,7 +15,10 @@
     "src/ui/components/**",
     "src/ui/layout.svelte.ts",
     "src/ui/breakpoints.json",
-    "ios/FluidNettest/Layout.swift"
+    "ios/FluidNettest/Layout.swift",
+    "src/ui/views/Tools.svelte",
+    "ios/FluidNettest/Views/Tools.swift",
+    "ios/FluidNettest/Views/MoreTools.swift"
   ],
   "screens": [
     "Projects (start screen: search by name, client, IP or range; filters, sort, pins, show all; quick test; new project from a template)",
@@ -61,6 +64,8 @@
     "Draft 6 adds the Intel tab as the sixth tab so every layout has the real navigation; Intel itself is designed in mockups/intel",
     "Draft 6 is built in the real app at the same time, as Dan asked; waiting for Dan's approval. Draft 5 stays the approved design for everything else",
     "Draft 6 screenshots: screenshots/layout-*.png, one per shape, made by tests/e2e/layout.mjs",
-    "Draft 7 (21 Dec 2026): Dan asked to put the Wi-Fi mockup with everything else, and for Tools by category with only the necessary tools as tabs. Tabs cut to five (Overview, Scan, Tools, Intel, Findings); Packet capture and Wi-Fi survey open from Tools; Tools grouped into Wireless, Traffic, Reachability, Web and TLS, DNS and domains, Passwords and vulnerabilities, Measure and calculate; the Wi-Fi mockup is merged in (sample survey in Birchwood Dental)"
+    "Draft 7 (21 Dec 2026): Dan asked to put the Wi-Fi mockup with everything else, and for Tools by category with only the necessary tools as tabs. Tabs cut to five (Overview, Scan, Tools, Intel, Findings); Packet capture and Wi-Fi survey open from Tools; Tools grouped into Wireless, Traffic, Reachability, Web and TLS, DNS and domains, Passwords and vulnerabilities, Measure and calculate; the Wi-Fi mockup is merged in (sample survey in Birchwood Dental)",
+    "Approved by Dan on 22 Dec 2026 (\"ok release, make sure all things including planned things are in there\"), at Draft 7",
+    "Built for 0.6.0: five tabs, Tools by category with Packet capture and Wi-Fi survey as tiles, and the planned tools: traceroute, speed test, passive recon, Wi-Fi survey, Bluetooth, cellular and NFC (Android), leak test, breach check, default passwords, known vulnerabilities, channel advisor and ruler. iPhone gets the same tools except the Wi-Fi survey, cellular and NFC"
   ]
 }

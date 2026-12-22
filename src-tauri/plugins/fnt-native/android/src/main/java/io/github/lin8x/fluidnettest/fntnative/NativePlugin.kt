@@ -44,6 +44,11 @@ class InstallArgs {
 }
 
 @InvokeArg
+class BtArgs {
+    var seconds: Int = 8
+}
+
+@InvokeArg
 class ScheduleArgs {
     var minutes: Long = 60
     var wifiOnly: Boolean = false
@@ -55,6 +60,8 @@ class ScheduleArgs {
 @TauriPlugin(
     permissions = [
         Permission(strings = [Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION], alias = "location"),
+        // Android 12+: the Bluetooth scanner tool. Older versions use location instead.
+        Permission(strings = [Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT], alias = "bluetooth"),
     ],
 )
 class NativePlugin(private val activity: Activity) : Plugin(activity) {
@@ -223,6 +230,28 @@ class NativePlugin(private val activity: Activity) : Plugin(activity) {
         }
         val ssid = info?.ssid?.trim('"') ?: return ""
         return if (ssid == WifiManager.UNKNOWN_SSID.trim('"') || ssid == "<unknown ssid>") "" else ssid
+    }
+
+    /** Nearby Wi-Fi access points (the Wi-Fi survey's Nearby list and heatmap readings). */
+    @Command
+    fun wifiScan(invoke: Invoke) = Radios.wifiScan(activity, invoke)
+
+    /** The cells the phone hears (Cellular tool). */
+    @Command
+    fun cellInfo(invoke: Invoke) = Radios.cellInfo(activity, invoke)
+
+    /** Bluetooth LE devices nearby (Bluetooth scanner tool). */
+    @Command
+    fun btScan(invoke: Invoke) = Radios.btScan(activity, invoke.parseArgs(BtArgs::class.java).seconds, invoke)
+
+    /** Reads the next NFC tag held to the phone (NFC tool). */
+    @Command
+    fun nfcRead(invoke: Invoke) = Radios.nfcRead(activity, invoke)
+
+    @Command
+    fun nfcStop(invoke: Invoke) {
+        Radios.nfcStop(activity)
+        invoke.resolve()
     }
 
     fun fireBackground() {

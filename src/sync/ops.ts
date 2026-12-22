@@ -10,7 +10,7 @@
 
 import type { ProjectFile } from "../core/project";
 
-export type Entity = "lab" | "host" | "device" | "finding" | "note" | "ientity" | "ilink" | "isource" | "ilog";
+export type Entity = "lab" | "host" | "device" | "finding" | "note" | "ientity" | "ilink" | "isource" | "ilog" | "wsite" | "measure";
 
 export interface Op {
   /** Unique ID; applying the same op twice changes nothing. */
@@ -42,7 +42,7 @@ export interface Conflict {
 }
 
 const LAB_FIELDS = ["name", "description", "client", "kind", "pinned", "archived", "scope", "authorization", "view", "intelRoe", "intelDismissed"] as const;
-const COLLECTIONS: [Entity, "hosts" | "devices" | "findings" | "notes" | "intelEntities" | "intelLinks" | "intelSources" | "intelLog"][] = [
+const COLLECTIONS: [Entity, "hosts" | "devices" | "findings" | "notes" | "intelEntities" | "intelLinks" | "intelSources" | "intelLog" | "wifiSites" | "measurements"][] = [
   ["host", "hosts"],
   ["device", "devices"],
   ["finding", "findings"],
@@ -51,6 +51,8 @@ const COLLECTIONS: [Entity, "hosts" | "devices" | "findings" | "notes" | "intelE
   ["ilink", "intelLinks"],
   ["isource", "intelSources"],
   ["ilog", "intelLog"],
+  ["wsite", "wifiSites"],
+  ["measure", "measurements"],
 ];
 export const DELETED = "_deleted";
 

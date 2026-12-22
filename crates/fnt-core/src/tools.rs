@@ -178,6 +178,41 @@ pub const TOOLS: &[Tool] = &[
         active: false,
         ssh: false,
     },
+    Tool {
+        name: "wifi_scan",
+        active: false,
+        ssh: false,
+    },
+    Tool {
+        name: "bt_scan",
+        active: false,
+        ssh: false,
+    },
+    Tool {
+        name: "traceroute",
+        active: true,
+        ssh: false,
+    },
+    Tool {
+        name: "leak_test",
+        active: false,
+        ssh: false,
+    },
+    Tool {
+        name: "vuln_match",
+        active: false,
+        ssh: false,
+    },
+    Tool {
+        name: "vuln_nvd",
+        active: false,
+        ssh: false,
+    },
+    Tool {
+        name: "default_creds",
+        active: true,
+        ssh: false,
+    },
 ];
 
 #[derive(Deserialize)]
@@ -241,6 +276,20 @@ struct Breach {
     key: String,
 }
 #[derive(Deserialize)]
+struct Secs {
+    #[serde(default)]
+    seconds: Option<u32>,
+}
+#[derive(Deserialize)]
+struct Services {
+    services: Vec<crate::vuln::Service>,
+}
+#[derive(Deserialize)]
+struct Nvd {
+    product: String,
+    version: String,
+}
+#[derive(Deserialize)]
 struct Resolve {
     entities: Vec<crate::intel::Ent>,
 }
@@ -292,6 +341,29 @@ pub async fn call(name: &str, a: Value) -> Res<Value> {
             let w: Wol = args(a)?;
             out(json!({ "message": crate::wol::wake(&w.mac, w.broadcast, w.port).await? }))
         }
+        "wifi_scan" => out(tokio::task::spawn_blocking(crate::wifi::scan)
+            .await
+            .map_err(|e| e.to_string())??),
+        "bt_scan" => {
+            let s = args::<Secs>(a)?.seconds.unwrap_or(8);
+            out(tokio::task::spawn_blocking(move || crate::bt::scan(s))
+                .await
+                .map_err(|e| e.to_string())??)
+        }
+        "cell_info" | "nfc_read" | "nfc_stop" => {
+            Err("This needs the Android app: it reads the phone's own radio.".into())
+        }
+        "traceroute" => out(crate::trace::trace(args(a)?).await?),
+        "leak_test" => out(crate::leak::test().await?),
+        "vuln_match" => {
+            let m = crate::vuln::match_services(&args::<Services>(a)?.services);
+            out(json!({ "matches": m, "rules": crate::vuln::rule_count() }))
+        }
+        "vuln_nvd" => {
+            let n: Nvd = args(a)?;
+            out(crate::vuln::nvd(&n.product, &n.version).await?)
+        }
+        "default_creds" => out(crate::defcreds::check(args(a)?).await?),
         "oui" => out(json!({ "vendor": crate::oui::vendor(&args::<Q>(a)?.q) })),
         "intel_gate" => {
             let g: IntelGate = args(a)?;
@@ -344,7 +416,7 @@ pub async fn call(name: &str, a: Value) -> Res<Value> {
 pub fn targets_of(name: &str, a: &Value) -> Vec<String> {
     let s = |k: &str| a.get(k).and_then(|v| v.as_str()).map(String::from);
     match name {
-        "ports" => a["targets"]
+        "ports" | "default_creds" => a["targets"]
             .as_array()
             .map(|t| t.iter().filter_map(|x| x.as_str().map(String::from)).collect())
             .unwrap_or_default(),

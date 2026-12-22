@@ -12,7 +12,7 @@ import { browserTool, BROWSER_TOOLS } from "./browser";
 
 export type Where = "native" | "agent" | "browser" | "none";
 
-export const ACTIVE_TOOLS = new Set(["tls", "http", "http_review", "ping", "ports", "banner", "discover", "ssh_exec", "audit_server", "audit_docker", "intel_crawl", "intel_doc_meta"]);
+export const ACTIVE_TOOLS = new Set(["traceroute", "default_creds", "tls", "http", "http_review", "ping", "ports", "banner", "discover", "ssh_exec", "audit_server", "audit_docker", "intel_crawl", "intel_doc_meta"]);
 
 /** Which tools need a full engine (the app or an Agent). */
 export function where(tool: string, preferAgent = false): Where {

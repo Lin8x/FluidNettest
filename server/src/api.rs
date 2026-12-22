@@ -207,6 +207,11 @@ pub fn router(app: Shared) -> Router {
         .route("/sync/pull", get(pull))
         .route("/agent", get(agent_info))
         .route("/agent/tools/{name}", post(agent_tool))
+        .route("/agent/speed/down", get(speed_down))
+        .route(
+            "/agent/speed/up",
+            post(speed_up).layer(DefaultBodyLimit::max(SPEED_MAX)),
+        )
         .layer(DefaultBodyLimit::max(app.cfg.max_body))
         .layer(RequestDecompressionLayer::new())
         .layer(
@@ -391,6 +396,68 @@ async fn agent_caller(app: &App, peer: IpAddr, h: &HeaderMap) -> ApiResult<Calle
         return Err(err(StatusCode::FORBIDDEN, "only admins can run tools on this server"));
     }
     Ok(c)
+}
+
+/// The most one speed-test request moves either way.
+const SPEED_MAX: usize = 32 << 20;
+
+#[derive(Deserialize)]
+struct SpeedQ {
+    #[serde(default)]
+    bytes: Option<usize>,
+}
+
+/// Bytes that don't compress, so the test measures the link and not the compressor.
+fn noise(n: usize) -> Vec<u8> {
+    static BLOCK: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+    let block = BLOCK.get_or_init(|| {
+        let mut x: u64 = 0x9E37_79B9_7F4A_7C15;
+        (0..1 << 20)
+            .map(|_| {
+                x ^= x << 13;
+                x ^= x >> 7;
+                x ^= x << 17;
+                x as u8
+            })
+            .collect()
+    });
+    block.iter().copied().cycle().take(n).collect()
+}
+
+/// Speed test, download: sends `bytes` (up to 32 MiB) for the app to time.
+async fn speed_down(
+    State(app): State<Shared>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+    Query(q): Query<SpeedQ>,
+) -> ApiResult<Response> {
+    agent_caller(&app, peer.ip(), &h).await?;
+    let n = q.bytes.unwrap_or(4 << 20).clamp(1, SPEED_MAX);
+    Ok((
+        [
+            (header::CONTENT_TYPE, "application/octet-stream"),
+            (header::CACHE_CONTROL, "no-store"),
+        ],
+        Body::from(noise(n)),
+    )
+        .into_response())
+}
+
+/// Speed test, upload: takes up to 32 MiB and says how much arrived and how long it took.
+async fn speed_up(
+    State(app): State<Shared>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+    body: Body,
+) -> ApiResult<Json<Value>> {
+    agent_caller(&app, peer.ip(), &h).await?;
+    let start = Instant::now();
+    let got = axum::body::to_bytes(body, SPEED_MAX)
+        .await
+        .map_err(|_| err(StatusCode::PAYLOAD_TOO_LARGE, "send at most 32 MiB per request"))?;
+    Ok(Json(
+        json!({ "bytes": got.len(), "ms": start.elapsed().as_millis() as u64 }),
+    ))
 }
 
 async fn agent_info(

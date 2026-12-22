@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-nfc-stop"
+description = "Enables the nfc_stop command without any pre-configured scope."
+commands.allow = ["nfc_stop"]
+
+[[permission]]
+identifier = "deny-nfc-stop"
+description = "Denies the nfc_stop command without any pre-configured scope."
+commands.deny = ["nfc_stop"]

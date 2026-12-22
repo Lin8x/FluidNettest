@@ -15,6 +15,10 @@ pub async fn tool(app: AppHandle, name: String, args: serde_json::Value) -> Res<
     if let Some(r) = android_capture(&app, &name, &args).await {
         return r;
     }
+    #[cfg(target_os = "android")]
+    if let Some(r) = android_radio(&app, &name, &args).await {
+        return r;
+    }
     let out = fnt_core::tools::call(&name, args).await?;
     if name == "network_info" {
         return Ok(with_mobile_network(&app, out));
@@ -60,6 +64,32 @@ async fn android_capture(app: &AppHandle, name: &str, args: &serde_json::Value) 
         }
         _ => None,
     }
+}
+
+/// Android: Wi-Fi, Bluetooth, cellular and NFC come from the phone's own radios, through the
+/// plugin. They may wait (a scan, a tag held to the phone), so they run off the async workers.
+#[cfg(target_os = "android")]
+async fn android_radio(app: &AppHandle, name: &str, args: &serde_json::Value) -> Option<Res<serde_json::Value>> {
+    use tauri_plugin_fnt_native::NativeExt;
+    let cmd = match name {
+        "wifi_scan" => "wifiScan",
+        "bt_scan" => "btScan",
+        "cell_info" => "cellInfo",
+        "nfc_read" => "nfcRead",
+        "nfc_stop" => "nfcStop",
+        _ => return None,
+    };
+    let a = app.clone();
+    let args = args.clone();
+    let r = match tokio::task::spawn_blocking(move || a.native().radio(cmd, args)).await {
+        Ok(r) => r,
+        Err(e) => return Some(Err(e.to_string())),
+    };
+    Some(r.map(|v| match name {
+        "wifi_scan" => serde_json::to_value(fnt_core::wifi::from_android(&v)).unwrap_or_default(),
+        "bt_scan" => v["devices"].clone(),
+        _ => v,
+    }))
 }
 
 /// Android hides the routing table and resolv.conf from apps: fills in the gateway, DNS servers,

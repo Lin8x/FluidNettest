@@ -30,7 +30,7 @@ const SHAPES = [
   { id: "short-wide", w: 844, h: 390, width: "expanded", height: "short", nav: "rail" },
   { id: "very-short", w: 1280, h: 340, width: "expanded", height: "very-short", nav: "sidebar" },
 ];
-const SCREENS = ["overview", "scan", "capture", "tools", "intel", "findings", "settings", "projects"];
+const SCREENS = ["overview", "scan", "tools", "capture", "wifi", "intel", "findings", "settings", "projects"];
 
 const ok = (m) => console.log(`\x1b[32m✓\x1b[0m ${m}`);
 let failed = false;

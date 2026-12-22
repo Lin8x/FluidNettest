@@ -20,6 +20,7 @@
   import Overview from "./views/Overview.svelte";
   import Device from "./views/Device.svelte";
   import Capture from "./views/Capture.svelte";
+  import Wifi from "./views/Wifi.svelte";
   import Devices from "./views/Devices.svelte";
   import Scan from "./views/Scan.svelte";
   import Tools from "./views/Tools.svelte";
@@ -283,6 +284,7 @@
       {:else if app.view === "overview"}<Overview />
       {:else if app.view === "device"}<Device />
       {:else if app.view === "capture"}<Capture />
+      {:else if app.view === "wifi"}<Wifi />
       {:else if app.view === "devices"}<Devices />
       {:else if app.view === "scan"}<Scan />
       {:else if app.view === "tools"}<Tools />

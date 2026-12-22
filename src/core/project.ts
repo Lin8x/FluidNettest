@@ -105,6 +105,7 @@ export interface DeviceRec {
 }
 
 import type { IntelEntity, IntelLink, IntelLog, IntelRoe, IntelSource } from "./intel";
+import type { MeasureRec, WifiSite } from "./wifi";
 
 export type ProjectKind = "home" | "client" | "servers" | "blank";
 
@@ -137,6 +138,10 @@ export interface ProjectFile {
   intelLog?: IntelLog[];
   /** Suggestions and duplicate pairs someone said aren't an issue. */
   intelDismissed?: string[];
+  /** Wi-Fi surveys and plans (see wifi.ts). Older files have none. */
+  wifiSites?: WifiSite[];
+  /** Saved ruler measurements. */
+  measurements?: MeasureRec[];
 }
 
 export const uid = () =>
@@ -170,6 +175,8 @@ export function validateProject(raw: unknown): ProjectFile {
     intelSources: Array.isArray(p.intelSources) ? p.intelSources : [],
     intelLog: Array.isArray(p.intelLog) ? p.intelLog : [],
     intelDismissed: Array.isArray(p.intelDismissed) ? p.intelDismissed : [],
+    wifiSites: Array.isArray(p.wifiSites) ? p.wifiSites : [],
+    measurements: Array.isArray(p.measurements) ? p.measurements : [],
   } as ProjectFile;
 }
 
