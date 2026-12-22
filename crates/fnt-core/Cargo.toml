@@ -42,8 +42,11 @@ flate2 = "1"
 if-addrs = "0.13"
 uniffi = { version = "0.29", optional = true }
 
-[target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
+[target.'cfg(unix)'.dependencies]
+# Raw sockets for capture (Linux, Android) and traceroute (all Unix).
 libc = "0.2"
+
+[target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
 # The userspace TCP/IP stack that forwards a capture tunnel's traffic (Android's VPN slot).
 ipstack = "1.1"
 
