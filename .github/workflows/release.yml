@@ -68,7 +68,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: macOS universal, os: macos-latest, target: universal-apple-darwin, rust-targets: "aarch64-apple-darwin,x86_64-apple-darwin" }
+          - { name: macOS universal, os: macos-26-intel, target: universal-apple-darwin, rust-targets: "aarch64-apple-darwin,x86_64-apple-darwin" }
           - { name: Linux x86_64, os: ubuntu-22.04 }
           - { name: Linux aarch64, os: ubuntu-22.04-arm }
           - { name: Windows x64, os: windows-latest }
@@ -230,7 +230,10 @@ jobs:
   ios:
     needs: prepare
     name: iOS
-    runs-on: macos-latest
+    # Intel Macs (macOS 26, same Xcode as macos-latest): GitHub's Apple-silicon pool kept
+    # cancelling jobs for lack of capacity in Dec 2026. Every output is cross-built for its
+    # own architectures (universal macOS, arm64 iPhone), so the host's architecture doesn't matter.
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
         with:
@@ -249,7 +252,17 @@ jobs:
       - run: ./scripts/ios.sh ipa
       - run: ./scripts/ios.sh xcode
       - name: The Xcode zip builds cleanly with signing disabled
-        run: ./scripts/ios.sh check-xcode
+        # On an Intel host the simulator build has to be told to build arm64 (the project
+        # excludes x86_64 simulators); this checks the same zip with the same settings otherwise.
+        run: |
+          if [[ "$(uname -m)" == arm64 ]]; then ./scripts/ios.sh check-xcode; exit 0; fi
+          tmp="$(mktemp -d)"
+          unzip -q release/FluidNettest-iOS-Xcode.zip -d "$tmp"
+          for sdk in iphoneos iphonesimulator; do
+            xcodebuild -project "$tmp/FluidNettest-iOS-Xcode/FluidNettest.xcodeproj" -scheme FluidNettest -configuration Debug -sdk "$sdk" \
+              -derivedDataPath "$tmp/dd-$sdk" CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=NO build -quiet
+            echo "The Xcode zip builds for $sdk with signing disabled"
+          done
       - name: TestFlight (when Apple secrets exist)
         env:
           IOS_CERTIFICATE_P12: ${{ secrets.IOS_CERTIFICATE_P12 }}
@@ -351,7 +364,8 @@ jobs:
     name: Server for ${{ matrix.os }}
     strategy:
       matrix:
-        os: [macos-latest, windows-latest]
+        # The macOS server is a universal binary (scripts/server-native.sh), so an Intel host is fine.
+        os: [macos-26-intel, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
