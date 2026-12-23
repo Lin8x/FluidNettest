@@ -6,8 +6,25 @@
   "approved": null,
   "app_version": "0.6.0",
   "commit": null,
-  "choice": null,
-  "concepts": ["droplet", "sonar", "ripple", "lighthouse", "mesh", "shield", "loupe", "globe", "port", "plug", "router", "gauge"],
+  "choice": "loupe",
+  "concepts": [
+    "droplet",
+    "sonar",
+    "ripple",
+    "lighthouse",
+    "mesh",
+    "shield",
+    "loupe",
+    "globe",
+    "port",
+    "plug",
+    "router",
+    "gauge",
+    "loupe-network",
+    "loupe-water",
+    "loupe-radar",
+    "loupe-ping"
+  ],
   "sources": [],
   "screens": [
     "Icon concepts: twelve to star, each in eight versions, at real sizes on light, dark and color, and in every platform's shape",
@@ -18,6 +35,7 @@
   "superseded_by": null,
   "notes": [
     "Draft 1 (23 Dec 2026): from Dan's icon standard (docs/icons.md). Twelve original concepts drawn as layered SVG in design/icons/app; nothing is chosen, so the app keeps its current icon",
-    "art.js is made by ./scripts/icons.sh mockup from design/icons, so the mockup shows the real sources"
+    "art.js is made by ./scripts/icons.sh mockup from design/icons, so the mockup shows the real sources",
+    "Draft 2 (Dan, 23 Dec 2026): Dan chose Loupe (\"sorry wait I mean Loupe\", after first saying Sonar). Four refined takes with a bigger lens and a heavier rim: Network, Water, Radar, Ping. Which one is final is still open, so \"app\" in design/icons/icons.json stays null"
   ]
 }

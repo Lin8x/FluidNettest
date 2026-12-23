@@ -7,8 +7,9 @@ follows it: macOS Big Sur-style 3D, original art, one family.
 
 - Show lots of options first: at least 8 original concepts, in different ideas and color schemes, in
   a mockup. Refine the ones Dan likes, and record the choice in `mockup.json`.
-- The choices are in [mockups/app-icon](../mockups/app-icon/). **No app icon is chosen yet**, so
-  `"app"` in `design/icons/icons.json` is `null` and the app keeps its current icon.
+- The choices are in [mockups/app-icon](../mockups/app-icon/). Dan chose **Loupe**, and
+  four refined takes on it (`loupe-*`) are waiting for a final pick. Until then `"app"` in
+  `design/icons/icons.json` is `null` and the app keeps its current icon.
 
 ## The style
 

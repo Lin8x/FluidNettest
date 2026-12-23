@@ -15,6 +15,8 @@ h3 { font-size: 15px; margin: 0 0 10px; }
 .top p, .lead { max-width: 64ch; margin: 0; color: var(--soft); }
 
 .concepts { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; padding: 16px 0 28px; }
+.takes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.first { padding-top: 40px; }
 .concept { position: relative; }
 .concept .pick { display: block; width: 100%; padding: 6px 6px 12px; border-radius: 18px; text-align: center; font-weight: 600; font-size: 15px; }
 .concept .pick img { width: 100%; height: auto; }
@@ -115,6 +117,7 @@ button.r:hover { background: var(--fill); }
 }
 @media (max-width: 520px) {
   .concepts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
+  .takes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .wrap { padding-left: 14px; padding-right: 14px; }
   .variants { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .ground { padding: 10px; } .keys { padding: 6px 10px 0; }

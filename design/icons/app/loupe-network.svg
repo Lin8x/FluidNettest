@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<title>Network</title>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5BE08A"/><stop offset="1" stop-color="#0B8A4C"/></linearGradient>
+<linearGradient id="ring" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".5" stop-color="#D9DFE6"/><stop offset="1" stop-color="#8794A3"/></linearGradient>
+<linearGradient id="inner" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5D6A78"/><stop offset="1" stop-color="#F2F5F8"/></linearGradient>
+<linearGradient id="grip" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6B7687"/><stop offset=".35" stop-color="#3A4250"/><stop offset="1" stop-color="#10141B"/></linearGradient>
+<linearGradient id="collar" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".5" stop-color="#C5CDD6"/><stop offset="1" stop-color="#7C8896"/></linearGradient>
+<linearGradient id="shine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".85"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>
+<radialGradient id="hit" cx=".38" cy=".28" r=".8"><stop offset="0" stop-color="#FFB09E"/><stop offset=".4" stop-color="#FF5A45"/><stop offset="1" stop-color="#D01F17"/></radialGradient>
+<radialGradient id="glow"><stop offset=".3" stop-color="#FF5A45" stop-opacity=".55"/><stop offset="1" stop-color="#FF5A45" stop-opacity="0"/></radialGradient>
+<radialGradient id="lens" cx=".5" cy=".3" r=".85"><stop offset="0" stop-color="#F5FFFB"/><stop offset=".55" stop-color="#C8F5E6"/><stop offset="1" stop-color="#6FD3B6"/></radialGradient>
+<radialGradient id="n" cx=".38" cy=".28" r=".8"><stop offset="0" stop-color="#2CC596"/><stop offset="1" stop-color="#04583F"/></radialGradient>
+</defs>
+<g id="background">
+<rect width="1024" height="1024" fill="url(#bg)"/>
+</g><!-- /background -->
+<g id="object">
+<g transform="rotate(-45 436 436)"><rect x="398" y="712" width="76" height="70" fill="url(#collar)"/><rect x="374" y="756" width="124" height="234" rx="56" fill="url(#grip)"/><rect x="392" y="780" width="20" height="184" rx="10" fill="#FFFFFF" fill-opacity=".28"/></g>
+<circle cx="436" cy="436" r="294" fill="url(#ring)"/><circle cx="436" cy="436" r="240" fill="url(#inner)"/><circle cx="436" cy="436" r="230" fill="url(#lens)"/>
+<path d="M232 390A212 212 0 0 1 640 390C552 316 320 316 232 390Z" fill="url(#shine)"/>
+<path d="M420 462L316 352M420 462L356 584M420 462L552 368" stroke="#0B7A59" stroke-width="28" stroke-linecap="round"/>
+<circle cx="420" cy="462" r="66" fill="url(#n)"/><circle cx="312" cy="348" r="42" fill="url(#n)"/><circle cx="354" cy="588" r="42" fill="url(#n)"/><circle cx="556" cy="366" r="100" fill="url(#glow)"/><circle cx="556" cy="366" r="56" fill="url(#hit)"/>
+</g><!-- /object -->
+<g id="small" display="none">
+<path d="M640 640L826 826" stroke="#1C222C" stroke-width="156" stroke-linecap="round"/><circle cx="420" cy="420" r="344" fill="url(#ring)"/><circle cx="420" cy="420" r="248" fill="#DDF9EF"/>
+<path d="M380 470L520 340" stroke="#067350" stroke-width="56"/><circle cx="366" cy="482" r="96" fill="#067350"/><circle cx="528" cy="334" r="84" fill="#F0402C"/>
+</g><!-- /small -->
+<g id="mono" display="none">
+<path fill-rule="evenodd" d="M436 142a294 294 0 1 0 0 588 294 294 0 0 0 0-588zm0 64a230 230 0 1 1 0 460 230 230 0 0 1 0-460z"/><path d="M690 690L794 794" stroke="#000" stroke-width="120" stroke-linecap="round"/>
+<path d="M420 462L316 352M420 462L356 584M420 462L552 368" stroke="#000" stroke-width="30" stroke-linecap="round"/><circle cx="420" cy="462" r="64"/><circle cx="314" cy="350" r="42"/><circle cx="354" cy="586" r="42"/><circle cx="554" cy="368" r="54"/>
+</g><!-- /mono -->
+</svg>

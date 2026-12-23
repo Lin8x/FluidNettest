@@ -5,6 +5,10 @@
   const parsed = Object.fromEntries(Object.entries(ART.app).map(([k, v]) => [k, parseIcon(v)]));
   const icon = (name, o) => uri(composeIcon(parsed[name], o));
   const TEXT = {
+    "loupe-network": ["The Loupe you picked, refined: fewer and larger nodes, with the problem glowing red."],
+    "loupe-water": ["The same network seen through water, in the Fluid family's blue."],
+    "loupe-radar": ["Loupe and Sonar in one: a radar scope inside the lens, with one contact in red."],
+    "loupe-ping": ["One ping under the lens. The boldest and simplest, and the clearest at 16 px."],
     droplet: ["A network inside a drop of water: the Fluid name and the Nettest job in one object.", "droplet"],
     sonar: ["A radar scope with a metal rim, sweeping for devices. It's the closest to today's icon.", "sonar"],
     ripple: ["One ping, spreading out. The simplest shape here, and the clearest at 16 px.", "ripple"],
@@ -19,6 +23,7 @@
     gauge: ["A test instrument with its needle in the warning zone. Says testing more than network.", "gauge"],
   };
   const NAMES = Object.keys(TEXT);
+  const TAKES = NAMES.filter((n) => n.startsWith("loupe-"));
   const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem("fnt-icon-" + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem("fnt-icon-" + k, JSON.stringify(v)); } catch { /* private window */ } } };
 
   const PLATFORMS = {
@@ -30,12 +35,14 @@
     web: ["Web", "Changes the browser tab only. Browsers can't switch the icon of an installed web app; use the desktop or phone app for that."],
   };
   const SIZES = { narrow: "Narrow", medium: "Medium", wide: "Wide" };
-  const s = { sel: "droplet", variant: "default", stars: store.get("stars", []).filter((n) => NAMES.includes(n)), platform: "android", size: innerWidth < 900 ? "narrow" : "wide", theme: "light", screen: "settings", cat: innerWidth < 900 ? null : "general", chosen: "default", toast: "" };
+  const s = { sel: "loupe-network", variant: "default", stars: store.get("stars", []).filter((n) => NAMES.includes(n)), platform: "android", size: innerWidth < 900 ? "narrow" : "wide", theme: "light", screen: "settings", cat: innerWidth < 900 ? null : "general", chosen: "default", toast: "" };
 
   const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/></svg>';
   const title = (n) => parsed[n].title;
 
-  $("concepts").innerHTML = NAMES.map((n) => `<div class="concept"><button class="pick" data-sel="${n}"><img src="${icon(n)}" alt="" width="256" height="256">${title(n)}</button><button class="star" data-star="${n}" aria-label="Star ${title(n)}"><span>${STAR}</span></button></div>`).join("");
+  const cards = (names) => names.map((n) => `<div class="concept"><button class="pick" data-sel="${n}"><img src="${icon(n)}" alt="" width="256" height="256">${title(n)}</button><button class="star" data-star="${n}" aria-label="Star ${title(n)}"><span>${STAR}</span></button></div>`).join("");
+  $("takes").innerHTML = cards(TAKES);
+  $("concepts").innerHTML = cards(NAMES.filter((n) => !TAKES.includes(n)));
 
   function drawChoices() {
     for (const b of document.querySelectorAll("[data-sel]")) b.setAttribute("aria-pressed", b.dataset.sel === s.sel);
