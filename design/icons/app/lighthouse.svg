@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<title>Lighthouse</title>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF9E6B"/><stop offset="1" stop-color="#D6336C"/></linearGradient>
+<linearGradient id="tower" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".5" stop-color="#F3EEF0"/><stop offset="1" stop-color="#BDB3C2"/></linearGradient>
+<linearGradient id="red" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FF7468"/><stop offset=".5" stop-color="#E63A3E"/><stop offset="1" stop-color="#9C1734"/></linearGradient>
+<linearGradient id="dark" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5A5270"/><stop offset="1" stop-color="#1F1932"/></linearGradient>
+<linearGradient id="bl" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#FFF6C8"/><stop offset="1" stop-color="#FFF0A8" stop-opacity=".12"/></linearGradient>
+<linearGradient id="br" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFF6C8"/><stop offset="1" stop-color="#FFF0A8" stop-opacity=".12"/></linearGradient>
+<radialGradient id="lamp"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".6" stop-color="#FFE98A"/><stop offset="1" stop-color="#FFBE3B"/></radialGradient>
+<clipPath id="t"><path d="M430 430H594L642 830H382Z"/></clipPath>
+</defs>
+<g id="background">
+<rect width="1024" height="1024" fill="url(#bg)"/>
+</g><!-- /background -->
+<g id="object">
+<path d="M480 340L150 240V452Z" fill="url(#bl)"/><path d="M544 340L874 240V452Z" fill="url(#br)"/>
+<path d="M430 430H594L642 830H382Z" fill="url(#tower)"/>
+<g clip-path="url(#t)" fill="url(#red)"><rect x="370" y="500" width="284" height="82"/><rect x="370" y="664" width="284" height="82"/></g>
+<rect x="446" y="276" width="132" height="124" rx="10" fill="#4A4262"/><rect x="458" y="284" width="108" height="112" rx="8" fill="url(#lamp)"/>
+<path d="M430 284C440 208 480 182 512 164C544 182 584 208 594 284Z" fill="url(#red)"/><circle cx="512" cy="160" r="18" fill="#FFE1DC"/>
+<rect x="404" y="396" width="216" height="42" rx="14" fill="url(#dark)"/>
+<path d="M480 830V776a32 32 0 0 1 64 0V830Z" fill="#3A3050"/>
+<rect x="338" y="818" width="348" height="46" rx="23" fill="url(#dark)"/>
+</g><!-- /object -->
+<g id="small" display="none">
+<path d="M470 330L60 180V490Z" fill="#FFF1B0"/><path d="M554 330L964 180V490Z" fill="#FFF1B0"/><path d="M400 440H624L690 910H334Z" fill="#FFFFFF"/><path d="M386 540H638L656 670H368Z" fill="#E63A3E"/><rect x="406" y="250" width="212" height="190" fill="#FFD84F"/><path d="M370 260C390 150 450 110 512 80C574 110 634 150 654 260Z" fill="#E63A3E"/>
+</g><!-- /small -->
+<g id="mono" display="none">
+<path d="M430 340L180 256V424ZM594 340L844 256V424ZM430 270C440 208 480 182 512 160C544 182 584 208 594 270V396H620V438H404V396H430ZM430 460H594L603 530H421ZM414 590H610L620 672H404ZM396 732H628L642 850H382Z"/>
+</g><!-- /mono -->
+</svg>

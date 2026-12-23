@@ -23,6 +23,7 @@
     "fnt": "node scripts/fnt.mjs"
   },
   "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
     "@sveltejs/vite-plugin-svelte": "^7.3.2",
     "@tauri-apps/cli": "^2.12.6",
     "@tsconfig/svelte": "^5.0.9",

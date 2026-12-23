@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<title>Gauge</title>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#59626F"/><stop offset="1" stop-color="#16191F"/></linearGradient>
+<linearGradient id="bez" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".5" stop-color="#C6CCD4"/><stop offset="1" stop-color="#77818E"/></linearGradient>
+<linearGradient id="face" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E3E7EC"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>
+<linearGradient id="nl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FF7A5C"/><stop offset=".5" stop-color="#F0402C"/><stop offset=".5" stop-color="#C8241A"/><stop offset="1" stop-color="#A81510"/></linearGradient>
+<radialGradient id="cap" cx=".4" cy=".25" r=".85"><stop offset="0" stop-color="#7C8796"/><stop offset="1" stop-color="#161B23"/></radialGradient>
+</defs>
+<g id="background">
+<rect width="1024" height="1024" fill="url(#bg)"/>
+</g><!-- /background -->
+<g id="object">
+<circle cx="512" cy="512" r="340" fill="url(#bez)"/><circle cx="512" cy="512" r="296" fill="#59636F"/><circle cx="512" cy="512" r="288" fill="url(#face)"/>
+<g fill="none" stroke-width="42"><path d="M306 631A238 238 0 0 1 393 306" stroke="#34C759"/><path d="M408 298A238 238 0 0 1 683 347" stroke="#FFC02E"/><path d="M694 359A238 238 0 0 1 718 631" stroke="#FF453A"/></g>
+<path d="M335 614L373 592M308 512L336 512M335 410L373 432M410 335L424 360M512 308L512 352M614 335L600 360M689 410L651 432M716 512L688 512M689 614L651 592" stroke="#4A5462" stroke-width="12" stroke-linecap="round"/>
+<g transform="rotate(38 512 512)"><path d="M512 296L536 540H488Z" fill="#000000" fill-opacity=".18" transform="translate(10 8)"/><path d="M512 288L538 560H486Z" fill="url(#nl)"/></g>
+<circle cx="512" cy="512" r="54" fill="url(#cap)"/>
+<path d="M452 674L484 706L504 626L528 720L548 674H580" fill="none" stroke="#2F7BF0" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+</g><!-- /object -->
+<g id="small" display="none">
+<circle cx="512" cy="512" r="410" fill="url(#bez)"/><circle cx="512" cy="512" r="330" fill="#FFFFFF"/><g fill="none" stroke-width="90"><path d="M287 642A260 260 0 0 1 440 262" stroke="#34C759"/><path d="M584 262A260 260 0 0 1 737 642" stroke="#FF453A"/></g><path d="M512 530L640 366" stroke="#D92C20" stroke-width="80" stroke-linecap="round"/><circle cx="512" cy="530" r="80" fill="#232A35"/>
+</g><!-- /small -->
+<g id="mono" display="none">
+<path fill-rule="evenodd" d="M512 172a340 340 0 1 0 0 680 340 340 0 0 0 0-680zm0 60a280 280 0 1 1 0 560 280 280 0 0 1 0-560z"/><path d="M340 612A200 200 0 0 1 512 312" fill="none" stroke="#000" stroke-width="44" stroke-linecap="round"/><path d="M512 512L640 352" stroke="#000" stroke-width="44" stroke-linecap="round"/><circle cx="512" cy="512" r="58"/>
+</g><!-- /mono -->
+</svg>

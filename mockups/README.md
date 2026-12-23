@@ -15,6 +15,7 @@ stale, trust the real app instead, then update the mockup or mark it superseded.
 | [security-linking](security-linking/) | App lock with a PIN or password, linking devices to your server (Find nearby, QR code, type it in), two-step sign-in on the server | approved | 2026-12-06 | [Open](https://claude.ai/artifact/LKxMMkJgPKthS47eJx5E7L) |
 | [intel](intel/) | Intel: OSINT and intelligence workspace (graph, entities, collectors gated by scope and rules of engagement, timeline, analysis) | approved | 2026-12-18 | [Open](https://claude.ai/artifact/CV6RFNT1AmDkiiJjkUWbwQ) |
 | [wifi](wifi/) | Wi‑Fi tab: nearby networks with recognized routers, survey heatmaps, predictive planning, issues and reports; AR ruler in Tools | approved | 2026-12-22 | [Open](https://claude.ai/artifact/NF9RJUrTBbH9FjFL6iBqCo) |
+| [app-icon](app-icon/) | App icon concepts to pick from, the App icon setting, colored section tiles, device avatars and empty states | draft | | [Open](https://claude.ai/artifact/A38azXP4A7FCxw7MKAikWL) |
 
 ## How it works
 

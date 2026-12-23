@@ -15,6 +15,9 @@ Notes for Claude and other agents working in this repo. The code layout is in
   with one set of breakpoints in `src/ui/breakpoints.json`. Follow
   [docs/adaptive-layout.md](docs/adaptive-layout.md) for every screen, and check new screens with
   `node tests/e2e/layout.mjs` and the mockups' screen-size switch.
+- **Icons**: macOS Big Sur-style 3D, original art, exported from `design/icons/` by
+  `./scripts/icons.sh`. Follow [docs/icons.md](docs/icons.md) for every app icon, feature tile,
+  avatar and empty state. Offer at least 8 concepts and let Dan pick before settling an app icon.
 
 ## Scripts
 

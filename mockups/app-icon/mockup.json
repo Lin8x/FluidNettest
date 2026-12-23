@@ -1,0 +1,23 @@
+{
+  "name": "app-icon",
+  "title": "App icon choices, the App icon setting, and icons inside the app",
+  "artifact": "https://claude.ai/artifact/A38azXP4A7FCxw7MKAikWL",
+  "status": "draft",
+  "approved": null,
+  "app_version": "0.6.0",
+  "commit": null,
+  "choice": null,
+  "concepts": ["droplet", "sonar", "ripple", "lighthouse", "mesh", "shield", "loupe", "globe", "port", "plug", "router", "gauge"],
+  "sources": [],
+  "screens": [
+    "Icon concepts: twelve to star, each in eight versions, at real sizes on light, dark and color, and in every platform's shape",
+    "Settings, General, App icon: the picker, with a note on what each platform can switch",
+    "Settings and Tools with a colored tile per section; flat tab and toolbar icons",
+    "Device avatars and empty states in the same 3D style"
+  ],
+  "superseded_by": null,
+  "notes": [
+    "Draft 1 (23 Dec 2026): from Dan's icon standard (docs/icons.md). Twelve original concepts drawn as layered SVG in design/icons/app; nothing is chosen, so the app keeps its current icon",
+    "art.js is made by ./scripts/icons.sh mockup from design/icons, so the mockup shows the real sources"
+  ]
+}

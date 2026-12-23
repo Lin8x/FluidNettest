@@ -22,6 +22,7 @@ step "Web build"; run npx vite build
 if node -e 'require("playwright")' 2>/dev/null; then
   step "PWA: offline and updates"; run node tests/e2e/pwa.mjs
   step "Adaptive layout: six window shapes, resizing, mockup"; run node tests/e2e/layout.mjs
+  step "Icon picker and app icon at real sizes"; run node tests/e2e/icons.mjs
   [[ -x server/target/release/fluidnettest-server ]] && { step "Sync in two browsers"; run node tests/e2e/sync.mjs; }
 else skipped+=("browser tests (npm i --no-save playwright)"); fi
 if [[ -d release ]] && ls release/FluidNettest-Linux-*.tar.gz >/dev/null 2>&1; then

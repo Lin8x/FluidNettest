@@ -16,6 +16,7 @@ Plain bash scripts for testing and releasing. Run them from anywhere.
 | `./scripts/android.sh`, `./scripts/ios.sh` | Set up and build the Android and iOS projects |
 | `./scripts/android-test.sh [--no-build] [--full] [--avd NAME] [--headless] [--stop]` | Open the Android emulator in a window, build the app for it (just its CPU type) while it boots, install and open it, then run the CI launch check; results in `release/android-test/` |
 | `./scripts/mockup-status.sh [name...]` | Show which UI mockups in `mockups/` are current, draft, superseded or stale (exits 1 if any is stale); see [mockups/README.md](../mockups/README.md) |
+| `./scripts/icons.sh [list\|mockup\|--try NAME [--out DIR]]` | Export the app icon to every size, format and variant from `design/icons/`; `--try` exports any concept to `release/icons/` without touching the app; see [docs/icons.md](../docs/icons.md) |
 | `./scripts/size.sh` | Show the web bundle size |
 | `./scripts/server-packages.sh [--out DIR] [--from DIR]` | Build the Linux server tarballs, `.deb` and `.rpm` (amd64, arm64) from the image's static binaries |
 | `./scripts/server-native.sh [--out DIR]` | On macOS or Windows: build the server zip (with the web app) and health-check it |

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<title>Shield</title>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E6E9F7"/><stop offset="1" stop-color="#7D88B8"/></linearGradient>
+<linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".5" stop-color="#D6DCE8"/><stop offset="1" stop-color="#8D99B3"/></linearGradient>
+<linearGradient id="left" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8FA6FF"/><stop offset="1" stop-color="#3A3FD6"/></linearGradient>
+<linearGradient id="right" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6D83F5"/><stop offset="1" stop-color="#2526A6"/></linearGradient>
+<linearGradient id="pulse" x1="0" y1="380" x2="0" y2="640" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#BFFFE6"/></linearGradient>
+</defs>
+<g id="background">
+<rect width="1024" height="1024" fill="url(#bg)"/>
+</g><!-- /background -->
+<g id="object">
+<path d="M512 160C590 226 690 256 800 262V520C800 690 676 812 512 876C348 812 224 690 224 520V262C334 256 434 226 512 160Z" fill="url(#rim)"/>
+<path d="M512 222V812C376 754 272 652 272 516V308C360 300 442 274 512 222Z" fill="url(#left)"/>
+<path d="M512 222V812C648 754 752 652 752 516V308C664 300 582 274 512 222Z" fill="url(#right)"/>
+<path d="M306 528H410L458 404L540 640L596 484L622 528H718" fill="none" stroke="#14146B" stroke-opacity=".45" stroke-width="42" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 10)"/>
+<path d="M306 528H410L458 404L540 640L596 484L622 528H718" fill="none" stroke="url(#pulse)" stroke-width="38" stroke-linecap="round" stroke-linejoin="round"/>
+</g><!-- /object -->
+<g id="small" display="none">
+<path d="M512 80C610 160 730 200 870 206V520C870 740 712 880 512 960C312 880 154 740 154 520V206C294 200 414 160 512 80Z" fill="url(#rim)"/><path d="M512 180C600 240 690 270 780 280V520C780 690 664 796 512 862C360 796 244 690 244 520V280C334 270 424 240 512 180Z" fill="#3E46DC"/>
+<path d="M300 530H410L480 380L570 660L624 530H724" fill="none" stroke="#FFFFFF" stroke-width="76" stroke-linecap="round" stroke-linejoin="round"/>
+</g><!-- /small -->
+<g id="mono" display="none">
+<path fill-rule="evenodd" d="M512 160C590 226 690 256 800 262V480H646L598 400 536 546 460 316 384 480H224V262C334 256 434 226 512 160ZM224 544H424L456 476 536 716 604 524 612 544H799C790 700 670 814 512 876C354 814 234 700 224 544Z"/>
+</g><!-- /mono -->
+</svg>

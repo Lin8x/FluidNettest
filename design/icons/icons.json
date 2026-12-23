@@ -1,0 +1,35 @@
+{
+  "app": null,
+  "alternates": ["dark", "light", "minimal", "ocean", "forest", "sunset", "violet"],
+  "tiles": {
+    "blue": ["#4FB0FF", "#0A6CF0"],
+    "green": ["#5FDD7C", "#149A43"],
+    "teal": ["#4FD6D2", "#0B8A98"],
+    "indigo": ["#8A8BFF", "#4340CC"],
+    "purple": ["#CB82FF", "#8A2FD6"],
+    "red": ["#FF7A6E", "#D92B2B"],
+    "orange": ["#FFB04D", "#E8650A"],
+    "gray": ["#A3ABB8", "#5C6575"]
+  },
+  "sections": {
+    "tools": {
+      "Wireless": "blue",
+      "Traffic": "purple",
+      "Reachability": "green",
+      "Web and TLS": "teal",
+      "DNS and domains": "indigo",
+      "Passwords and vulnerabilities": "red",
+      "Measure and calculate": "orange"
+    },
+    "settings": {
+      "project": "blue",
+      "general": "gray",
+      "alerts": "red",
+      "agent": "teal",
+      "backups": "green",
+      "security": "indigo",
+      "integrations": "orange",
+      "about": "purple"
+    }
+  }
+}

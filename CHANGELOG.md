@@ -6,6 +6,9 @@ All notable changes to FluidNettest are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Icon standard (`docs/icons.md`), twelve app icon concepts to choose from, and `./scripts/icons.sh`, which exports every size, format and variant from the layered sources in `design/icons/`
+
 ## [0.6.0] - 2026-12-22
 
 ### Added

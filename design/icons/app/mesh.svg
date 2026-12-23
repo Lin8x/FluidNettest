@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<title>Mesh</title>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF6FA5"/><stop offset="1" stop-color="#B3125E"/></linearGradient>
+<linearGradient id="tube" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#C9B9D6"/></linearGradient>
+<radialGradient id="a" cx=".38" cy=".26" r=".85"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".5" stop-color="#F1E8F6"/><stop offset="1" stop-color="#A995BD"/></radialGradient>
+<radialGradient id="b" cx=".38" cy=".26" r=".85"><stop offset="0" stop-color="#FFF3B0"/><stop offset=".45" stop-color="#FFC22E"/><stop offset="1" stop-color="#D97700"/></radialGradient>
+<radialGradient id="c" cx=".38" cy=".26" r=".85"><stop offset="0" stop-color="#C9F6FF"/><stop offset=".45" stop-color="#3FBDF5"/><stop offset="1" stop-color="#0B5FC0"/></radialGradient>
+<radialGradient id="d" cx=".38" cy=".26" r=".85"><stop offset="0" stop-color="#DAFFD0"/><stop offset=".45" stop-color="#4FD66A"/><stop offset="1" stop-color="#0E8A3C"/></radialGradient>
+</defs>
+<g id="background">
+<rect width="1024" height="1024" fill="url(#bg)"/>
+</g><!-- /background -->
+<g id="object">
+<g stroke="#8E78A3" stroke-width="58" stroke-linecap="round"><path d="M512 520L512 280M512 520L300 704M512 520L724 704"/></g>
+<g stroke="#F6F0FA" stroke-width="44" stroke-linecap="round"><path d="M510 514L510 280M508 512L296 698M512 512L722 696"/></g>
+<circle cx="512" cy="262" r="104" fill="url(#b)"/><circle cx="286" cy="712" r="104" fill="url(#c)"/><circle cx="738" cy="712" r="104" fill="url(#d)"/>
+<circle cx="512" cy="524" r="128" fill="url(#a)"/>
+<g fill="#FFFFFF" fill-opacity=".75"><ellipse cx="484" cy="210" rx="38" ry="20"/><ellipse cx="258" cy="660" rx="38" ry="20"/><ellipse cx="710" cy="660" rx="38" ry="20"/></g>
+</g><!-- /object -->
+<g id="small" display="none">
+<path d="M512 540V240M512 540L250 760M512 540L774 760" stroke="#FFFFFF" stroke-width="96"/><circle cx="512" cy="230" r="140" fill="#FFC22E"/><circle cx="240" cy="770" r="140" fill="#3FBDF5"/><circle cx="784" cy="770" r="140" fill="#4FD66A"/><circle cx="512" cy="540" r="180" fill="#FFFFFF"/>
+</g><!-- /small -->
+<g id="mono" display="none">
+<path d="M512 524V274M512 524L286 712M512 524L738 712" stroke="#000" stroke-width="54"/><circle cx="512" cy="274" r="96"/><circle cx="286" cy="712" r="96"/><circle cx="738" cy="712" r="96"/><circle cx="512" cy="524" r="138"/>
+</g><!-- /mono -->
+</svg>

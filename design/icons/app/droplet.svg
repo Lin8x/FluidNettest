@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<title>Droplet</title>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3D7BFF"/><stop offset="1" stop-color="#1230A8"/></linearGradient>
+<linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4FDFF"/><stop offset=".45" stop-color="#9BE3FF"/><stop offset="1" stop-color="#2FA8F5"/></linearGradient>
+<radialGradient id="depth" cx=".5" cy=".92" r=".6"><stop offset="0" stop-color="#E8FBFF" stop-opacity=".95"/><stop offset="1" stop-color="#E8FBFF" stop-opacity="0"/></radialGradient>
+<linearGradient id="edge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#0E6FCB" stop-opacity=".7"/></linearGradient>
+<radialGradient id="node" cx=".38" cy=".28" r=".8"><stop offset="0" stop-color="#4C8DFF"/><stop offset="1" stop-color="#0A2E9A"/></radialGradient>
+<linearGradient id="shine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".95"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>
+</defs>
+<g id="background">
+<rect width="1024" height="1024" fill="url(#bg)"/>
+</g><!-- /background -->
+<g id="object">
+<path id="drop" d="M512 148C552 270 768 424 768 612A256 256 0 0 1 256 612C256 424 472 270 512 148Z" fill="url(#water)"/>
+<path d="M512 148C552 270 768 424 768 612A256 256 0 0 1 256 612C256 424 472 270 512 148Z" fill="url(#depth)"/>
+<path d="M512 164C556 284 760 430 760 612A248 248 0 0 1 264 612C264 430 468 284 512 164Z" fill="none" stroke="url(#edge)" stroke-width="12"/>
+<path d="M512 610L512 440M512 610L386 706M512 610L638 706" stroke="#0F3FB4" stroke-width="28" stroke-linecap="round"/>
+<circle cx="512" cy="610" r="66" fill="url(#node)"/><circle cx="512" cy="430" r="44" fill="url(#node)"/><circle cx="380" cy="710" r="44" fill="url(#node)"/><circle cx="644" cy="710" r="44" fill="url(#node)"/>
+<path d="M448 330C380 410 310 490 306 590C304 640 340 640 346 594C358 510 420 440 472 372C500 334 478 296 448 330Z" fill="url(#shine)"/>
+</g><!-- /object -->
+<g id="small" display="none">
+<path d="M512 90C560 230 820 410 820 630A308 308 0 0 1 204 630C204 410 464 230 512 90Z" fill="url(#water)"/>
+<path d="M512 640V430M512 640L390 750M512 640L634 750" stroke="#0F3FB4" stroke-width="64" stroke-linecap="round"/><circle cx="512" cy="630" r="110" fill="#0F3FB4"/>
+</g><!-- /small -->
+<g id="mono" display="none">
+<path fill-rule="evenodd" d="M512 148C552 270 768 424 768 612A256 256 0 0 1 256 612C256 424 472 270 512 148ZM512 376a52 52 0 0 0-22 99v70a68 68 0 0 0-43 52l-52 40a52 52 0 1 0 28 34l54-41a68 68 0 0 0 70 0l54 41a52 52 0 1 0 28-34l-52-40a68 68 0 0 0-43-52v-70a52 52 0 0 0-22-99z"/>
+</g><!-- /mono -->
+</svg>

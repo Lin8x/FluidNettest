@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<title>Globe</title>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B06CFF"/><stop offset="1" stop-color="#5A1FC2"/></linearGradient>
+<radialGradient id="ball" cx=".42" cy=".25" r=".85"><stop offset="0" stop-color="#D9F6FF"/><stop offset=".35" stop-color="#6FC3FF"/><stop offset=".75" stop-color="#2D6BF0"/><stop offset="1" stop-color="#1B2FA8"/></radialGradient>
+<radialGradient id="dot" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFD257"/></radialGradient>
+<linearGradient id="shine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".85"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>
+<clipPath id="c"><circle cx="512" cy="512" r="336"/></clipPath>
+</defs>
+<g id="background">
+<rect width="1024" height="1024" fill="url(#bg)"/>
+</g><!-- /background -->
+<g id="object">
+<circle cx="512" cy="512" r="336" fill="url(#ball)"/>
+<g clip-path="url(#c)" fill="none" stroke="#FFFFFF" stroke-opacity=".5" stroke-width="12"><ellipse cx="512" cy="512" rx="142" ry="336"/><ellipse cx="512" cy="512" rx="262" ry="336"/><path d="M160 512H864M200 344C360 400 664 400 824 344M200 680C360 624 664 624 824 680"/></g>
+<path d="M352 388L640 384L700 606L462 640Z" fill="none" stroke="#FFE08A" stroke-width="20" stroke-linejoin="round"/>
+<path d="M352 388L462 640L640 384" fill="none" stroke="#FFE08A" stroke-width="20" stroke-linejoin="round"/>
+<circle cx="352" cy="388" r="42" fill="url(#dot)"/><circle cx="640" cy="384" r="50" fill="url(#dot)"/><circle cx="700" cy="606" r="38" fill="url(#dot)"/><circle cx="462" cy="640" r="52" fill="url(#dot)"/>
+<ellipse cx="500" cy="286" rx="210" ry="92" fill="url(#shine)"/>
+</g><!-- /object -->
+<g id="small" display="none">
+<circle cx="512" cy="512" r="410" fill="url(#ball)"/><path d="M330 400L690 360L520 700Z" fill="none" stroke="#FFE08A" stroke-width="60" stroke-linejoin="round"/><g fill="#FFF3CC"><circle cx="330" cy="400" r="86"/><circle cx="690" cy="360" r="86"/><circle cx="520" cy="700" r="86"/></g>
+</g><!-- /small -->
+<g id="mono" display="none">
+<g fill="none" stroke="#000" stroke-width="40"><circle cx="512" cy="512" r="316"/><ellipse cx="512" cy="512" rx="140" ry="316"/><path d="M196 512H828"/></g><circle cx="380" cy="512" r="56"/><circle cx="640" cy="512" r="56"/>
+</g><!-- /mono -->
+</svg>

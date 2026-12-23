@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<title>Ripple</title>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A5F0FF"/><stop offset="1" stop-color="#19A5CF"/></linearGradient>
+<linearGradient id="r1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E9FFFF"/><stop offset=".5" stop-color="#6FE0F5"/><stop offset="1" stop-color="#0A86B8"/></linearGradient>
+<linearGradient id="r2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0A7FAE"/><stop offset="1" stop-color="#B8F6FF"/></linearGradient>
+<linearGradient id="pool" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0E8FC0"/><stop offset="1" stop-color="#35C4E6"/></linearGradient>
+<radialGradient id="pearl" cx=".4" cy=".26" r=".85"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".5" stop-color="#FFE7D6"/><stop offset="1" stop-color="#F0774A"/></radialGradient>
+<radialGradient id="sh"><stop offset=".55" stop-color="#034A6B" stop-opacity=".6"/><stop offset="1" stop-color="#034A6B" stop-opacity="0"/></radialGradient>
+</defs>
+<g id="background">
+<rect width="1024" height="1024" fill="url(#bg)"/>
+</g><!-- /background -->
+<g id="object">
+<circle cx="512" cy="512" r="346" fill="url(#r1)"/><circle cx="512" cy="512" r="294" fill="url(#r2)"/><circle cx="512" cy="512" r="282" fill="url(#pool)"/>
+<circle cx="512" cy="512" r="236" fill="url(#r1)"/><circle cx="512" cy="512" r="192" fill="url(#r2)"/><circle cx="512" cy="512" r="182" fill="url(#pool)"/>
+<circle cx="512" cy="536" r="140" fill="url(#sh)"/><circle cx="512" cy="506" r="104" fill="url(#pearl)"/>
+<ellipse cx="488" cy="446" rx="44" ry="24" fill="#FFFFFF" fill-opacity=".9"/>
+</g><!-- /object -->
+<g id="small" display="none">
+<circle cx="512" cy="512" r="410" fill="#D9FBFF"/><circle cx="512" cy="512" r="310" fill="#0E8FC0"/><circle cx="512" cy="512" r="180" fill="url(#pearl)"/>
+</g><!-- /small -->
+<g id="mono" display="none">
+<g fill="none" stroke="#000" stroke-width="50"><circle cx="512" cy="512" r="314"/><circle cx="512" cy="512" r="206"/></g><circle cx="512" cy="512" r="104"/>
+</g><!-- /mono -->
+</svg>

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<title>Port</title>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6E7F96"/><stop offset="1" stop-color="#28323F"/></linearGradient>
+<linearGradient id="plate" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".5" stop-color="#E3E7EC"/><stop offset="1" stop-color="#AEB7C2"/></linearGradient>
+<linearGradient id="lip" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7B8794"/><stop offset="1" stop-color="#F8FAFC"/></linearGradient>
+<linearGradient id="hole" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05070A"/><stop offset="1" stop-color="#39424F"/></linearGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8A5A0C"/><stop offset=".35" stop-color="#FFE08A"/><stop offset="1" stop-color="#D9962A"/></linearGradient>
+<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B8FF9E"/><stop offset="1" stop-color="#22B84A"/></linearGradient>
+<linearGradient id="o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE59A"/><stop offset="1" stop-color="#FF9A1F"/></linearGradient>
+</defs>
+<g id="background">
+<rect width="1024" height="1024" fill="url(#bg)"/>
+</g><!-- /background -->
+<g id="object">
+<rect x="196" y="196" width="632" height="632" rx="112" fill="url(#plate)"/>
+<rect x="200" y="200" width="624" height="624" rx="108" fill="none" stroke="#FFFFFF" stroke-opacity=".9" stroke-width="8"/>
+<path d="M290 356a34 34 0 0 1 34-34H700a34 34 0 0 1 34 34V610a34 34 0 0 1-34 34H646V694a30 30 0 0 1-30 30H408a30 30 0 0 1-30-30V644H324a34 34 0 0 1-34-34Z" fill="url(#lip)"/>
+<path d="M306 360a22 22 0 0 1 22-22H696a22 22 0 0 1 22 22V606a22 22 0 0 1-22 22H630V688a20 20 0 0 1-20 20H414a20 20 0 0 1-20-20V628H328a22 22 0 0 1-22-22Z" fill="url(#hole)"/>
+<g fill="url(#gold)"><rect x="338" y="338" width="26" height="150" rx="8"/><rect x="384" y="338" width="26" height="150" rx="8"/><rect x="430" y="338" width="26" height="150" rx="8"/><rect x="476" y="338" width="26" height="150" rx="8"/><rect x="522" y="338" width="26" height="150" rx="8"/><rect x="568" y="338" width="26" height="150" rx="8"/><rect x="614" y="338" width="26" height="150" rx="8"/><rect x="660" y="338" width="26" height="150" rx="8"/></g>
+<rect x="290" y="248" width="86" height="40" rx="14" fill="url(#g)"/><rect x="648" y="248" width="86" height="40" rx="14" fill="url(#o)"/>
+</g><!-- /object -->
+<g id="small" display="none">
+<rect x="120" y="120" width="784" height="784" rx="150" fill="url(#plate)"/><path d="M230 260H794V650H690V780H334V650H230Z" fill="#10141B"/>
+<g fill="#FFC94D"><rect x="300" y="260" width="64" height="210"/><rect x="420" y="260" width="64" height="210"/><rect x="540" y="260" width="64" height="210"/><rect x="660" y="260" width="64" height="210"/></g>
+</g><!-- /small -->
+<g id="mono" display="none">
+<path fill-rule="evenodd" d="M308 196H716a112 112 0 0 1 112 112V716a112 112 0 0 1-112 112H308a112 112 0 0 1-112-112V308a112 112 0 0 1 112-112zM306 338V628H394V708H630V628H718V338H670V480H630V338H582V480H542V338H494V480H454V338H406V480H366V338Z"/>
+</g><!-- /mono -->
+</svg>
