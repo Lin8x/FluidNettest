@@ -2,11 +2,11 @@
   "name": "app-icon",
   "title": "App icon choices, the App icon setting, and icons inside the app",
   "artifact": "https://claude.ai/artifact/A38azXP4A7FCxw7MKAikWL",
-  "status": "draft",
-  "approved": null,
-  "app_version": "0.7.0",
-  "commit": "0ade9d8",
-  "choice": "loupe-network",
+  "status": "approved",
+  "approved": "2026-12-24",
+  "app_version": "0.7.1",
+  "commit": "8e64124",
+  "choice": "radar-scope",
   "concepts": [
     "droplet",
     "sonar",
@@ -50,6 +50,7 @@
     "Draft 2 (Dan, 23 Dec 2026): Dan chose Loupe (\"sorry wait I mean Loupe\", after first saying Sonar). Four refined takes with a bigger lens and a heavier rim: Network, Water, Radar, Ping. Which one is final is still open, so \"app\" in design/icons/icons.json stays null",
     "Dan said \"release\" on 23 Dec 2026 after seeing Draft 2, which was taken as approval. Dan had not picked between the four Loupe takes, so the recommended one, Network, was used and Dan was told; changing it means setting \"app\" in design/icons/icons.json and running ./scripts/icons.sh",
     "Built for 0.7.0. The Forest alternate became Lagoon, because the default icon is already green",
-    "Draft 3 (Dan, 24 Dec 2026): \"how about instead of the magnifying glass, we just do the radar\". Three takes: Scope, Daylight, Full screen. Waiting for Dan to pick; 0.7.0 keeps loupe-network. The App icon setting, tiles and pictures stay approved from Draft 2"
+    "Draft 3 (Dan, 24 Dec 2026): \"how about instead of the magnifying glass, we just do the radar\". Three takes: Scope, Daylight, Full screen. Waiting for Dan to pick; 0.7.0 keeps loupe-network. The App icon setting, tiles and pictures stay approved from Draft 2",
+    "Dan chose Scope for 0.7.1 on 24 Dec 2026. Lagoon turned green and is shown as Forest, because the default is teal now"
   ]
 }
