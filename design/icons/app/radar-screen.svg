@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<title>Full screen</title>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0F6A66"/><stop offset="1" stop-color="#03211F"/></linearGradient>
+<linearGradient id="ink" x1="0" y1="120" x2="0" y2="904" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F2FFFB"/><stop offset="1" stop-color="#8FF7D6"/></linearGradient>
+<radialGradient id="hit" cx=".38" cy=".28" r=".8"><stop offset="0" stop-color="#FFB09E"/><stop offset=".4" stop-color="#FF5A45"/><stop offset="1" stop-color="#D01F17"/></radialGradient>
+<radialGradient id="glow"><stop offset=".3" stop-color="#FF5A45" stop-opacity=".6"/><stop offset="1" stop-color="#FF5A45" stop-opacity="0"/></radialGradient>
+<radialGradient id="blip"><stop offset=".2" stop-color="#5CFFC9" stop-opacity=".7"/><stop offset="1" stop-color="#5CFFC9" stop-opacity="0"/></radialGradient>
+</defs>
+<g id="background">
+<rect width="1024" height="1024" fill="url(#bg)"/>
+</g><!-- /background -->
+<g id="object">
+<g fill="none" stroke="url(#ink)" stroke-width="11"><circle cx="512" cy="512" r="376" stroke-width="16" stroke-opacity=".85"/><g stroke-opacity=".45"><circle cx="512" cy="512" r="250"/><circle cx="512" cy="512" r="124"/><path d="M512 136V888M136 512H888"/></g></g>
+<g fill="url(#ink)" fill-opacity="0.055"><path d="M512 512L804.4 275.7A376 376 0 0 1 830.9 312.8Z"/><path d="M512 512L773.7 242.0A376 376 0 0 1 830.9 312.8Z"/><path d="M512 512L739.2 212.4A376 376 0 0 1 830.9 312.8Z"/><path d="M512 512L701.3 187.1A376 376 0 0 1 830.9 312.8Z"/><path d="M512 512L660.6 166.6A376 376 0 0 1 830.9 312.8Z"/><path d="M512 512L617.7 151.2A376 376 0 0 1 830.9 312.8Z"/><path d="M512 512L573.3 141.0A376 376 0 0 1 830.9 312.8Z"/><path d="M512 512L528.0 136.3A376 376 0 0 1 830.9 312.8Z"/><path d="M512 512L482.5 137.2A376 376 0 0 1 830.9 312.8Z"/><path d="M512 512L437.4 143.5A376 376 0 0 1 830.9 312.8Z"/><path d="M512 512L393.4 155.2A376 376 0 0 1 830.9 312.8Z"/><path d="M512 512L351.1 172.2A376 376 0 0 1 830.9 312.8Z"/><path d="M512 512L311.2 194.1A376 376 0 0 1 830.9 312.8Z"/><path d="M512 512L274.2 220.7A376 376 0 0 1 830.9 312.8Z"/><path d="M512 512L240.8 251.6A376 376 0 0 1 830.9 312.8Z"/><path d="M512 512L211.3 286.3A376 376 0 0 1 830.9 312.8Z"/><path d="M512 512L186.2 324.3A376 376 0 0 1 830.9 312.8Z"/><path d="M512 512L165.9 365.1A376 376 0 0 1 830.9 312.8Z"/></g>
+<path d="M512 512L825.8 315.9" stroke="url(#ink)" stroke-width="22" stroke-linecap="round"/>
+<circle cx="344.7" cy="697.8" r="80" fill="url(#blip)"/><circle cx="344.7" cy="697.8" r="34" fill="url(#ink)"/><circle cx="364.8" cy="427.0" r="56" fill="url(#blip)"/><circle cx="364.8" cy="427.0" r="24" fill="url(#ink)"/>
+<circle cx="606.4" cy="278.3" r="134" fill="url(#glow)"/><circle cx="606.4" cy="278.3" r="62" fill="url(#hit)"/>
+<circle cx="512" cy="512" r="38" fill="url(#ink)"/>
+</g><!-- /object -->
+<g id="small" display="none">
+<circle cx="512" cy="512" r="390" fill="none" stroke="url(#ink)" stroke-width="72"/><path d="M512 512L347.2 158.5A390 390 0 0 1 856.3 328.9Z" fill="url(#ink)"/><circle cx="384.9" cy="653.2" r="92" fill="#FF5A45"/>
+</g><!-- /small -->
+<g id="mono" display="none">
+<path fill-rule="evenodd" d="M512 164a348 348 0 1 0 0 696 348 348 0 0 0 0-696zm0 66a282 282 0 1 1 0 564 282 282 0 0 1 0-564z"/>
+<path d="M512 512L394.0 307.6A236 236 0 0 1 705.3 376.6Z"/><circle cx="431.7" cy="626.7" r="50" fill="#000"/>
+</g><!-- /mono -->
+</svg>

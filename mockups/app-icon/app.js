@@ -5,7 +5,10 @@
   const parsed = Object.fromEntries(Object.entries(ART.app).map(([k, v]) => [k, parseIcon(v)]));
   const icon = (name, o) => uri(composeIcon(parsed[name], o));
   const TEXT = {
-    "loupe-network": ["The Loupe you picked, refined: fewer and larger nodes, with the problem glowing red."],
+    "radar-scope": ["A real radar scope: steel rim, dark glass, and one contact in red. It holds up best on every color."],
+    "radar-day": ["The same scope with a bright face, in the Fluid family's blue. Friendlier, and less like a radar room."],
+    "radar-screen": ["No rim: the whole icon is the radar screen. The simplest, but its lines are thin on the colored versions."],
+    "loupe-network": ["The icon in 0.7.0: fewer and larger nodes, with the problem glowing red."],
     "loupe-water": ["The same network seen through water, in the Fluid family's blue."],
     "loupe-radar": ["Loupe and Sonar in one: a radar scope inside the lens, with one contact in red."],
     "loupe-ping": ["One ping under the lens. The boldest and simplest, and the clearest at 16 px."],
@@ -23,7 +26,7 @@
     gauge: ["A test instrument with its needle in the warning zone. Says testing more than network.", "gauge"],
   };
   const NAMES = Object.keys(TEXT);
-  const TAKES = NAMES.filter((n) => n.startsWith("loupe-"));
+  const TAKES = NAMES.filter((n) => n.startsWith("radar-"));
   const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem("fnt-icon-" + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem("fnt-icon-" + k, JSON.stringify(v)); } catch { /* private window */ } } };
 
   const PLATFORMS = {
@@ -35,7 +38,7 @@
     web: ["Web", "Changes the browser tab only. Browsers can't switch the icon of an installed web app; use the desktop or phone app for that."],
   };
   const SIZES = { narrow: "Narrow", medium: "Medium", wide: "Wide" };
-  const s = { sel: "loupe-network", variant: "default", stars: store.get("stars", []).filter((n) => NAMES.includes(n)), platform: "android", size: innerWidth < 900 ? "narrow" : "wide", theme: "light", screen: "settings", cat: innerWidth < 900 ? null : "general", chosen: "default", toast: "" };
+  const s = { sel: "radar-scope", variant: "default", stars: store.get("stars", []).filter((n) => NAMES.includes(n)), platform: "android", size: innerWidth < 900 ? "narrow" : "wide", theme: "light", screen: "settings", cat: innerWidth < 900 ? null : "general", chosen: "default", toast: "" };
 
   const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/></svg>';
   const title = (n) => parsed[n].title;
