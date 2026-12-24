@@ -6,6 +6,8 @@ All notable changes to FluidNettest are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-24
+
 ### Added
 - New app icon: a magnifier over a network with the problem in red, in a macOS Big Sur-style 3D look, drawn for every platform and size, with themed, dark and tinted versions for phones and an Android TV banner
 - Pick your app icon in Settings, General: the default, dark, light, minimal and four colors. Android and iPhone switch the Home screen icon; Mac, Windows and Linux change the Dock or window icon while the app is open; the web app changes the browser tab. Each platform says what it can't switch
@@ -13,6 +15,11 @@ All notable changes to FluidNettest are listed here. The format follows
 - Pictures for devices (router, computer, phone, printer, server, TV and more) and for empty screens
 - Linux packages install the icon at every size, plus scalable and symbolic versions
 - Icon standard (`docs/icons.md`) and `./scripts/icons.sh`, which exports every icon from the layered sources in `design/icons/`
+
+### Added
+- The Loupe app icon on every platform, an App icon setting, colored tiles and device pictures
+- Four refined takes on Loupe, the icon Dan chose
+- Add the Big Sur icon standard, twelve app icon concepts and the export script
 
 ## [0.6.0] - 2026-12-22
 
