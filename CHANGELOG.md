@@ -6,6 +6,8 @@ All notable changes to FluidNettest are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-24
+
 ### Changed
 - New app icon: a radar scope with one contact in red replaces the magnifier, on every platform and in all eight versions
 - The Lagoon icon is now Forest, in green, because the default icon is teal. If you had picked Lagoon, you get Forest
