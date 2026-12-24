@@ -7,9 +7,8 @@ follows it: macOS Big Sur-style 3D, original art, one family.
 
 - Show lots of options first: at least 8 original concepts, in different ideas and color schemes, in
   a mockup. Refine the ones Dan likes, and record the choice in `mockup.json`.
-- The choices are in [mockups/app-icon](../mockups/app-icon/). Dan chose **Loupe**, and
-  four refined takes on it (`loupe-*`) are waiting for a final pick. Until then `"app"` in
-  `design/icons/icons.json` is `null` and the app keeps its current icon.
+- The choices are in [mockups/app-icon](../mockups/app-icon/). Dan chose **Loupe**, and the refined
+  `loupe-network` is the app icon (`"app"` in `design/icons/icons.json`).
 
 ## The style
 
@@ -23,11 +22,15 @@ follows it: macOS Big Sur-style 3D, original art, one family.
 
 ## Alternate app icons
 
-- Settings → Appearance → App icon offers several: the default, dark, light, minimal and a few
+- Settings → General → App icon (under Appearance) offers several: the default, dark, light, minimal and a few
   colors. They're the same object on another background, listed in `VARIANTS` in `compose.mjs`.
 - Switching uses the platform's own way: activity aliases on Android, alternate icons on iOS and
   iPadOS, and the dock and window icon on macOS, Windows and Linux.
 - Where a platform can't switch the icon, or only partly, the app says so next to the option.
+- Android's launcher aliases are in `AndroidManifest.xml`. Never rename `.MainActivity`, the default
+  one: it was the activity's name before 0.7, so home screen icons from older versions keep working.
+- A new alternate goes in `VARIANTS`, `icons.json`, the manifest, `NativePlugin.kt`, `icon.rs` and
+  `Icons.swift`. `tests/icons.test.ts` fails if one is missing.
 
 ## Formats
 

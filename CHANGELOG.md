@@ -7,7 +7,12 @@ All notable changes to FluidNettest are listed here. The format follows
 ## [Unreleased]
 
 ### Added
-- Icon standard (`docs/icons.md`), app icon concepts to choose from, and `./scripts/icons.sh`, which exports every size, format and variant from the layered sources in `design/icons/`
+- New app icon: a magnifier over a network with the problem in red, in a macOS Big Sur-style 3D look, drawn for every platform and size, with themed, dark and tinted versions for phones and an Android TV banner
+- Pick your app icon in Settings, General: the default, dark, light, minimal and four colors. Android and iPhone switch the Home screen icon; Mac, Windows and Linux change the Dock or window icon while the app is open; the web app changes the browser tab. Each platform says what it can't switch
+- Colored icon tiles for tools, settings and projects, with one color per section, also on iPhone
+- Pictures for devices (router, computer, phone, printer, server, TV and more) and for empty screens
+- Linux packages install the icon at every size, plus scalable and symbolic versions
+- Icon standard (`docs/icons.md`) and `./scripts/icons.sh`, which exports every icon from the layered sources in `design/icons/`
 
 ## [0.6.0] - 2026-12-22
 

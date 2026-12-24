@@ -2,11 +2,11 @@
   "name": "app-icon",
   "title": "App icon choices, the App icon setting, and icons inside the app",
   "artifact": "https://claude.ai/artifact/A38azXP4A7FCxw7MKAikWL",
-  "status": "draft",
-  "approved": null,
-  "app_version": "0.6.0",
-  "commit": null,
-  "choice": "loupe",
+  "status": "approved",
+  "approved": "2026-12-23",
+  "app_version": "0.7.0",
+  "commit": "0ade9d8",
+  "choice": "loupe-network",
   "concepts": [
     "droplet",
     "sonar",
@@ -25,7 +25,15 @@
     "loupe-radar",
     "loupe-ping"
   ],
-  "sources": [],
+  "sources": [
+    "design/icons/**",
+    "src/ui/icons.ts",
+    "src/ui/components/Tile.svelte",
+    "src/ui/components/DeviceAvatar.svelte",
+    "src/ui/components/AppIconPicker.svelte",
+    "src-tauri/src/icon.rs",
+    "ios/FluidNettest/Views/Icons.swift"
+  ],
   "screens": [
     "Icon concepts: twelve to star, each in eight versions, at real sizes on light, dark and color, and in every platform's shape",
     "Settings, General, App icon: the picker, with a note on what each platform can switch",
@@ -36,6 +44,8 @@
   "notes": [
     "Draft 1 (23 Dec 2026): from Dan's icon standard (docs/icons.md). Twelve original concepts drawn as layered SVG in design/icons/app; nothing is chosen, so the app keeps its current icon",
     "art.js is made by ./scripts/icons.sh mockup from design/icons, so the mockup shows the real sources",
-    "Draft 2 (Dan, 23 Dec 2026): Dan chose Loupe (\"sorry wait I mean Loupe\", after first saying Sonar). Four refined takes with a bigger lens and a heavier rim: Network, Water, Radar, Ping. Which one is final is still open, so \"app\" in design/icons/icons.json stays null"
+    "Draft 2 (Dan, 23 Dec 2026): Dan chose Loupe (\"sorry wait I mean Loupe\", after first saying Sonar). Four refined takes with a bigger lens and a heavier rim: Network, Water, Radar, Ping. Which one is final is still open, so \"app\" in design/icons/icons.json stays null",
+    "Dan said \"release\" on 23 Dec 2026 after seeing Draft 2, which was taken as approval. Dan had not picked between the four Loupe takes, so the recommended one, Network, was used and Dan was told; changing it means setting \"app\" in design/icons/icons.json and running ./scripts/icons.sh",
+    "Built for 0.7.0. The Forest alternate became Lagoon, because the default icon is already green"
   ]
 }

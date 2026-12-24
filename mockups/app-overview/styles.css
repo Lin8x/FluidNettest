@@ -217,6 +217,16 @@ button.list-row:hover { background: var(--fill); }
 .list-row .txt .sub { font-size: 12px; color: var(--secondary); overflow-wrap: anywhere; }
 .list-row > svg.i:last-child { color: var(--tertiary); width: 16px; height: 16px; }
 .ticon { width: 36px; height: 36px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; flex: none; }
+.ticon[class*="c-"] { color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / .45), inset 0 -1px 0 rgb(0 0 0 / .14); }
+.ticon.c-blue { background: linear-gradient(#4FB0FF, #0A6CF0); }
+.ticon.c-green { background: linear-gradient(#5FDD7C, #149A43); }
+.ticon.c-teal { background: linear-gradient(#4FD6D2, #0B8A98); }
+.ticon.c-indigo { background: linear-gradient(#8A8BFF, #4340CC); }
+.ticon.c-purple { background: linear-gradient(#CB82FF, #8A2FD6); }
+.ticon.c-red { background: linear-gradient(#FF7A6E, #D92B2B); }
+.ticon.c-orange { background: linear-gradient(#FFB04D, #E8650A); }
+.ticon.c-gray { background: linear-gradient(#A3ABB8, #5C6575); }
+.ticon.round { border-radius: 50%; }
 .ticon.planned { background: var(--fill); color: var(--secondary); }
 .ticon svg.i { width: 19px; height: 19px; }
 .kv { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 16px; border-bottom: .5px solid var(--separator); }

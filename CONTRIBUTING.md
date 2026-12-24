@@ -47,7 +47,8 @@ consistent with the tokens in `src/ui/styles.css`. All artwork must be original.
 
 Icons follow [docs/icons.md](docs/icons.md): Big Sur-style 3D for the app icon, feature tiles,
 avatars and empty states, and flat 24 px glyphs like those in `Icon.svelte` for toolbars and actions.
-Sources are in `design/icons/`, and `./scripts/icons.sh` exports every size and format.
+Use `Tile.svelte` for a section and `Icon.svelte` for actions. Sources are in `design/icons/`, and
+`./scripts/icons.sh` exports every size and format.
 
 Every screen adapts to the window, in width and height, on every platform: the phone layout
 wherever a window is narrow and tall, a side rail at medium widths and in short windows, the full

@@ -4,8 +4,8 @@
   "artifact": "https://claude.ai/artifact/6mjoPLTpGwkeGvSrxfWGuA",
   "status": "approved",
   "approved": "2026-12-22",
-  "app_version": "0.5.0",
-  "commit": "ca97fa6",
+  "app_version": "0.7.0",
+  "commit": "0ade9d8",
   "sources": [
     "src/ui/App.svelte",
     "src/ui/nav.ts",
@@ -66,6 +66,7 @@
     "Draft 6 screenshots: screenshots/layout-*.png, one per shape, made by tests/e2e/layout.mjs",
     "Draft 7 (21 Dec 2026): Dan asked to put the Wi-Fi mockup with everything else, and for Tools by category with only the necessary tools as tabs. Tabs cut to five (Overview, Scan, Tools, Intel, Findings); Packet capture and Wi-Fi survey open from Tools; Tools grouped into Wireless, Traffic, Reachability, Web and TLS, DNS and domains, Passwords and vulnerabilities, Measure and calculate; the Wi-Fi mockup is merged in (sample survey in Birchwood Dental)",
     "Approved by Dan on 22 Dec 2026 (\"ok release, make sure all things including planned things are in there\"), at Draft 7",
-    "Built for 0.6.0: five tabs, Tools by category with Packet capture and Wi-Fi survey as tiles, and the planned tools: traceroute, speed test, passive recon, Wi-Fi survey, Bluetooth, cellular and NFC (Android), leak test, breach check, default passwords, known vulnerabilities, channel advisor and ruler. iPhone gets the same tools except the Wi-Fi survey, cellular and NFC"
+    "Built for 0.6.0: five tabs, Tools by category with Packet capture and Wi-Fi survey as tiles, and the planned tools: traceroute, speed test, passive recon, Wi-Fi survey, Bluetooth, cellular and NFC (Android), leak test, breach check, default passwords, known vulnerabilities, channel advisor and ruler. iPhone gets the same tools except the Wi-Fi survey, cellular and NFC",
+    "Brought in line at 0ade9d8 (0.7.0): colored tiles for tools, settings and projects, round device icons and the App icon row in General. The 3D device pictures, empty states and the icon picker are designed in mockups/app-icon"
   ]
 }

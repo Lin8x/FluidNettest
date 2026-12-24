@@ -139,7 +139,7 @@ const inProject = () => !!VIEWS[S.route.v].section;
 // Settings are grouped: a short list of categories, each its own page, plus search across all of them.
 const SETTINGS_SECTIONS = [
   ["project", "This project", "layers", "Name, scope, client, archive"],
-  ["general", "General", "gear", "Appearance, public IP"],
+  ["general", "General", "gear", "Appearance, app icon, public IP"],
   ["alerts", "Notifications and background", "pulse", "Alerts, quiet hours, battery and data"],
   ["agent", "Agent and sync", "cloud", "Your Agent, linked devices, sync"],
   ["backups", "Backups", "save", "Where and when, restore"],
@@ -416,7 +416,7 @@ function projSev(p) {
   return p.id === "homelab" ? countSev(openFindings()) : Object.entries(p.findings || {}).map(([k, n]) => `<span class="badge sev-${k}">${n} ${k}</span>`).join("");
 }
 function projRow(p) {
-  return `<div class="list-row" role="button" tabindex="0" data-act="openProject" data-id="${p.id}"><span class="ticon">${ic(p.kind === "Client engagement" ? "doc" : p.kind === "Servers" || p.kind === "Office network" ? "server" : "wifi")}</span><span class="txt"><strong>${esc(p.name)}${p.archived ? ' <span class="muted" style="font-weight:500">· archived</span>' : ""}</strong><span class="sub">${esc(p.kind || "Project")} · ${ago(p.age)} · <span class="mono">${esc(projScope(p)[0] || "no scope")}${projScope(p).length > 1 ? " +" + (projScope(p).length - 1) : ""}</span></span></span>${findCount(p) ? `<span class="badge sev-${worstSev(p)}" title="Open findings">${findCount(p)}</span>` : ""}<button class="icon-btn pin ${p.pinned ? "on" : ""}" data-act="pin" data-id="${p.id}" aria-label="${p.pinned ? "Unpin" : "Pin"} ${esc(p.name)}" title="${p.pinned ? "Unpin" : "Pin"}">${ic("pin")}</button></div>`;
+  return `<div class="list-row" role="button" tabindex="0" data-act="openProject" data-id="${p.id}"><span class="ticon c-${p.kind === "Client engagement" ? "orange" : p.kind === "Servers" || p.kind === "Office network" ? "indigo" : "blue"}">${ic(p.kind === "Client engagement" ? "doc" : p.kind === "Servers" || p.kind === "Office network" ? "server" : "wifi")}</span><span class="txt"><strong>${esc(p.name)}${p.archived ? ' <span class="muted" style="font-weight:500">· archived</span>' : ""}</strong><span class="sub">${esc(p.kind || "Project")} · ${ago(p.age)} · <span class="mono">${esc(projScope(p)[0] || "no scope")}${projScope(p).length > 1 ? " +" + (projScope(p).length - 1) : ""}</span></span></span>${findCount(p) ? `<span class="badge sev-${worstSev(p)}" title="Open findings">${findCount(p)}</span>` : ""}<button class="icon-btn pin ${p.pinned ? "on" : ""}" data-act="pin" data-id="${p.id}" aria-label="${p.pinned ? "Unpin" : "Pin"} ${esc(p.name)}" title="${p.pinned ? "Unpin" : "Pin"}">${ic("pin")}</button></div>`;
 }
 function scrProjects() {
   let out = `<div class="head"><div class="titles"><h1>Projects</h1><span class="muted">${PROJECTS.filter((p) => !p.archived).length} projects · each keeps its own scope, devices, captures and findings</span></div></div>`;
@@ -456,7 +456,7 @@ function scrOverview() {
   let out = head("Overview", `${esc(p.kind || "Project")}${p.client ? " · " + esc(p.client) : ""}`);
   if (S.force === "loading") return out + skeleton(5);
   if (S.force === "error") return out + errorCard("Couldn't read this project. Another device may be syncing it right now.");
-  out += `<button class="card list-row" style="border:0" data-act="scopeSheet"><span class="ticon">${ic("shield")}</span><span class="txt"><strong>Scope</strong><span class="sub mono">${esc(scope.join(", ") || "Nothing yet")}${scope.length && p.exclude.length ? ` · except ${esc(p.exclude.join(", "))}` : ""}</span><span class="sub">${scope.length ? "Authorized · active tools stay inside it" : "Add what you're allowed to test"}</span></span>${ic("chevronRight")}</button>`;
+  out += `<button class="card list-row" style="border:0" data-act="scopeSheet"><span class="ticon c-blue">${ic("shield")}</span><span class="txt"><strong>Scope</strong><span class="sub mono">${esc(scope.join(", ") || "Nothing yet")}${scope.length && p.exclude.length ? ` · except ${esc(p.exclude.join(", "))}` : ""}</span><span class="sub">${scope.length ? "Authorized · active tools stay inside it" : "Add what you're allowed to test"}</span></span>${ic("chevronRight")}</button>`;
   out += netCard() + WIFI.overviewCard();
   out += `<div class="actions3"><button class="btn primary lg" data-act="findDevices" ${S.discovering ? "disabled" : ""}>${S.discovering ? '<span class="spinner"></span> Finding…' : ic("network") + " Find devices"}</button><button class="btn lg" data-act="go" data-v="scan" data-tab="1">${ic("radar")} Scan ports</button><button class="btn lg" data-act="go" data-v="capture" data-tab="1">${ic("packet")} Capture</button></div>`;
   out += devicesSection();
@@ -505,7 +505,7 @@ function devRow(d) {
   const r = riskyPorts(d);
   const login = loginOf(d);
   return `<button class="list-row" data-act="go" data-v="device" data-a="${d.ip}">
-    <span class="ticon ${d.remote ? "" : ""}">${ic(login ? "terminal" : d.kind === "Router" ? "network" : d.kind === "Phone" ? "phone" : d.remote ? "cloud" : "server")}</span>
+    <span class="ticon round c-${d.kind === "Router" ? "orange" : d.kind === "Phone" ? "purple" : d.kind === "Printer" ? "teal" : "blue"}">${ic(login ? "terminal" : d.kind === "Router" ? "network" : d.kind === "Phone" ? "phone" : d.remote ? "cloud" : "server")}</span>
     <span class="txt"><strong>${esc(dn(d))}${d.self ? ' <span class="muted" style="font-weight:500">(this device)</span>' : ""}${d.isNew ? ' <span class="soon" style="color:var(--accent);background:var(--accent-soft)">New</span>' : ""}</strong>
     <span class="sub"><span class="mono">${d.ip}</span>${d.label && d.name ? ` · <span class="mono">${d.name}</span>` : d.vendor ? " · " + d.vendor : ""}${d.ports.length ? ` · ${d.ports.length} open` : ""}${login ? " · saved login" : ""}${S.watch[d.ip] ? " · watched" : ""}</span>${d.note ? `<span class="sub dnote">${ic("note")}${esc(d.note)}</span>` : ""}</span>
     ${r.length ? `<span class="badge sev-${worst(r)}">${r.length} risk${r.length > 1 ? "s" : ""}</span>` : ""}${ic("chevronRight")}</button>`;
@@ -669,6 +669,10 @@ function scrCapture() {
 
 /* ------------------------------------------------------------------ Tools */
 
+// One color per section, from design/icons/icons.json (docs/icons.md).
+const TOOL_COLOR = { Wireless: "blue", Traffic: "purple", Reachability: "green", "Web and TLS": "teal", "DNS and domains": "indigo", "Passwords and vulnerabilities": "red", "Measure and calculate": "orange" };
+const SETTINGS_COLOR = { project: "blue", general: "gray", alerts: "red", agent: "teal", backups: "green", security: "indigo", integrations: "orange", about: "purple" };
+
 function scrTools() {
   const q = S.toolQ.toLowerCase();
   const cat = S.toolCat || "all";
@@ -677,7 +681,7 @@ function scrTools() {
   out += `<div class="searchbox">${ic("search")}<input id="tool-q" data-bind="toolQ" data-live="1" placeholder="Search tools" value="${esc(S.toolQ)}"></div>`;
   out += `<div class="chips cat-chips">${["all", ...TOOL_GROUPS].map((g) => `<button class="chip ${cat === g ? "on" : ""}" data-act="toolCat" data-t="${g}">${g === "all" ? "All" : g}</button>`).join("")}</div>`;
   if (!list.length) return out + emptyState("search", "No tools match", `Nothing called “${esc(S.toolQ)}”. Try “dns”, “wifi” or “tls”.`);
-  const tile = (t) => `<button class="tool-tile ${t.open ? "big" : ""}" ${t.w ? `data-w="${t.w}"` : `data-act="go" data-v="${t.open || "tool"}" ${t.open ? "" : `data-a="${t.id}"`}`}><span class="ticon ${t.planned ? "planned" : ""}">${ic(t.icon)}</span><strong>${t.title}</strong><span class="sub">${t.text}</span>${t.planned ? soon(t.planned) : ""}${!t.runs.includes(S.platform) && !S.agent.connected ? `<span class="sub" style="color:var(--orange-text)">${t.id === "ruler" ? "Needs a phone camera" : "Needs an Agent here"}</span>` : ""}</button>`;
+  const tile = (t) => `<button class="tool-tile ${t.open ? "big" : ""}" ${t.w ? `data-w="${t.w}"` : `data-act="go" data-v="${t.open || "tool"}" ${t.open ? "" : `data-a="${t.id}"`}`}><span class="ticon ${t.planned ? "planned" : `c-${TOOL_COLOR[t.group]}`}">${ic(t.icon)}</span><strong>${t.title}</strong><span class="sub">${t.text}</span>${t.planned ? soon(t.planned) : ""}${!t.runs.includes(S.platform) && !S.agent.connected ? `<span class="sub" style="color:var(--orange-text)">${t.id === "ruler" ? "Needs a phone camera" : "Needs an Agent here"}</span>` : ""}</button>`;
   out += TOOL_GROUPS.filter((g) => list.some((t) => t.group === g)).map((g) => `<h2 class="tool-group">${g}</h2><div class="tool-grid">${list.filter((t) => t.group === g).map(tile).join("")}</div>`).join("");
   if (!q && (cat === "all" || cat === "Measure and calculate")) out += WIFI.toolsCard();
   return out;
@@ -715,6 +719,7 @@ function settingsSection(id) {
       <p class="muted small" style="margin:0">These apply to ${esc(p.name)} only. Everything else here is for the whole app.</p>`;
     case "general": return `<div class="card flush">
       <div class="opt"><span class="txt"><span>Appearance</span></span><div class="seg">${["system", "light", "dark"].map((t) => `<button class="${S.appearance === t ? "on" : ""}" data-act="appearance" data-t="${t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join("")}</div></div>
+      <button class="list-row" data-act="toast" data-t="The app icon picker is in mockups/app-icon"><span class="txt"><strong>App icon</strong><span class="sub">Eight versions, designed in the app icon mockup</span></span>${ic("chevronRight")}</button>
       ${optRow("Show my public IP address", "Asks a lookup service which address your traffic comes from", sw("prefs.publicIp", P.publicIp))}</div>`;
     case "alerts": return `<div class="card flush">
       ${optRow(`Notifications ${soon("v0.3")}`, S.platform === "android" ? "UnifiedPush, so no Google services needed" : "Alerts from your Agent and finished scans", sw("x", false, true), true)}
@@ -744,7 +749,7 @@ function settingsSearch() {
   return { box, results: hits.length ? `<div class="card flush">${hits.map(([c, t]) => `<button class="list-row" data-act="settingsAt" data-t="${c}"><span class="txt"><strong>${t}</strong><span class="sub">${title(c)}</span></span>${ic("chevronRight")}</button>`).join("")}</div>` : `<div class="empty">No settings match “${esc(S.setQ)}”.</div>` };
 }
 function catList(cur) {
-  return `<div class="card flush">${settingsCats().map(([id, t, i, sub]) => `<button class="list-row ${cur === id ? "on" : ""}" data-act="settingsAt" data-t="${id}"><span class="ticon">${ic(i)}</span><span class="txt"><strong>${id === "project" ? esc(proj().name) : t}</strong><span class="sub">${id === "project" ? "This project: " + sub.toLowerCase() : sub}</span></span>${ic("chevronRight")}</button>`).join("")}</div>`;
+  return `<div class="card flush">${settingsCats().map(([id, t, i, sub]) => `<button class="list-row ${cur === id ? "on" : ""}" data-act="settingsAt" data-t="${id}"><span class="ticon c-${SETTINGS_COLOR[id]}">${ic(i)}</span><span class="txt"><strong>${id === "project" ? esc(proj().name) : t}</strong><span class="sub">${id === "project" ? "This project: " + sub.toLowerCase() : sub}</span></span>${ic("chevronRight")}</button>`).join("")}</div>`;
 }
 function scrSettings(cat) {
   const cats = settingsCats();
