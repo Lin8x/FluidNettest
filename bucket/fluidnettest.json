@@ -1,17 +1,17 @@
 {
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Network analysis and pentest toolkit for IT, security and homelabs. No account required.",
   "homepage": "https://github.com/Lin8x/FluidNettest",
   "license": "Apache-2.0",
   "notes": "Update with: scoop update fluidnettest (the app can run this for you from Settings > About and updates).",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/Lin8x/FluidNettest/releases/download/v0.6.0/FluidNettest-Windows-x64-portable.zip",
-      "hash": "a682e00ded68ad08d45ee4c6dd1f028e8b7444f9da774c6765f57939e472d984"
+      "url": "https://github.com/Lin8x/FluidNettest/releases/download/v0.7.0/FluidNettest-Windows-x64-portable.zip",
+      "hash": "b7041caf43f4e935960e31910dd4422bf97e16b7e7b509b33335a68782ecb459"
     },
     "arm64": {
-      "url": "https://github.com/Lin8x/FluidNettest/releases/download/v0.6.0/FluidNettest-Windows-arm64-portable.zip",
-      "hash": "6218d7a660859d16a2fd4b66506aaf59a4b2a979a811d1f7fc47c6d1d68d160a"
+      "url": "https://github.com/Lin8x/FluidNettest/releases/download/v0.7.0/FluidNettest-Windows-arm64-portable.zip",
+      "hash": "fc580647972b70b159d5b57f4d9b05acd055b4f6995b3e1e5ab45c8bf8c1a484"
     }
   },
   "extract_dir": "FluidNettest",
