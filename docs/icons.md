@@ -7,8 +7,9 @@ follows it: macOS Big Sur-style 3D, original art, one family.
 
 - Show lots of options first: at least 8 original concepts, in different ideas and color schemes, in
   a mockup. Refine the ones Dan likes, and record the choice in `mockup.json`.
-- The choices are in [mockups/app-icon](../mockups/app-icon/). Dan chose **Loupe**, and the refined
-  `loupe-network` is the app icon (`"app"` in `design/icons/icons.json`).
+- The choices are in [mockups/app-icon](../mockups/app-icon/). Dan chose the
+  **Scope** radar, so `radar-scope` is the app icon (`"app"` in `design/icons/icons.json`). 0.7.0 had
+  the `loupe-network` magnifier.
 
 ## The style
 
@@ -29,6 +30,8 @@ follows it: macOS Big Sur-style 3D, original art, one family.
 - Where a platform can't switch the icon, or only partly, the app says so next to the option.
 - Android's launcher aliases are in `AndroidManifest.xml`. Never rename `.MainActivity`, the default
   one: it was the activity's name before 0.7, so home screen icons from older versions keep working.
+- An alternate's id is saved on people's devices, so never rename or reuse one. Change its label
+  instead (`"labels"` in `icons.json`): `lagoon` is shown as Forest.
 - A new alternate goes in `VARIANTS`, `icons.json`, the manifest, `NativePlugin.kt`, `icon.rs` and
   `Icons.swift`. `tests/icons.test.ts` fails if one is missing.
 

@@ -74,7 +74,7 @@ struct AppIconSection: View {
                                             Image(systemName: "checkmark.circle.fill").symbolRenderingMode(.palette).foregroundStyle(.white, Color.accentColor)
                                         }
                                     }
-                                Text(name.capitalized).font(.caption).fontWeight(name == current ? .semibold : .regular)
+                                Text(name == "lagoon" ? "Forest" : name.capitalized).font(.caption).fontWeight(name == current ? .semibold : .regular)
                             }
                         }
                         .buttonStyle(.plain)

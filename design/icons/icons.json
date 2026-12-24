@@ -1,6 +1,7 @@
 {
-  "app": "loupe-network",
+  "app": "radar-scope",
   "alternates": ["dark", "light", "minimal", "ocean", "lagoon", "sunset", "violet"],
+  "labels": { "lagoon": "Forest" },
   "tiles": {
     "blue": ["#4FB0FF", "#0A6CF0"],
     "green": ["#5FDD7C", "#149A43"],

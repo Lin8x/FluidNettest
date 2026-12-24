@@ -11,7 +11,8 @@ const VARIANTS = [
   { id: "light", name: "Light", bg: ["#F7F9FB", "#C2CBD7"] },
   { id: "minimal", name: "Minimal", bg: null, mono: true },
   { id: "ocean", name: "Ocean", bg: ["#5CC8FF", "#0A57D0"] },
-  { id: "lagoon", name: "Lagoon", bg: ["#5FE3D3", "#0B7C86"] },
+  // 0.7.0 shipped this one as Lagoon, in teal. The default is teal now, so it's green; the id stays for saved choices.
+  { id: "lagoon", name: "Forest", bg: ["#7BE38B", "#0E8A4A"] },
   { id: "sunset", name: "Sunset", bg: ["#FFB25E", "#E23D5B"] },
   { id: "violet", name: "Violet", bg: ["#C08BFF", "#5B2BD0"] },
 ];

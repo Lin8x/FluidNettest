@@ -29,7 +29,7 @@ export function deviceArt(d: Pick<DeviceRec, "kind">): { art: string; color: Til
 }
 
 export const APP_ICONS: string[] = ["default", ...config.alternates];
-export const iconName = (id: string) => id[0].toUpperCase() + id.slice(1);
+export const iconName = (id: string) => (config.labels as Record<string, string>)[id] ?? id[0].toUpperCase() + id.slice(1);
 
 type IconHost = "android" | "mac" | "windows" | "linux" | "web";
 export function iconHost(ua = typeof navigator === "undefined" ? "" : navigator.userAgent, app = isTauri, android = isAndroid): IconHost {

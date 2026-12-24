@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 // @ts-expect-error plain JavaScript, shared with the mockup
-import { composeIcon, parseIcon, squircle } from "../design/icons/compose.mjs";
+import { VARIANTS, composeIcon, parseIcon, squircle } from "../design/icons/compose.mjs";
 // @ts-expect-error plain JavaScript build script
 import { exportAll, ico, icns } from "../scripts/icons.mjs";
 import { TOOL_GROUPS } from "../src/ui/nav";
-import { deviceArt, iconHost } from "../src/ui/icons";
+import { deviceArt, iconHost, iconName } from "../src/ui/icons";
 
 const dir = "design/icons/app";
 const names = fs.readdirSync(dir).filter((f) => f.endsWith(".svg"));
@@ -94,6 +94,13 @@ describe("app icon setting", () => {
       expect(fs.existsSync(`public/art/${deviceArt({ kind })?.art}.svg`), kind).toBe(true);
     }
     expect(deviceArt({ kind: "" })).toBeNull();
+  });
+
+  it("shows the same name for each icon everywhere", () => {
+    const swift = fs.readFileSync("ios/FluidNettest/Views/Icons.swift", "utf8");
+    const { labels } = JSON.parse(fs.readFileSync("design/icons/icons.json", "utf8"));
+    for (const v of VARIANTS) expect(iconName(v.id)).toBe(v.name);
+    for (const [id, label] of Object.entries(labels)) expect(swift).toContain(`name == "${id}" ? "${label}"`);
   });
 
   it("names the platform it runs on", () => {
