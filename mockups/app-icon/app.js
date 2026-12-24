@@ -28,10 +28,10 @@
 
   const PLATFORMS = {
     android: ["Android", "Your Home screen shows the new icon after a few seconds. Some launchers move it, so you may need to put it back."],
-    ios: ["iPhone", "iOS shows a short message when the icon changes. Dark and tinted versions follow your Home Screen settings."],
+    ios: ["iPhone", "iOS shows a short message when the icon changes. The default follows your Home Screen's dark and tinted settings; the others keep their own colors."],
     mac: ["Mac", "The Dock shows this icon while FluidNettest is open. Finder and Launchpad keep the default, because macOS has no setting for it."],
     windows: ["Windows", "Changes the window and taskbar icon while FluidNettest is open. The Start menu and pinned shortcuts keep the default, because Windows can't switch those."],
-    linux: ["Linux", "Changes the window, dock and app menu. Some desktops update the menu after you sign in again."],
+    linux: ["Linux", "Changes the window icon while FluidNettest is open. The app menu keeps the default, and so do docks that take their icon from it, such as GNOME's."],
     web: ["Web", "Changes the browser tab only. Browsers can't switch the icon of an installed web app; use the desktop or phone app for that."],
   };
   const SIZES = { narrow: "Narrow", medium: "Medium", wide: "Wide" };
@@ -87,10 +87,7 @@
   // Avatars and empty states reuse the icon objects, without the background.
   function art(n) {
     if (ART.app[n]) return icon(n, { shape: "object" });
-    const src = ART.objects[n];
-    const obj = src.match(/<g id="object">([\s\S]*?)<\/g><!-- \/object -->/)[1];
-    const defs = src.match(/<defs>([\s\S]*?)<\/defs>/)[1];
-    return uri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="512" height="512"><defs>${defs}<filter id="f" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="22" stdDeviation="20" flood-opacity=".34"/></filter></defs><g filter="url(#f)">${obj}</g></svg>`);
+    return uri(objectArt(ART.objects[n]));
   }
   const avatar = (n, color) => { const [a, b] = ART.config.tiles[color]; return `<svg class="tile" width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><defs><linearGradient id="v${++uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><circle cx="22" cy="22" r="22" fill="url(#v${uid})"/><image href="${art(n)}" x="2" y="2" width="40" height="40"/></svg>`; };
 

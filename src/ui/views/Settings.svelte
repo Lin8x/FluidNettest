@@ -9,6 +9,9 @@
   import BackupDestinations from "../components/BackupDestinations.svelte";
   import AboutUpdates from "../components/AboutUpdates.svelte";
   import Icon from "../components/Icon.svelte";
+  import Tile from "../components/Tile.svelte";
+  import AppIconPicker from "../components/AppIconPicker.svelte";
+  import { SETTINGS_COLOR } from "../icons";
   import { app } from "../state.svelte";
   import { exportText } from "../platform";
   import { KIND_LABEL } from "../../core/projects";
@@ -16,7 +19,7 @@
 
   const ALL_CATS: [string, string, string, string][] = [
     ["project", "This project", "layers", "Name, kind, client, pin, archive"],
-    ["general", "General", "gear", "Appearance, terminal, public IP"],
+    ["general", "General", "gear", "Appearance, app icon, terminal, public IP"],
     ["alerts", "Notifications and background", "pulse", "Alerts, battery and data"],
     ["agent", "Agent and sync", "cloud", "Your Agent, linked devices, sync"],
     ["backups", "Backups", "save", "Where and when, restore"],
@@ -26,7 +29,7 @@
   ];
   const INDEX: [string, string][] = [
     ["project", "Project name"], ["project", "Client or site"], ["project", "Kind of project"], ["project", "Pin project"], ["project", "Archive project"], ["project", "Export project"], ["project", "Delete project"], ["project", "Scope"],
-    ["general", "Appearance"], ["general", "Dark mode"], ["general", "Light mode"], ["general", "Terminal font size"], ["general", "Show my public IP address"],
+    ["general", "Appearance"], ["general", "Dark mode"], ["general", "Light mode"], ["general", "App icon"], ["general", "Terminal font size"], ["general", "Show my public IP address"],
     ["alerts", "Notifications"], ["alerts", "Background work only on Wi‑Fi"], ["alerts", "Background work only while charging"],
     ["agent", "Connect an Agent"], ["agent", "Linked devices"], ["agent", "Sync now"], ["agent", "Sign out"], ["agent", "Server"],
     ["backups", "Back up now"], ["backups", "Restore"], ["backups", "Backup schedule"], ["backups", "Backup destination"], ["backups", "Local backups to keep"],
@@ -100,7 +103,7 @@
         <div class="card flush">
           {#each cats as [id, title, icon, sub] (id)}
             <button class="list-row" class:on={wide && cat === id} aria-current={cat === id ? "page" : undefined} onclick={() => open(id)}>
-              <span class="ticon"><Icon name={icon} size={18} /></span>
+              <Tile name={icon} color={SETTINGS_COLOR[id]} />
               <span class="txt"><strong>{title}</strong><span class="sub">{id === "project" ? app.project.name : sub}</span></span>
               {#if !wide}<Icon name="chevronRight" size={16} />{/if}
             </button>
@@ -145,6 +148,7 @@
           <div class="row"><label class="label" for="s-font">Terminal font size</label><input id="s-font" class="field" type="number" min="9" max="24" bind:value={prefs.terminalFontSize} onchange={savePrefs} style="width:80px" /></div>
           <div class="row"><label class="label" for="s-pub">Show my public IP address<span class="muted sub">Asks Cloudflare (1.1.1.1) which address your traffic comes from.</span></label><input id="s-pub" type="checkbox" class="switch" bind:checked={prefs.publicIpLookup} onchange={savePrefs} /></div>
         </div>
+        <AppIconPicker />
         <p class="muted small">Language: English. More languages can be added through the translation files in <span class="mono">src/i18n</span>.</p>
       {:else if cat === "alerts"}
         <div class="card group">

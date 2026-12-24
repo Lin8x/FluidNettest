@@ -60,7 +60,7 @@
           <span class="t"><strong>{x.title}</strong><span class="muted">{x.target}</span></span>
         </button>
       {:else}
-        <div class="empty">No findings here. Run a port scan, a tool or a server audit and choose "Add to findings", or add one by hand.</div>
+        <div class="empty"><img class="art" src="./art/shield.svg" alt="" width="120" height="120" />No findings here. Run a port scan, a tool or a server audit and choose "Add to findings", or add one by hand.</div>
       {/each}
     </div>
     {#if f}
@@ -103,6 +103,7 @@
 </div>
 
 <style>
+  .art { display: block; margin: 0 auto 6px; }
   .split { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(0, 1.4fr); gap: 16px; align-items: start; }
   /* List and finding side by side wherever two panes fit. */
   :global([data-panes="1"]) .split { grid-template-columns: 1fr; }

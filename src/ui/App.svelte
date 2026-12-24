@@ -4,6 +4,7 @@
   import { sync } from "../sync/client.svelte";
   import { app, type View } from "./state.svelte";
   import { prefs } from "./prefs.svelte";
+  import { applyAppIcon, iconHost } from "./icons";
   import { backups } from "./storage";
   import { onDesktopOpenFile, readPath, mod } from "./platform";
   import { backupManager } from "../backup/manager.svelte";
@@ -40,6 +41,11 @@
 
   let promptValue = $state("");
   const openCount = $derived(app.project.findings.filter((f) => f.status === "open").length);
+
+  // Android keeps the chosen icon by itself; the desktop apps and the browser tab need it each time.
+  onMount(() => {
+    if (iconHost() !== "android") applyAppIcon(prefs.appIcon).catch((e) => console.warn("app icon", e));
+  });
 
   $effect(() => {
     const mq = window.matchMedia("(prefers-color-scheme: dark)");

@@ -2,6 +2,7 @@ package io.github.lin8x.fluidnettest.fntnative
 
 import android.Manifest
 import android.app.Activity
+import android.content.ComponentName
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -41,6 +42,11 @@ import java.util.concurrent.TimeUnit
 @InvokeArg
 class InstallArgs {
     lateinit var path: String
+}
+
+@InvokeArg
+class IconArgs {
+    lateinit var name: String
 }
 
 @InvokeArg
@@ -252,6 +258,32 @@ class NativePlugin(private val activity: Activity) : Plugin(activity) {
     fun nfcStop(invoke: Invoke) {
         Radios.nfcStop(activity)
         invoke.resolve()
+    }
+
+    /**
+     * Switches the launcher icon by turning on one of the manifest's launcher aliases and turning
+     * off the others. The new one goes on first, so the app never disappears from the launcher.
+     */
+    @Command
+    fun setIcon(invoke: Invoke) {
+        try {
+            val name = invoke.parseArgs(IconArgs::class.java).name
+            val aliases = listOf("default", "dark", "light", "minimal", "ocean", "lagoon", "sunset", "violet")
+            if (name !in aliases) {
+                invoke.reject("There's no icon named $name")
+                return
+            }
+            val pm = activity.packageManager
+            for (a in listOf(name) + (aliases - name)) {
+                val cls = if (a == "default") "MainActivity" else "Icon" + a.replaceFirstChar { it.uppercase() }
+                val component = ComponentName(activity.packageName, "io.github.lin8x.fluidnettest.$cls")
+                val state = if (a == name) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                pm.setComponentEnabledSetting(component, state, PackageManager.DONT_KILL_APP)
+            }
+            invoke.resolve()
+        } catch (e: Exception) {
+            invoke.reject(e.message)
+        }
     }
 
     fun fireBackground() {

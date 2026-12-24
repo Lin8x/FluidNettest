@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="256" height="256"><defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4FE0C8"/><stop offset="1" stop-color="#0B7C86"/></linearGradient>
+<linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".5" stop-color="#D5DCE2"/><stop offset="1" stop-color="#8E9BA7"/></linearGradient>
+<linearGradient id="groove" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5E6B77"/><stop offset="1" stop-color="#EEF3F6"/></linearGradient>
+<radialGradient id="face" cx=".5" cy=".35" r=".75"><stop offset="0" stop-color="#14695F"/><stop offset=".6" stop-color="#083F41"/><stop offset="1" stop-color="#03211F"/></radialGradient>
+<linearGradient id="sweep" x1="512" y1="260" x2="730" y2="430" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#5CFFC9" stop-opacity=".9"/><stop offset="1" stop-color="#5CFFC9" stop-opacity="0"/></linearGradient>
+<radialGradient id="blip"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".35" stop-color="#8CFFDC"/><stop offset="1" stop-color="#3DF5B5" stop-opacity="0"/></radialGradient>
+<linearGradient id="glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".5"/><stop offset="1" stop-color="#FFFFFF" stop-opacity=".02"/></linearGradient><filter id="fx-lift" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="22" stdDeviation="20" flood-color="#000000" flood-opacity=".34"/></filter></defs><g filter="url(#fx-lift)"><circle cx="512" cy="512" r="340" fill="url(#metal)"/>
+<circle cx="512" cy="512" r="292" fill="url(#groove)"/>
+<circle cx="512" cy="512" r="276" fill="url(#face)"/>
+<g fill="none" stroke="#5CFFC9" stroke-opacity=".4" stroke-width="7"><circle cx="512" cy="512" r="92"/><circle cx="512" cy="512" r="180"/><path d="M512 244V780M244 512H780"/></g>
+<path d="M512 512V244A268 268 0 0 1 755 399Z" fill="url(#sweep)"/>
+<path d="M512 512V246" stroke="#C9FFEF" stroke-width="14" stroke-linecap="round"/>
+<circle cx="632" cy="392" r="58" fill="url(#blip)"/><circle cx="398" cy="616" r="50" fill="url(#blip)"/><circle cx="622" cy="640" r="38" fill="url(#blip)"/>
+<circle cx="512" cy="512" r="24" fill="#EFFFFA"/>
+<path d="M272 446A250 250 0 0 1 752 446C660 380 364 380 272 446Z" fill="url(#glass)"/></g></svg>

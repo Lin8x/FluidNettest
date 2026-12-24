@@ -6,6 +6,8 @@ const KEY = "fluidnettest.prefs";
 
 interface Prefs {
   appearance: "system" | "light" | "dark";
+  /** The app icon: "default" or one of the alternates in design/icons/icons.json. */
+  appIcon: string;
   autosaveSeconds: number;
   backupCount: number;
   terminalFontSize: number;
@@ -19,6 +21,7 @@ interface Prefs {
 
 const defaults: Prefs = {
   appearance: "system",
+  appIcon: "default",
   autosaveSeconds: 30,
   backupCount: 30,
   terminalFontSize: 13,

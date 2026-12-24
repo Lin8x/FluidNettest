@@ -69,10 +69,30 @@
     ],
     "linux": {
       "deb": {
-        "section": "net"
+        "section": "net",
+        "files": {
+          "/usr/share/icons/hicolor/16x16/apps/fluidnettest.png": "../packaging/linux/icons/hicolor/16x16/apps/fluidnettest.png",
+          "/usr/share/icons/hicolor/22x22/apps/fluidnettest.png": "../packaging/linux/icons/hicolor/22x22/apps/fluidnettest.png",
+          "/usr/share/icons/hicolor/24x24/apps/fluidnettest.png": "../packaging/linux/icons/hicolor/24x24/apps/fluidnettest.png",
+          "/usr/share/icons/hicolor/48x48/apps/fluidnettest.png": "../packaging/linux/icons/hicolor/48x48/apps/fluidnettest.png",
+          "/usr/share/icons/hicolor/64x64/apps/fluidnettest.png": "../packaging/linux/icons/hicolor/64x64/apps/fluidnettest.png",
+          "/usr/share/icons/hicolor/512x512/apps/fluidnettest.png": "../packaging/linux/icons/hicolor/512x512/apps/fluidnettest.png",
+          "/usr/share/icons/hicolor/scalable/apps/fluidnettest.svg": "../packaging/linux/icons/hicolor/scalable/apps/fluidnettest.svg",
+          "/usr/share/icons/hicolor/symbolic/apps/fluidnettest-symbolic.svg": "../packaging/linux/icons/hicolor/symbolic/apps/fluidnettest-symbolic.svg"
+        }
       },
       "rpm": {
-        "release": "1"
+        "release": "1",
+        "files": {
+          "/usr/share/icons/hicolor/16x16/apps/fluidnettest.png": "../packaging/linux/icons/hicolor/16x16/apps/fluidnettest.png",
+          "/usr/share/icons/hicolor/22x22/apps/fluidnettest.png": "../packaging/linux/icons/hicolor/22x22/apps/fluidnettest.png",
+          "/usr/share/icons/hicolor/24x24/apps/fluidnettest.png": "../packaging/linux/icons/hicolor/24x24/apps/fluidnettest.png",
+          "/usr/share/icons/hicolor/48x48/apps/fluidnettest.png": "../packaging/linux/icons/hicolor/48x48/apps/fluidnettest.png",
+          "/usr/share/icons/hicolor/64x64/apps/fluidnettest.png": "../packaging/linux/icons/hicolor/64x64/apps/fluidnettest.png",
+          "/usr/share/icons/hicolor/512x512/apps/fluidnettest.png": "../packaging/linux/icons/hicolor/512x512/apps/fluidnettest.png",
+          "/usr/share/icons/hicolor/scalable/apps/fluidnettest.svg": "../packaging/linux/icons/hicolor/scalable/apps/fluidnettest.svg",
+          "/usr/share/icons/hicolor/symbolic/apps/fluidnettest-symbolic.svg": "../packaging/linux/icons/hicolor/symbolic/apps/fluidnettest-symbolic.svg"
+        }
       }
     },
     "macOS": {

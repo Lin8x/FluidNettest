@@ -4,6 +4,8 @@
   import { currentPlatform } from "../mobile";
   import { sync } from "../../sync/client.svelte";
   import Icon from "../components/Icon.svelte";
+  import Tile from "../components/Tile.svelte";
+  import { TOOL_COLOR } from "../icons";
   import Ping from "../tools/Ping.svelte";
   import Dns from "../tools/Dns.svelte";
   import Tls from "../tools/Tls.svelte";
@@ -92,7 +94,7 @@
       <div class="big">
         {#each workspaces as t (t.id)}
           <button class="card ws" onclick={() => pick(t)}>
-            <span class="ticon lg"><Icon name={t.icon} size={24} /></span>
+            <Tile name={t.icon} color={TOOL_COLOR[t.group]} size={44} />
             <span class="ttext"><strong>{t.title}</strong><span class="muted">{t.text}</span></span>
             <Icon name="chevronRight" size={16} />
           </button>
@@ -101,7 +103,7 @@
     {/if}
     {#if !q && cat === "all"}
       <button class="card tool scan-link" onclick={() => app.go("scan")}>
-        <span class="ticon"><Icon name="radar" size={20} /></span>
+        <Tile name="radar" color={TOOL_COLOR.Reachability} />
         <span class="ttext"><strong>Port scan</strong><span class="muted">Open ports and services, with presets (the Scan tab)</span></span>
         <Icon name="chevronRight" size={16} />
       </button>
@@ -113,7 +115,7 @@
           {#each shown.filter((t) => t.group === g && !t.open) as t (t.id)}
             {@const n = needs(t)}
             <button class="tool" onclick={() => pick(t)}>
-              <span class="ticon"><Icon name={t.icon} size={20} /></span>
+              <Tile name={t.icon} color={TOOL_COLOR[t.group]} />
               <span class="ttext"><strong>{t.title}</strong><span class="muted">{t.text}</span>{#if n}<span class="need">{n}</span>{/if}</span>
               <Icon name="chevronRight" size={16} />
             </button>
@@ -137,14 +139,12 @@
   .big { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
   .ws { display: flex; align-items: center; gap: 12px; border: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; min-height: 72px; }
   .ws > :global(svg:last-child) { color: var(--tertiary); }
-  .ticon.lg { width: 44px; height: 44px; border-radius: 11px; }
   .grp { display: flex; flex-direction: column; gap: 6px; }
   .grp h2 { margin: 0 4px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--secondary); }
   .flush { padding: 0; overflow: hidden; }
   .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
   .tool { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 16px; border: 0; border-bottom: 0.5px solid var(--separator); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   .scan-link { border: 0; background: var(--elevated); border-radius: var(--r-md, 12px); }
-  .ticon { width: 34px; height: 34px; border-radius: 9px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; flex: none; }
   .ttext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
   .ttext strong { font-size: 15px; }
   .ttext .muted { font-size: 12px; }

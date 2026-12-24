@@ -24,4 +24,19 @@ grep -q "$pkg" <<<"$focus" || { echo "::error::FluidNettest has no focused windo
 grep -E "chromium|Console" logcat.txt | grep -iE "uncaught|SyntaxError|TypeError" | head -20
 echo "::group::screenshot (base64 PNG)"; base64 -w0 screen.png; echo; echo "::endgroup::"
 python3 "$(dirname "$0")/screen-check.py" screen.png || { echo "::error::FluidNettest opened but its interface didn't render (blank screen)"; exit 1; }
+# Settings > App icon switches launcher aliases. Turn each one on the way the app does, and check
+# that the launcher then finds exactly that one and that it opens the app.
+if adb root >/dev/null 2>&1 && adb wait-for-device && [[ "$(adb shell id -u | tr -d '\r')" == 0 ]]; then
+  icons=(MainActivity IconDark IconLight IconMinimal IconOcean IconLagoon IconSunset IconViolet)
+  for on in "${icons[@]:1}" MainActivity; do
+    adb shell pm enable "$pkg/.$on" >/dev/null
+    for off in "${icons[@]}"; do [[ "$off" == "$on" ]] || adb shell pm disable "$pkg/.$off" >/dev/null; done
+    found="$(adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$pkg" 2>/dev/null | tr -d '\r' | grep -o "$pkg/.*" | sort -u)"
+    [[ "$found" == "$pkg/.$on" ]] || { echo "::error::with $on turned on, the launcher shows: ${found:-nothing}"; exit 1; }
+    adb shell am start -W -n "$pkg/.$on" | grep -q "Status: ok" || { echo "::error::$on doesn't open the app"; exit 1; }
+  done
+  echo "All ${#icons[@]} app icons switch and open the app"
+else
+  echo "This device has no adb root: skipped switching the app icons"
+fi
 echo "FluidNettest is running (pid $pid) and showing its interface"

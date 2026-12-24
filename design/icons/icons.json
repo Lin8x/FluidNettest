@@ -1,6 +1,6 @@
 {
-  "app": null,
-  "alternates": ["dark", "light", "minimal", "ocean", "forest", "sunset", "violet"],
+  "app": "loupe-network",
+  "alternates": ["dark", "light", "minimal", "ocean", "lagoon", "sunset", "violet"],
   "tiles": {
     "blue": ["#4FB0FF", "#0A6CF0"],
     "green": ["#5FDD7C", "#149A43"],
@@ -11,7 +11,17 @@
     "orange": ["#FFB04D", "#E8650A"],
     "gray": ["#A3ABB8", "#5C6575"]
   },
+  "art": {
+    "empty": ["folder", "sonar", "shield"],
+    "devices": ["router", "laptop", "phone", "printer", "server", "camera", "tv", "board", "plug"]
+  },
   "sections": {
+    "projects": {
+      "home": "blue",
+      "client": "orange",
+      "servers": "indigo",
+      "blank": "gray"
+    },
     "tools": {
       "Wireless": "blue",
       "Traffic": "purple",

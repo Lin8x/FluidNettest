@@ -6,6 +6,8 @@
   import type { ProjectFile, ProjectKind } from "../../core/project";
   import { exportText, openProjectFile, mod } from "../platform";
   import Icon from "../components/Icon.svelte";
+  import Tile from "../components/Tile.svelte";
+  import { PROJECT_COLOR } from "../icons";
 
   let q = $state("");
   let filter = $state<ProjectFilter>("all");
@@ -97,12 +99,12 @@
   {#if !saved.length}
     <div class="card">
       <div class="empty">
-        <Icon name="layers" size={34} />
+        <img src="./art/folder.svg" alt="" width="120" height="120" />
         <p><strong>No projects yet</strong><br />Start a quick test, or make a project for something you'll come back to.</p>
       </div>
       <div class="templates">
         {#each TEMPLATES as [kind, icon, title, text] (kind)}
-          <button class="template" onclick={() => create(kind, title)}><Icon name={icon} size={20} /><strong>{title}</strong><span>{text}</span></button>
+          <button class="template" onclick={() => create(kind, title)}><Tile name={icon} color={PROJECT_COLOR[kind]} size={30} /><strong>{title}</strong><span>{text}</span></button>
         {/each}
       </div>
       <button class="more" onclick={openFile}>Open a project file (.fnt)</button>
@@ -157,7 +159,7 @@
   {@const n = openFindings(p)}
   {@const kind = p.kind ?? "blank"}
   <div class="list-row" role="button" tabindex="0" onclick={() => app.openProject(app.idOf(p))} onkeydown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), app.openProject(app.idOf(p)))} oncontextmenu={(e) => openMenu(e, p)}>
-    <span class="ticon"><Icon name={KIND_ICON[kind]} size={19} /></span>
+    <Tile name={KIND_ICON[kind]} color={PROJECT_COLOR[kind]} />
     <span class="txt">
       <strong>{p.name}{#if p.archived}<span class="muted"> · archived</span>{/if}</strong>
       <span class="sub">{p.client && p.client !== p.name ? `${p.client} · ` : ""}{KIND_LABEL[kind]} · {ago(p.modified)} · <span class="mono">{scopeText(p)}</span></span>
@@ -185,7 +187,7 @@
       <h2 id="np-t">New project</h2>
       <div class="templates">
         {#each TEMPLATES as [kind, icon, title, text] (kind)}
-          <button class="template" onclick={() => create(kind, title)}><Icon name={icon} size={20} /><strong>{title}</strong><span>{text}</span></button>
+          <button class="template" onclick={() => create(kind, title)}><Tile name={icon} color={PROJECT_COLOR[kind]} size={30} /><strong>{title}</strong><span>{text}</span></button>
         {/each}
       </div>
       <div class="actions"><button class="btn" onclick={() => (creating = false)}>Cancel</button></div>
@@ -196,9 +198,8 @@
 <style>
   .templates { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
   .template { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px; border: 0; border-radius: 12px; background: var(--fill); color: inherit; font: inherit; text-align: left; cursor: pointer; }
-  .template :global(svg) { color: var(--accent); }
   .template span { font-size: 12px; color: var(--secondary); }
-  .empty :global(svg) { color: var(--tertiary); }
+  .empty img { display: block; margin: 0 auto; }
   .sort { width: auto; height: 32px; font-size: 13px; }
   .pin { color: var(--secondary); display: grid; }
   .count { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--orange); color: #fff; }

@@ -1,5 +1,6 @@
 mod backup;
 mod discover;
+mod icon;
 mod tools;
 mod update;
 
@@ -37,6 +38,7 @@ pub fn run() {
         .manage(StartupFile(Mutex::new(project_arg(std::env::args()))))
         .invoke_handler(tauri::generate_handler![
             startup_file,
+            icon::set_app_icon,
             tools::tool,
             tools::capture_allow,
             tools::workspace_load,

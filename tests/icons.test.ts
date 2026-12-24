@@ -5,6 +5,7 @@ import { composeIcon, parseIcon, squircle } from "../design/icons/compose.mjs";
 // @ts-expect-error plain JavaScript build script
 import { exportAll, ico, icns } from "../scripts/icons.mjs";
 import { TOOL_GROUPS } from "../src/ui/nav";
+import { deviceArt, iconHost } from "../src/ui/icons";
 
 const dir = "design/icons/app";
 const names = fs.readdirSync(dir).filter((f) => f.endsWith(".svg"));
@@ -52,5 +53,54 @@ describe("icon export", () => {
   it("writes 256 px as 0 in an .ico, as the format asks", () => {
     expect(ico([[256, Buffer.from("x")]])[6]).toBe(0);
     expect(icns(() => Buffer.from("x")).length).toBe(8 + 10 * 9);
+  });
+});
+
+describe("app icon setting", () => {
+  const config = JSON.parse(fs.readFileSync("design/icons/icons.json", "utf8"));
+  const aliases = ["default", ...config.alternates] as string[];
+
+  it("offers the same icons on every platform", () => {
+    const manifest = fs.readFileSync("src-tauri/gen/android/app/src/main/AndroidManifest.xml", "utf8");
+    const kotlin = fs.readFileSync("src-tauri/plugins/fnt-native/android/src/main/java/io/github/lin8x/fluidnettest/fntnative/NativePlugin.kt", "utf8");
+    const swift = fs.readFileSync("ios/FluidNettest/Views/Icons.swift", "utf8");
+    const list = aliases.map((a) => `"${a}"`).join(", ");
+    expect(kotlin).toContain(`listOf(${list})`);
+    expect(swift).toContain(`[${list}]`);
+    for (const a of aliases) {
+      const cap = a[0].toUpperCase() + a.slice(1);
+      expect(manifest).toContain(`android:name=".${a === "default" ? "MainActivity" : `Icon${cap}`}"`);
+      expect(fs.existsSync(`public/icons/app/${a}.png`)).toBe(true);
+      expect(fs.existsSync(`ios/FluidNettest/Assets.xcassets/${a === "default" ? "AppIcon" : `AppIcon-${cap}`}.appiconset/icon-1024.png`)).toBe(true);
+    }
+    expect(manifest.match(/android:enabled="true"/g)).toHaveLength(1);
+  });
+
+  it("uses the same tile colors on iPhone", () => {
+    const swift = fs.readFileSync("ios/FluidNettest/Views/Icons.swift", "utf8");
+    for (const [name, [a, b]] of Object.entries(config.tiles) as [string, string[]][]) expect(swift).toContain(`case .${name}: (0x${a.slice(1)}, 0x${b.slice(1)})`);
+  });
+
+  it("ships files that match the sources", () => {
+    const files = exportAll(read(`${config.app}.svg`)) as [string, Buffer | string][];
+    const stale = files.filter(([p, d]) => !fs.existsSync(p) || !fs.readFileSync(p).equals(Buffer.from(d as string)));
+    expect(stale.map(([p]) => p), "run ./scripts/icons.sh").toEqual([]);
+  }, 60_000);
+
+  it("knows the picture for each kind of device the engine names", () => {
+    const engine = fs.readFileSync("crates/fnt-core/src/discover.rs", "utf8");
+    for (const kind of ["Printer", "Router or network gear", "Raspberry Pi", "Computer", "NAS", "Hypervisor", "Phone or tablet", "Media / TV", "Smart home / IoT"]) {
+      expect(engine).toContain(`"${kind}"`);
+      expect(fs.existsSync(`public/art/${deviceArt({ kind })?.art}.svg`), kind).toBe(true);
+    }
+    expect(deviceArt({ kind: "" })).toBeNull();
+  });
+
+  it("names the platform it runs on", () => {
+    expect(iconHost("X11; Linux", true, true)).toBe("android");
+    expect(iconHost("Macintosh; Intel Mac OS X", true, false)).toBe("mac");
+    expect(iconHost("Windows NT 10.0", true, false)).toBe("windows");
+    expect(iconHost("X11; Linux x86_64", true, false)).toBe("linux");
+    expect(iconHost("Windows NT 10.0", false, false)).toBe("web");
   });
 });

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Resvg } from "@resvg/resvg-js";
-import { VARIANTS, composeIcon, monoIcon, parseIcon } from "../design/icons/compose.mjs";
+import { VARIANTS, composeIcon, monoIcon, objectArt, parseIcon } from "../design/icons/compose.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = path.join(ROOT, "design/icons");
@@ -84,14 +84,19 @@ export function exportAll(source, alternates = config.alternates) {
   const R = "src-tauri/gen/android/app/src/main/res";
   const adaptive = (v) => {
     const n = v === "default" ? "ic_launcher" : `ic_launcher_${v}`;
+    // Most alternates only change the background, so they share the default's foreground.
+    const front = (variant) => composeIcon(icon, { shape: "object", variant, scale: 2 / 3 });
+    const layer = (svg) => svg.slice(svg.indexOf("</defs>"));
+    const own = v === "default" || layer(front(v)) !== layer(front("default"));
+    const f = own ? n : "ic_launcher";
     for (const [d, k] of [["mdpi", 1], ["hdpi", 1.5], ["xhdpi", 2], ["xxhdpi", 3], ["xxxhdpi", 4]]) {
-      put(`${R}/mipmap-${d}/${n}_foreground.png`, png(composeIcon(icon, { shape: "object", variant: v, scale: 2 / 3 }), 108 * k));
+      if (own) put(`${R}/mipmap-${d}/${n}_foreground.png`, png(front(v), 108 * k));
       put(`${R}/mipmap-${d}/${n}_background.png`, png(composeIcon(icon, { shape: "background", variant: v }), 108 * k));
       if (v === "default") put(`${R}/mipmap-${d}/ic_launcher_monochrome.png`, png(monoIcon(icon, { scale: 2 / 3 }), 108 * k));
       put(`${R}/mipmap-${d}/${n}.png`, png(composeIcon(icon, { variant: v }), 48 * k));
       put(`${R}/mipmap-${d}/${n}_round.png`, png(composeIcon(icon, { shape: "circle", variant: v }), 48 * k));
     }
-    const xml = `<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n    <background android:drawable="@mipmap/${n}_background" />\n    <foreground android:drawable="@mipmap/${n}_foreground" />\n    <monochrome android:drawable="@mipmap/ic_launcher_monochrome" />\n</adaptive-icon>\n`;
+    const xml = `<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n    <background android:drawable="@mipmap/${n}_background" />\n    <foreground android:drawable="@mipmap/${f}_foreground" />\n    <monochrome android:drawable="@mipmap/ic_launcher_monochrome" />\n</adaptive-icon>\n`;
     put(`${R}/mipmap-anydpi-v26/${n}.xml`, xml);
     put(`${R}/mipmap-anydpi-v26/${n}_round.xml`, xml);
   };
@@ -100,14 +105,25 @@ export function exportAll(source, alternates = config.alternates) {
 
   // iOS and iPadOS: the system rounds the corners and adds the dark background itself
   const X = "ios/FluidNettest/Assets.xcassets";
+  const info = { author: "xcode", version: 1 };
+  const json = (o) => JSON.stringify(o, null, 2) + "\n";
   const look = (value) => ({ appearances: [{ appearance: "luminosity", value }] });
   for (const v of ["default", ...alternates]) {
     const set = `${X}/${v === "default" ? "AppIcon" : `AppIcon-${cap(v)}`}.appiconset`;
     const one = (filename, extra = {}) => ({ ...extra, filename, idiom: "universal", platform: "ios", size: "1024x1024" });
     put(`${set}/icon-1024.png`, png(composeIcon(icon, { shape: "full", variant: v }), 1024));
-    put(`${set}/icon-1024-dark.png`, png(composeIcon(icon, { shape: "object", variant: v === "minimal" ? v : "default", bg: ["#4A4F5A", "#121419"] }), 1024));
-    put(`${set}/icon-1024-tinted.png`, png(monoIcon(icon, { color: "#FFFFFF" }).replace("<g ", '<rect width="1024" height="1024" fill="#000000"/><g '), 1024));
-    put(`${set}/Contents.json`, JSON.stringify({ images: [one("icon-1024.png"), one("icon-1024-dark.png", look("dark")), one("icon-1024-tinted.png", look("tinted"))], info: { author: "xcode", version: 1 } }, null, 2) + "\n");
+    const images = [one("icon-1024.png")];
+    // Only the default follows Dark Mode: a color someone picked should stay that color.
+    if (v === "default") {
+      put(`${set}/icon-1024-dark.png`, png(composeIcon(icon, { shape: "object", bg: ["#4A4F5A", "#121419"] }), 1024));
+      images.push(one("icon-1024-dark.png", look("dark")));
+      put(`${set}/icon-1024-tinted.png`, png(monoIcon(icon, { color: "#FFFFFF" }).replace("<g ", '<rect width="1024" height="1024" fill="#000000"/><g '), 1024));
+      images.push(one("icon-1024-tinted.png", look("tinted")));
+    }
+    put(`${set}/Contents.json`, json({ images, info }));
+    // The picker's pictures: an app can't show its own icon sets.
+    put(`${X}/IconPreview-${v}.imageset/icon.png`, app(192, { variant: v }));
+    put(`${X}/IconPreview-${v}.imageset/Contents.json`, json({ images: [{ filename: "icon.png", idiom: "universal" }], info }));
   }
 
   // Web and PWA
@@ -119,9 +135,19 @@ export function exportAll(source, alternates = config.alternates) {
   put("public/icons/apple-touch-icon.png", png(composeIcon(icon, { shape: "full" }), 180));
   for (const v of ["default", ...alternates]) put(`public/icons/app/${v}.png`, app(256, { variant: v }));
 
+  // The desktop apps switch the dock and window icon to these.
+  for (const v of ["default", ...alternates]) put(`src-tauri/icons/app/${v}.png`, app(512, { variant: v }));
+
+  // Avatars and empty states
+  for (const n of [...new Set([...config.art.empty, ...config.art.devices])]) {
+    const at = ["objects", "app"].map((d) => path.join(SRC, d, `${n}.svg`)).find((p) => fs.existsSync(p));
+    put(`public/art/${n}.svg`, objectArt(read(at), 256));
+  }
+
   // Stores and social
   put("docs/images/store/google-play-512.png", png(composeIcon(icon, { shape: "full" }), 512));
   put("docs/images/store/app-store-1024.png", png(composeIcon(icon, { shape: "full" }), 1024));
+  put("docs/images/banner.svg", wide(icon, 960, 240, 200));
   put("docs/images/store/social-1280x640.png", png(wide(icon, 1280, 640, 400), 1280));
   return files;
 }

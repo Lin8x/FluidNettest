@@ -40,6 +40,7 @@ struct SettingsView: View {
                 } footer: {
                     Text("AltStore and SideStore install the unsigned app with your own Apple ID and update it from the source.")
                 }
+                AppIconSection()
                 Section("Privacy") {
                     Text("Everything stays on this iPhone. No account, no telemetry, no crash reports. Your engagement is stored with iOS data protection and only leaves the device when you export it.")
                         .font(.footnote)

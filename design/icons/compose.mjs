@@ -11,7 +11,7 @@ const VARIANTS = [
   { id: "light", name: "Light", bg: ["#F7F9FB", "#C2CBD7"] },
   { id: "minimal", name: "Minimal", bg: null, mono: true },
   { id: "ocean", name: "Ocean", bg: ["#5CC8FF", "#0A57D0"] },
-  { id: "forest", name: "Forest", bg: ["#7BE08B", "#0B7A4B"] },
+  { id: "lagoon", name: "Lagoon", bg: ["#5FE3D3", "#0B7C86"] },
   { id: "sunset", name: "Sunset", bg: ["#FFB25E", "#E23D5B"] },
   { id: "violet", name: "Violet", bg: ["#C08BFF", "#5B2BD0"] },
 ];
@@ -105,6 +105,14 @@ function composeIcon(source, { shape = "mac", variant = "default", detail = "ful
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="${size}" height="${size}"><defs>${defs}${shared}</defs>${body}</svg>`;
 }
 
+/** An avatar or empty-state picture: only the object and its shadow, no background. */
+function objectArt(source, size = 512) {
+  const object = source.match(/<g id="object">([\s\S]*?)<\/g><!-- \/object -->/)?.[1];
+  if (!object) throw new Error('the source has no "object" layer');
+  const defs = source.match(/<defs>([\s\S]*?)<\/defs>/)?.[1].trim() ?? "";
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="${size}" height="${size}"><defs>${defs}<filter id="fx-lift" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="22" stdDeviation="20" flood-color="#000000" flood-opacity=".34"/></filter></defs><g filter="url(#fx-lift)">${object.trim()}</g></svg>`;
+}
+
 /** The one-color version, for themed (Android), tinted (iOS) and symbolic (Linux) icons. */
 function monoIcon(source, { color = "#000000", scale = 1, size = 1024 } = {}) {
   const p = typeof source === "string" ? parseIcon(source) : source;
@@ -112,4 +120,4 @@ function monoIcon(source, { color = "#000000", scale = 1, size = 1024 } = {}) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="${size}" height="${size}"><g fill="${color}"${t}>${p.mono.replaceAll("#000", color)}</g></svg>`;
 }
 
-export { GRID, VARIANTS, squircle, parseIcon, composeIcon, monoIcon };
+export { GRID, VARIANTS, squircle, parseIcon, composeIcon, monoIcon, objectArt };

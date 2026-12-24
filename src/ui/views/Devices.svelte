@@ -5,6 +5,7 @@
   import { RISKY } from "../nav";
   import Where from "../tools/Where.svelte";
   import Icon from "../components/Icon.svelte";
+  import DeviceAvatar from "../components/DeviceAvatar.svelte";
   import { discoverState, findDevices, scanTarget } from "../netactions.svelte";
 
   let range = $state(app.devices?.range ?? app.net?.cidr ?? "");
@@ -42,6 +43,7 @@
     <section class="card flush">
       {#each shown as d (d.ip)}
         <div class="dev">
+          <DeviceAvatar device={d} />
           <div class="dev-main">
             <strong>{d.hostname || d.kind || d.ip}{#if d.ip === app.net?.local_ip} <span class="muted">(this device)</span>{/if}{#if d.ip === app.net?.gateway} <span class="muted">(gateway)</span>{/if}</strong>
             <span class="muted small"><span class="mono">{d.ip}</span>{d.kind && d.hostname ? ` · ${d.kind}` : ""}{d.vendor ? ` · ${d.vendor}` : ""}{d.mac ? ` · ` : ""}<span class="mono">{d.mac}</span></span>
@@ -61,12 +63,13 @@
     </section>
     <p class="muted small">MAC addresses come from the system's neighbour table, which Android 10+ and iOS keep private. Run discovery from the desktop app or the Agent to see them.</p>
   {:else if !discoverState.busy}
-    <div class="empty">Leave the range empty to scan the network this device is on.</div>
+    <div class="empty"><img class="art" src="./art/sonar.svg" alt="" width="120" height="120" />Leave the range empty to scan the network this device is on.</div>
   {/if}
 </div>
 
 <style>
   .flush { padding: 0; overflow: hidden; }
+  .art { display: block; margin: 0 auto 6px; }
   .dev { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 16px; border-bottom: 0.5px solid var(--separator); }
   .dev-main { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
   .dev-main strong { font-size: 15px; }

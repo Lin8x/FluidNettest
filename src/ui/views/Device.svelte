@@ -8,6 +8,7 @@
   import { isIOS, isMobileApp } from "../mobile";
   import { RISKY } from "../nav";
   import Icon from "../components/Icon.svelte";
+  import DeviceAvatar from "../components/DeviceAvatar.svelte";
   import DeviceSheet from "../components/DeviceSheet.svelte";
   import { scanTarget } from "../netactions.svelte";
 
@@ -112,6 +113,7 @@
 {:else}
   <div class="page">
     <div class="head">
+      <DeviceAvatar device={d} size={56} />
       <div class="titles">
         <h1>{displayName(d)}</h1>
         <span class="muted">{d.kind || "Unknown kind"}{d.vendor ? ` · ${d.vendor}` : ""}{#if d.label && d.hostname} · hostname <span class="mono">{d.hostname}</span>{/if}</span>

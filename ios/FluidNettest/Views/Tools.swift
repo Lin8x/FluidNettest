@@ -5,39 +5,39 @@ struct ToolkitView: View {
         NavigationStack {
             List {
                 Section {
-                    NavigationLink { BluetoothTool() } label: { Label("Bluetooth scanner", systemImage: "dot.radiowaves.right") }
-                    NavigationLink { RulerTool() } label: { Label("AR ruler", systemImage: "ruler") }
+                    NavigationLink { BluetoothTool() } label: { TileLabel("Bluetooth scanner", "dot.radiowaves.right", .blue) }
+                    NavigationLink { RulerTool() } label: { TileLabel("AR ruler", "ruler", .orange) }
                 } header: {
                     Text("Wireless")
                 } footer: {
                     Text("Wi-Fi survey and channel advice are in the Android, desktop and web apps: iPhones don't let apps list nearby Wi-Fi networks.")
                 }
                 Section("Traffic") {
-                    NavigationLink { SpeedTool() } label: { Label("Speed test", systemImage: "speedometer") }
-                    NavigationLink { LeakTool() } label: { Label("VPN and DNS leak test", systemImage: "lock.trianglebadge.exclamationmark") }
+                    NavigationLink { SpeedTool() } label: { TileLabel("Speed test", "speedometer", .purple) }
+                    NavigationLink { LeakTool() } label: { TileLabel("VPN and DNS leak test", "lock.trianglebadge.exclamationmark", .purple) }
                 }
                 Section("Reachability") {
-                    NavigationLink { PingTool() } label: { Label("Ping (TCP)", systemImage: "dot.radiowaves.left.and.right") }
-                    NavigationLink { TraceTool() } label: { Label("Traceroute", systemImage: "point.topleft.down.to.point.bottomright.curvepath") }
-                    NavigationLink { PortsTool() } label: { Label("Port scan", systemImage: "list.bullet.rectangle") }
+                    NavigationLink { PingTool() } label: { TileLabel("Ping (TCP)", "dot.radiowaves.left.and.right", .green) }
+                    NavigationLink { TraceTool() } label: { TileLabel("Traceroute", "point.topleft.down.to.point.bottomright.curvepath", .green) }
+                    NavigationLink { PortsTool() } label: { TileLabel("Port scan", "list.bullet.rectangle", .green) }
                 }
                 Section("Weaknesses") {
-                    NavigationLink { VulnTool() } label: { Label("Known vulnerabilities", systemImage: "ant") }
-                    NavigationLink { DefCredsTool() } label: { Label("Default passwords", systemImage: "key") }
-                    NavigationLink { BreachTool() } label: { Label("Password breach check", systemImage: "person.badge.key") }
+                    NavigationLink { VulnTool() } label: { TileLabel("Known vulnerabilities", "ant", .red) }
+                    NavigationLink { DefCredsTool() } label: { TileLabel("Default passwords", "key", .red) }
+                    NavigationLink { BreachTool() } label: { TileLabel("Password breach check", "person.badge.key", .red) }
                 }
                 Section("Services") {
-                    NavigationLink { TlsTool() } label: { Label("TLS and certificate", systemImage: "lock.shield") }
-                    NavigationLink { WebTool() } label: { Label("Website security review", systemImage: "globe") }
-                    NavigationLink { HttpTool() } label: { Label("HTTP request", systemImage: "arrow.left.arrow.right") }
+                    NavigationLink { TlsTool() } label: { TileLabel("TLS and certificate", "lock.shield", .teal) }
+                    NavigationLink { WebTool() } label: { TileLabel("Website security review", "globe", .teal) }
+                    NavigationLink { HttpTool() } label: { TileLabel("HTTP request", "arrow.left.arrow.right", .teal) }
                 }
                 Section("Names") {
-                    NavigationLink { DnsTool() } label: { Label("DNS lookup", systemImage: "text.magnifyingglass") }
-                    NavigationLink { DomainTool() } label: { Label("Domain and email security", systemImage: "envelope.badge.shield.half.filled") }
-                    NavigationLink { RdapTool() } label: { Label("Whois / RDAP", systemImage: "person.text.rectangle") }
+                    NavigationLink { DnsTool() } label: { TileLabel("DNS lookup", "text.magnifyingglass", .indigo) }
+                    NavigationLink { DomainTool() } label: { TileLabel("Domain and email security", "envelope.badge.shield.half.filled", .indigo) }
+                    NavigationLink { RdapTool() } label: { TileLabel("Whois / RDAP", "person.text.rectangle", .indigo) }
                 }
                 Section("Calculators") {
-                    NavigationLink { SubnetTool() } label: { Label("Subnet calculator", systemImage: "number") }
+                    NavigationLink { SubnetTool() } label: { TileLabel("Subnet calculator", "number", .orange) }
                 }
             }
             .navigationTitle("Toolkit")
