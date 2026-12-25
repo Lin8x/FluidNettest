@@ -6,6 +6,11 @@ All notable changes to FluidNettest are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-25
+
+### Fixed
+- Projects, settings and saved passwords are saved on Android again
+
 ## [0.7.1] - 2026-12-24
 
 ### Changed
