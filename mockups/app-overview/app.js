@@ -117,6 +117,7 @@ const LAB_NET = "192.168.60.0/24";
   ["192.168.60.31", "old-camera", "Camera", "Owlwatch", [23, 80, 554]],
   ["192.168.60.44", "", "", "", [443, 8080]],
 ].forEach(([ip, name, kind, vendor, ports]) => DEVICES.push({ ip, name, kind, vendor, mac: "", ports, svc: [], lab: true }));
+HOSTS.push({ id: "build", name: "build-runner", address: "192.168.60.5", user: "ci", port: 22, auth: "key", tags: ["lab"], fp: "SHA256:Lw2k…8Qz" });
 SERVICES[2222] = "SSH (alt port)";
 BANNERS[2222] = "SSH-2.0-OpenSSH_9.2p1";
 HOSTS.forEach((h) => (h.ip = h.address === "vps.example.net" ? "198.51.100.20" : h.address));
@@ -826,16 +827,17 @@ function computeRun() {
   hosts.forEach((h) => presetPorts(S.scan.preset, h.ports).forEach((port) => rows.push({ host: h.label || h.name || h.ip, ip: h.ip, port })));
   return { target: S.scan.target, preset: PRESETS.find((p) => p.id === S.scan.preset).title, rows, hosts: new Set(rows.map((r) => r.host)).size, at: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) };
 }
-const isSavedHost = (ip) => projDevices().some((d) => d.ip === ip);
+// Saved means it's in the project's devices and has a login entry.
+const isSavedHost = (ip) => projDevices().some((d) => d.ip === ip && loginOf(d));
 const hostsOf = (run) => [...new Set(run.rows.map((r) => r.ip))];
 const nHosts = (n) => `${n} host${n === 1 ? "" : "s"}`;
 /** Saves every host in the results into the project at once; says so once they're all in. */
 function saveAllCard(run) {
-  const all = hostsOf(run), fresh = all.filter((ip) => !isSavedHost(ip)), have = all.length - fresh.length;
+  const all = hostsOf(run), fresh = all.filter((ip) => !isSavedHost(ip));
   const undo = S.lastSaved && S.lastSaved.run === run && S.lastSaved.project === S.project ? S.lastSaved.ips.length : 0;
   if (!fresh.length)
-    return `<div class="card save-all done" role="status"><span class="saved-tick">${ic("check")}</span><span class="grow"><strong>${all.length === 1 ? "This host is" : `All ${nHosts(all.length)} are`} saved in ${esc(proj().name)}</strong><span class="muted small">${undo ? `${undo} added just now. ` : ""}Find them under Devices on Overview.</span></span><span class="row-btns">${undo ? `<button class="btn sm plain" data-act="undoSaveFound">Undo</button>` : ""}<button class="btn sm" data-act="go" data-v="overview" data-tab="1">See devices</button></span></div>`;
-  return `<div class="card save-all"><span class="grow"><strong>${nHosts(fresh.length)} not in ${esc(proj().name)} yet</strong><span class="muted small">Saves the name, address and open ports.${have ? ` ${have} already saved ${have === 1 ? "keeps its" : "keep their"} name and notes.` : ""}</span></span><button class="btn primary" data-act="saveFound">${ic("plus")} ${fresh.length === 1 ? "Save host" : `Save all ${nHosts(fresh.length)}`}</button></div>`;
+    return `<div class="card save-all done" role="status"><span class="saved-tick">${ic("check")}</span><span class="grow"><strong>${all.length === 1 ? "This host is" : `All ${nHosts(all.length)} are`} saved in ${esc(proj().name)}</strong><span class="muted small">${undo ? `${undo} added just now. ` : ""}Find ${all.length === 1 ? "it" : "them"} under Devices on Overview.</span></span><span class="row-btns">${undo ? `<button class="btn sm plain" data-act="undoSaveFound">Undo</button>` : ""}<button class="btn sm" data-act="go" data-v="overview" data-tab="1">See devices</button></span></div>`;
+  return `<div class="card save-all"><span class="grow"><strong>${nHosts(fresh.length)} not saved in ${esc(proj().name)} yet</strong><span class="muted small">Adds ${fresh.length === 1 ? "it" : "them"} to Devices with the open ports, and a login entry to fill in later. Devices you already have keep their name and notes.</span></span><button class="btn primary" data-act="saveFound">${ic("plus")} ${fresh.length === 1 ? "Save host" : `Save all ${nHosts(fresh.length)}`}</button></div>`;
 }
 function scanResults(run) {
   const risky = run.rows.filter((r) => RISKY[r.port]);
@@ -1331,7 +1333,7 @@ function appHtml() {
 function helpHtml() {
   return `<aside class="mk-help"><h3>Draft 8: save all hosts after a scan</h3><ul>
   <li>Open <b>Homelab</b>, then <b>Scan</b>. Pick <b>Lab network</b>, start the scan and confirm it's yours. Six hosts turn up, one of them already saved.</li>
-  <li><b>Save all 5 hosts</b> puts the rest in the project in one tap, with their names and open ports. <b>Undo</b> takes them out again, <b>See devices</b> shows them on Overview.</li>
+  <li><b>Save all 5 hosts</b> puts the rest in the project in one tap, with their open ports and a login entry each to fill in later. <b>Undo</b> takes them out again, <b>See devices</b> shows them on Overview.</li>
   <li><b>Save</b> next to a host still saves just that one.</li></ul>
   <h3 style="margin-top:10px">Draft 7: Wi‑Fi, and five tabs</h3><ul>
   <li><b>Five tabs</b>: Overview, Scan, Tools, Intel, Findings. Scan is the one tool you use every time, so it keeps a tab.</li>
@@ -2530,15 +2532,19 @@ const ACT = {
   scanTarget: (d) => { S.sheet = null; S.scan.target = d.t; S.scan.status = "idle"; go("scan", null, { tab: 1 }); },
   saveFound: (d) => {
     const run = S.scan.run, ips = (d.t ? [d.t] : hostsOf(run)).filter((ip) => !isSavedHost(ip));
-    savedHere().push(...ips);
+    const newDevs = ips.filter((ip) => !projDevices().some((x) => x.ip === ip));
+    savedHere().push(...newDevs);
+    const logins = ips.map((ip) => DEVICES.find((x) => x.ip === ip)).filter((x) => x && !loginOf(x)).map((x) => ({ id: "s" + x.ip, name: x.label || x.name || x.ip, address: x.ip, ip: x.ip, user: "", port: 22, auth: "password", tags: [], fp: "" }));
+    HOSTS.push(...logins);
     // Undo covers everything saved from these results.
-    const before = S.lastSaved && S.lastSaved.run === run && S.lastSaved.project === S.project ? S.lastSaved.ips : [];
-    S.lastSaved = { run, project: S.project, ips: [...before, ...ips] };
+    const before = S.lastSaved && S.lastSaved.run === run && S.lastSaved.project === S.project ? S.lastSaved : { ips: [], devs: [], logins: [] };
+    S.lastSaved = { run, project: S.project, ips: [...before.ips, ...ips], devs: [...before.devs, ...newDevs], logins: [...before.logins, ...logins] };
     toast(`Saved ${nHosts(ips.length)} to ${proj().name}`, "success");
   },
   undoSaveFound: () => {
-    const { ips } = S.lastSaved;
-    S.saved[S.project] = savedHere().filter((ip) => !ips.includes(ip));
+    const { ips, devs, logins } = S.lastSaved;
+    S.saved[S.project] = savedHere().filter((ip) => !devs.includes(ip));
+    logins.forEach((h) => { const i = HOSTS.indexOf(h); if (i >= 0) HOSTS.splice(i, 1); });
     S.lastSaved = null;
     toast(`Removed ${nHosts(ips.length)} again`);
   },
