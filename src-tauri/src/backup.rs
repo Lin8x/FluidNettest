@@ -18,11 +18,7 @@ fn err<E: std::fmt::Display>(what: &str) -> impl Fn(E) -> String + '_ {
 // ------------------------------------------------------------------ secrets
 
 fn secrets_path() -> Res<PathBuf> {
-    let dir = dirs::config_dir()
-        .ok_or("No configuration folder on this system")?
-        .join("io.github.lin8x.fluidnettest");
-    std::fs::create_dir_all(&dir).map_err(err("Creating the settings folder"))?;
-    Ok(dir.join("secrets.json"))
+    Ok(crate::storage::settings_folder()?.join("secrets.json"))
 }
 
 /// What the last load said that the user should know (a key that's gone, for example).

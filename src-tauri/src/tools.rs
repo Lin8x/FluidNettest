@@ -137,11 +137,7 @@ fn with_mobile_network(app: &AppHandle, mut out: serde_json::Value) -> serde_jso
 // ------------------------------------------------------------------ workspace
 
 fn workspace_path() -> Res<std::path::PathBuf> {
-    let dir = dirs::data_dir()
-        .ok_or("No data folder on this system")?
-        .join("io.github.lin8x.fluidnettest");
-    std::fs::create_dir_all(&dir).map_err(|e| format!("Creating the data folder: {e}"))?;
-    Ok(dir.join("workspace.json"))
+    Ok(crate::storage::data_folder()?.join("workspace.json"))
 }
 
 /// The workspace (engagements, hosts, findings, notes), sealed with its own data key under the

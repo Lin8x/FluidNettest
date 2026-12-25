@@ -62,8 +62,9 @@ The Argon2id settings are this device's (see Backups) and are stored next to eac
 
 - **Desktop:** SSH passwords and keys and the workspace are sealed with a key kept in the OS
   keychain (macOS Keychain, Windows Credential Manager, Secret Service on Linux).
-- **Android:** stored in the app's private storage, sealed with a key in a private file. Moving
-  that key into the Android Keystore is planned.
+- **Android:** stored in the app's private storage, which other apps can't read, and left out of
+  Google backups and phone-to-phone transfers. The files themselves are encrypted only while the
+  app lock is on; a key in the Android Keystore is planned.
 - **Browser:** sealed with a non-extractable WebCrypto key kept in IndexedDB.
 - **iPhone:** stored with iOS data protection (unreadable while the device is locked).
 

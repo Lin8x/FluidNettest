@@ -1,6 +1,7 @@
 mod backup;
 mod discover;
 mod icon;
+mod storage;
 mod tools;
 mod update;
 
@@ -86,6 +87,10 @@ pub fn run() {
     #[cfg(mobile)]
     let builder = builder.setup(|app| {
         use tauri_plugin_fnt_native::NativeExt;
+        #[cfg(target_os = "android")]
+        if let Err(e) = storage::init_android(app) {
+            eprintln!("{e}"); // saving then says why it can't
+        }
         update::set_mobile_source(&app.native().install_source().unwrap_or_default());
         Ok(())
     });

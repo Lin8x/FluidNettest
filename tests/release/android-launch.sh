@@ -36,7 +36,13 @@ if adb root >/dev/null 2>&1 && adb wait-for-device && [[ "$(adb shell id -u | tr
     adb shell am start -W -n "$pkg/.$on" | grep -q "Status: ok" || { echo "::error::$on doesn't open the app"; exit 1; }
   done
   echo "All ${#icons[@]} app icons switch and open the app"
+  # The app makes its private data folder when it starts. Without it nothing can be saved.
+  data="/data/data/$pkg/no_backup/$pkg"
+  adb shell "[ -d $data ]" || { echo "::error::the app has no data folder ($data), so it can't save anything"; exit 1; }
+  owner="$(adb shell stat -c %U "$data" | tr -d '\r')"
+  [[ "$owner" == u0_a* ]] || { echo "::error::$data belongs to ${owner:-nobody}, not the app"; exit 1; }
+  echo "The app's data folder is ready"
 else
-  echo "This device has no adb root: skipped switching the app icons"
+  echo "This device has no adb root: skipped switching the app icons and the data folder check"
 fi
 echo "FluidNettest is running (pid $pid) and showing its interface"
