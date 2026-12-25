@@ -26,13 +26,15 @@ echo "::group::screenshot (base64 PNG)"; base64 -w0 screen.png; echo; echo "::en
 python3 "$(dirname "$0")/screen-check.py" screen.png || { echo "::error::FluidNettest opened but its interface didn't render (blank screen)"; exit 1; }
 # A project made in the app must still be there after the app is closed and opened again.
 ui() { python3 "$(dirname "$0")/android-ui.py" "$@"; }
+show() { adb exec-out screencap -p > screen.png; adb logcat -d > logcat.txt; echo "::group::screenshot (base64 PNG)"; base64 -w0 screen.png; echo; echo "::endgroup::"; echo "::error::$1"; exit 1; }
 if ui wait "No projects yet" 20; then
-  ui tap "Blank" && ui wait "New project: Blank" 20 && adb shell input text KeepMe && sleep 1 && ui tap "OK" && ui wait "KeepMe" 20 \
-    || { adb exec-out screencap -p > screen.png; echo "::error::couldn't make a project"; exit 1; }
+  # The first template: it's on screen on the smallest phones too. Enter confirms the name.
+  ui tap "My home network" && ui wait "New project:" 20 && adb shell input text KeepMe && sleep 1 \
+    && adb shell input keyevent KEYCODE_ENTER && ui wait "Find devices" 20 || show "couldn't make a project"
   sleep 3
   adb shell am force-stop "$pkg"
   adb shell am start -W -n "$pkg/.MainActivity"
-  ui wait "KeepMe" 60 || { adb exec-out screencap -p > screen.png; adb logcat -d > logcat.txt; echo "::error::the project was gone after closing and reopening the app"; exit 1; }
+  ui wait "KeepMe" 60 || show "the project was gone after closing and reopening the app"
   echo "A project is still there after closing and reopening the app"
   pid="$(adb shell pidof "$pkg" | tr -d '\r')"
 else
