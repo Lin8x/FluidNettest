@@ -136,6 +136,12 @@
   onMount(() => {
     window.addEventListener("popstate", fromHash);
     lockUi.onUnlock = () => void (app.loaded ? app.dirty && app.save() : app.load());
+    // Phones close background apps without warning, so save on the way out. This comes before the
+    // lock, which would hold the save back.
+    const onHide = () => {
+      if (document.visibilityState === "hidden" && app.dirty) void app.save();
+    };
+    document.addEventListener("visibilitychange", onHide);
     lockUi.wire();
     void app.load();
 
@@ -196,6 +202,7 @@
       backupManager.stop();
       clearInterval(timer);
       window.removeEventListener("beforeunload", beforeUnload);
+      document.removeEventListener("visibilitychange", onHide);
       window.removeEventListener("popstate", fromHash);
     };
   });

@@ -24,6 +24,20 @@ grep -q "$pkg" <<<"$focus" || { echo "::error::FluidNettest has no focused windo
 grep -E "chromium|Console" logcat.txt | grep -iE "uncaught|SyntaxError|TypeError" | head -20
 echo "::group::screenshot (base64 PNG)"; base64 -w0 screen.png; echo; echo "::endgroup::"
 python3 "$(dirname "$0")/screen-check.py" screen.png || { echo "::error::FluidNettest opened but its interface didn't render (blank screen)"; exit 1; }
+# A project made in the app must still be there after the app is closed and opened again.
+ui() { python3 "$(dirname "$0")/android-ui.py" "$@"; }
+if ui wait "No projects yet" 20; then
+  ui tap "Blank" && ui wait "New project: Blank" 20 && adb shell input text KeepMe && sleep 1 && ui tap "OK" && ui wait "KeepMe" 20 \
+    || { adb exec-out screencap -p > screen.png; echo "::error::couldn't make a project"; exit 1; }
+  sleep 3
+  adb shell am force-stop "$pkg"
+  adb shell am start -W -n "$pkg/.MainActivity"
+  ui wait "KeepMe" 60 || { adb exec-out screencap -p > screen.png; adb logcat -d > logcat.txt; echo "::error::the project was gone after closing and reopening the app"; exit 1; }
+  echo "A project is still there after closing and reopening the app"
+  pid="$(adb shell pidof "$pkg" | tr -d '\r')"
+else
+  echo "::warning::The Projects screen isn't readable here (an old WebView): skipped the saving test"
+fi
 # Settings > App icon switches launcher aliases. Turn each one on the way the app does, and check
 # that the launcher then finds exactly that one and that it opens the app.
 if adb root >/dev/null 2>&1 && adb wait-for-device && [[ "$(adb shell id -u | tr -d '\r')" == 0 ]]; then
