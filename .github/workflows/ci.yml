@@ -165,7 +165,8 @@ jobs:
 
   ios:
     name: iOS (.ipa and Xcode project)
-    runs-on: macos-latest
+    # Intel, like the release build: the Apple-silicon pool keeps cancelling jobs for lack of capacity.
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v7
@@ -182,7 +183,15 @@ jobs:
       - run: ./scripts/ios.sh ipa
       - run: ./scripts/ios.sh xcode
       - name: The Xcode zip builds with Xcode alone (signing disabled)
-        run: ./scripts/ios.sh check-xcode
+        run: |
+          if [[ "$(uname -m)" == arm64 ]]; then ./scripts/ios.sh check-xcode; exit 0; fi
+          tmp="$(mktemp -d)"
+          unzip -q release/FluidNettest-iOS-Xcode.zip -d "$tmp"
+          for sdk in iphoneos iphonesimulator; do
+            xcodebuild -project "$tmp/FluidNettest-iOS-Xcode/FluidNettest.xcodeproj" -scheme FluidNettest -configuration Debug -sdk "$sdk" \
+              -derivedDataPath "$tmp/dd-$sdk" CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=NO build -quiet
+            echo "The Xcode zip builds for $sdk with signing disabled"
+          done
       - uses: actions/upload-artifact@v7
         with:
           name: ios
