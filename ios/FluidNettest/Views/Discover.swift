@@ -17,6 +17,7 @@ struct DiscoverView: View {
             } output: { r in
                 let devices = r.arr("devices")
                 Section("\(devices.count) devices · \(r.str("scanned")) addresses checked") {
+                    if !devices.isEmpty { SaveAllHosts(found: devices.map(HostRec.init(found:))) }
                     if devices.isEmpty { Text("Nothing answered.").foregroundStyle(.secondary) }
                     ForEach(Array(devices.enumerated()), id: \.offset) { _, d in
                         DeviceRow(d: d)
@@ -51,10 +52,48 @@ private struct DeviceRow: View {
         .swipeActions {
             Button(saved ? "Saved" : "Save host") {
                 guard !saved else { return }
-                store.engagement.hosts.append(HostRec(id: UUID().uuidString, name: d.str("hostname").isEmpty ? d.str("ip") : d.str("hostname"), address: d.str("ip"), mac: d.str("mac").isEmpty ? nil : d.str("mac")))
-                store.touch()
+                store.saveHosts([HostRec(found: d)])
             }
             .tint(.accentColor)
+        }
+    }
+}
+
+extension HostRec {
+    /// A login entry for a device found by Discover, to fill in later.
+    init(found d: J) {
+        let name = d.str("hostname")
+        self.init(id: UUID().uuidString, name: name.isEmpty ? d.str("ip") : name, address: d.str("ip"), mac: d.str("mac").isEmpty ? nil : d.str("mac"))
+    }
+}
+
+/// Saves every host a scan found to the engagement in one tap, with Undo.
+struct SaveAllHosts: View {
+    let found: [HostRec]
+    @EnvironmentObject private var store: Store
+    @State private var added: [String] = []
+
+    var body: some View {
+        let count = store.unsaved(found).count
+        if count > 0 {
+            Button {
+                added += store.saveHosts(found)
+            } label: {
+                Label(count == 1 ? "Save 1 host" : "Save all \(count) hosts", systemImage: "plus")
+            }
+        } else {
+            HStack {
+                Label(found.count == 1 ? "This host is saved" : "All \(found.count) hosts are saved", systemImage: "checkmark")
+                    .foregroundStyle(.secondary)
+                Spacer()
+                if !added.isEmpty {
+                    Button("Undo") {
+                        store.removeUnfilledHosts(added)
+                        added = []
+                    }
+                    .buttonStyle(.borderless)
+                }
+            }
         }
     }
 }

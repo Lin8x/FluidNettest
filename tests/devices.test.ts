@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDevice, checkLink, displayName, findDevice, forget, loginOf, mergeSeen } from "../src/core/devices";
+import { addDevice, checkLink, displayName, findDevice, forget, isSaved, loginOf, mergeSeen, saveHosts, undoSave } from "../src/core/devices";
 import { listProjects, matches, projectForNetwork } from "../src/core/projects";
 import { newProject, type DeviceRec, type HostRec } from "../src/core/project";
 import { fromFields, toFields } from "../src/sync/ops";
@@ -116,5 +116,40 @@ describe("projects list", () => {
   it("finds the project for the network you're on", () => {
     expect(projectForNetwork(all, "192.168.50.23")?.name).toBe("Homelab");
     expect(projectForNetwork(all, "172.16.0.9")).toBeUndefined();
+  });
+});
+
+describe("saving hosts from a port scan", () => {
+  const found = [{ ip: "10.0.0.5", hostname: "nas", ports: [22, 443] }, { ip: "10.0.0.6", ports: [2222] }];
+
+  it("adds every host as a device with a login entry, once", () => {
+    const r = saveHosts([], [], found, 1);
+    expect(r.devices.map((d) => [d.ip, d.hostname, d.ports])).toEqual([["10.0.0.5", "nas", [22, 443]], ["10.0.0.6", undefined, [2222]]]);
+    expect(r.hosts.map((h) => [h.name, h.address, h.port])).toEqual([["nas", "10.0.0.5", 22], ["10.0.0.6", "10.0.0.6", 2222]]);
+    expect(found.every((s) => isSaved(r.devices, r.hosts, s.ip))).toBe(true);
+    const again = saveHosts(r.devices, r.hosts, found, 2);
+    expect(again.devices).toHaveLength(2);
+    expect(again.hosts).toHaveLength(2);
+    expect(again.added).toEqual({ devices: [], hosts: [] });
+  });
+
+  it("keeps the name, notes, login and other ports of a device you have, and raises no alert", () => {
+    const { devices } = mergeSeen([], [{ ip: "10.0.0.5", hostname: "nas.lan", ports: [8080] }], 1);
+    Object.assign(devices[0], { label: "Basement NAS", note: "Backups" });
+    expect(isSaved(devices, [], "10.0.0.5")).toBe(false);
+    const r = saveHosts(devices, [host("10.0.0.5")], found, 2);
+    expect(r.devices[0]).toMatchObject({ label: "Basement NAS", note: "Backups", hostname: "nas.lan", ports: [22, 443, 8080] });
+    expect(r.hosts[0]).toEqual(host("10.0.0.5"));
+    expect(r.hosts).toHaveLength(2);
+    expect(r.devices.some((d) => d.isNew)).toBe(false);
+  });
+
+  it("undoes a save but keeps what you've filled in since", () => {
+    const r = saveHosts([], [host("10.0.0.9")], found, 1);
+    expect(undoSave(r.devices, r.hosts, r.added)).toEqual({ devices: [], hosts: [host("10.0.0.9")] });
+    r.hosts[1].user = "root";
+    const u = undoSave(r.devices, r.hosts, r.added);
+    expect(u.devices.map((d) => d.ip)).toEqual(["10.0.0.5"]);
+    expect(u.hosts.map((h) => h.address)).toEqual(["10.0.0.9", "10.0.0.5"]);
   });
 });

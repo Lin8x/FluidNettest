@@ -148,6 +148,29 @@ final class Store: ObservableObject {
         engagement.modified = ISO8601DateFormatter().string(from: Date())
     }
 
+    // MARK: hosts
+
+    /// The found hosts that aren't in the engagement yet.
+    func unsaved(_ found: [HostRec]) -> [HostRec] {
+        found.filter { f in !engagement.hosts.contains { $0.address == f.address } }
+    }
+
+    /// Saves the hosts that aren't in the engagement yet and returns their ids.
+    @discardableResult
+    func saveHosts(_ found: [HostRec]) -> [String] {
+        let new = unsaved(found)
+        guard !new.isEmpty else { return [] }
+        engagement.hosts.append(contentsOf: new)
+        touch()
+        return new.map(\.id)
+    }
+
+    /// Undoes a save, except for hosts that were filled in since.
+    func removeUnfilledHosts(_ ids: [String]) {
+        engagement.hosts.removeAll { ids.contains($0.id) && $0.user.isEmpty && ($0.notes ?? "").isEmpty }
+        touch()
+    }
+
     // MARK: scope
 
     /// True when every target is inside the engagement's scope (and none is excluded).

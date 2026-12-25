@@ -4,7 +4,7 @@
   import { PRESETS, RISKY } from "../nav";
   import { exportText } from "../platform";
   import { openExternal } from "../../backup/env";
-  import { uid } from "../../core/project";
+  import { isSaved, saveHosts, sortDevices, undoSave, type SavedIds, type Seen } from "../../core/devices";
   import Where from "../tools/Where.svelte";
   import Icon from "../components/Icon.svelte";
 
@@ -97,12 +97,46 @@
     if (!run) return;
     exportText("host,ip,port,service,ms,banner\n" + run.rows.map((r) => [r.host, r.ip, r.port, r.service, r.ms, JSON.stringify(r.banner)].join(",")).join("\n"), "ports.csv", "text/csv");
   }
-  function saveHost(host: string, ip: string) {
+
+  // Saving found hosts into the project: devices, each with a login entry to fill in.
+  let lastSaved = $state<{ run: number; project: string; ids: SavedIds } | null>(null);
+  const nHosts = (n: number) => `${n} host${n === 1 ? "" : "s"}`;
+  const found = $derived.by(() => {
+    const m = new Map<string, { ip: string; hostname?: string; ports: number[] }>();
+    for (const r of run?.rows ?? []) {
+      const s = m.get(r.ip) ?? { ip: r.ip, hostname: undefined, ports: [] };
+      if (r.host !== r.ip) s.hostname ??= r.host;
+      if (!s.ports.includes(r.port)) s.ports.push(r.port);
+      m.set(r.ip, s);
+    }
+    return [...m.values()];
+  });
+  const saved = (ip: string) => isSaved(app.project.devices ?? [], app.project.hosts, ip);
+  const unsaved = $derived(found.filter((s) => !saved(s.ip)));
+  /** Undo is offered for what was saved from the results on screen, in this project. */
+  const undoable = $derived(lastSaved && lastSaved.run === run?.started && lastSaved.project === app.projectId ? lastSaved : null);
+
+  function save(list: Seen[]) {
+    if (!run || !list.length) return;
     const p = app.project;
-    if (p.hosts.some((h) => h.address === ip || h.address === host)) return app.toast(`${host} is already saved`);
-    p.hosts.push({ id: uid(), name: host, address: ip, port: 22, user: "", auth: "password", tags: [], notes: "" });
+    const count = list.filter((s) => !saved(s.ip)).length;
+    const r = saveHosts(p.devices ?? [], p.hosts, list);
+    const before = undoable?.ids;
+    p.devices = sortDevices(r.devices);
+    p.hosts = r.hosts;
+    lastSaved = { run: run.started, project: app.projectId, ids: { devices: [...(before?.devices ?? []), ...r.added.devices], hosts: [...(before?.hosts ?? []), ...r.added.hosts] } };
     app.touch();
-    app.toast(`Saved ${host} to Hosts`, "success");
+    app.toast(`Saved ${nHosts(count)} to ${p.name}`, "success");
+  }
+  function undo() {
+    if (!undoable) return;
+    const p = app.project;
+    const r = undoSave(p.devices ?? [], p.hosts, undoable.ids);
+    p.devices = r.devices;
+    p.hosts = r.hosts;
+    lastSaved = null;
+    app.touch();
+    app.toast("Took the saved hosts out again");
   }
   const secs = (ms: number) => (ms < 10000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms / 1000)} s`);
 </script>
@@ -161,6 +195,28 @@
         <div class="tile"><strong>{hostCount}</strong><span>host{hostCount === 1 ? "" : "s"} with open ports</span></div>
       </div>
 
+      {#if unsaved.length}
+        <div class="card save-all">
+          <span class="save-txt">
+            <strong>{nHosts(unsaved.length)} not saved in {app.project.name} yet</strong>
+            <span class="muted">Adds {unsaved.length === 1 ? "it" : "them"} to Devices with the open ports, and a login entry to fill in later. Devices you already have keep their name and notes.</span>
+          </span>
+          <button class="btn primary" onclick={() => save(found)}><Icon name="plus" size={15} /> {unsaved.length === 1 ? "Save host" : `Save all ${nHosts(unsaved.length)}`}</button>
+        </div>
+      {:else if found.length}
+        <div class="card save-all" role="status">
+          <span class="tick"><Icon name="check" /></span>
+          <span class="save-txt">
+            <strong>{found.length === 1 ? "This host is" : `All ${nHosts(found.length)} are`} saved in {app.project.name}</strong>
+            <span class="muted">Find {found.length === 1 ? "it" : "them"} under Devices and logins on Overview.</span>
+          </span>
+          <span class="save-actions">
+            {#if undoable}<button class="btn plain" onclick={undo}>Undo</button>{/if}
+            <button class="btn" onclick={() => app.go("overview")}>See devices</button>
+          </span>
+        </div>
+      {/if}
+
       {#each riskyRows as r (`${r.host}|${r.ip}|${r.port}`)}
         <div class="card risk">
           <div class="risk-head"><span class="badge sev-{RISKY[r.port][1]}">{RISKY[r.port][1]}</span><strong>{r.service || "Port " + r.port} is open on {r.host} (port {r.port})</strong></div>
@@ -175,7 +231,11 @@
       {#each groups as [host, rows] (host)}
         <div class="host-head">
           <h3 class="mono">{host}</h3>
-          <button class="btn sm plain" onclick={() => saveHost(rows[0].host, rows[0].ip)}>Save host</button>
+          {#if saved(rows[0].ip)}
+            <span class="muted saved"><Icon name="check" size={14} /> Saved</span>
+          {:else}
+            <button class="btn sm" aria-label="Save {host}" onclick={() => save(found.filter((s) => s.ip === rows[0].ip))}>Save</button>
+          {/if}
         </div>
         <div class="card flush">
           {#each rows as r, i (`${r.port}|${i}`)}
@@ -241,6 +301,12 @@
   .tile span { font-size: 12px; color: var(--secondary); }
   .tile.bad { background: color-mix(in srgb, var(--orange) 16%, var(--elevated)); }
   .tile.bad strong { color: var(--orange-text); }
+  .save-all { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+  .save-txt { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.4; }
+  .save-txt .muted, .saved { font-size: 12px; }
+  .save-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tick, .saved :global(svg) { color: var(--green); }
+  .saved { display: inline-flex; align-items: center; gap: 4px; }
   .risk { display: flex; flex-direction: column; gap: 6px; line-height: 1.4; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--orange) 55%, transparent); }
   .risk-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .add { align-self: flex-start; }

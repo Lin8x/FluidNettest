@@ -111,6 +111,53 @@ export function mergeSeen(list: DeviceRec[], seen: Seen[], now = Date.now()): { 
   return { devices: out, added, moved };
 }
 
+/** A host found by a port scan counts as saved once it's in the device list and has a login entry. */
+export function isSaved(list: DeviceRec[], hosts: HostRec[], ip: string): boolean {
+  const d = findDevice(list, ip);
+  return !!d && !!loginOf(d, hosts);
+}
+
+/** What one save added, so it can be undone. */
+export interface SavedIds {
+  devices: string[];
+  hosts: string[];
+}
+
+/**
+ * Saves hosts found by a port scan: each goes into the project's devices and gets a login entry
+ * to fill in later. Devices you already have keep their name, notes and login, and gain the
+ * ports that were found.
+ */
+export function saveHosts(list: DeviceRec[], hosts: HostRec[], found: Seen[], now = Date.now()): { devices: DeviceRec[]; hosts: HostRec[]; added: SavedIds } {
+  const seen = found.map((s) => {
+    const d = match(list, s);
+    // A scan covers only some ports, so what was known about the others stays.
+    const ports = [...new Set([...(d?.ports ?? []), ...(s.ports ?? [])])].sort((a, b) => a - b);
+    return { ...s, ports, hostname: d?.hostname ? undefined : s.hostname };
+  });
+  const r = mergeSeen(list, seen, now);
+  // You chose to keep these, so they don't raise a "new on this network" alert.
+  for (const d of r.added) d.isNew = undefined;
+  const logins = [...hosts];
+  const added: SavedIds = { devices: r.added.map((d) => d.id), hosts: [] };
+  for (const s of seen) {
+    const d = findDevice(r.devices, s.ip);
+    if (!d || loginOf(d, logins)) continue;
+    const port = !s.ports.includes(22) && s.ports.includes(2222) ? 2222 : 22;
+    const h: HostRec = { id: uid(), name: d.label?.trim() || d.hostname || d.ip, address: d.ip, port, user: "", auth: "password", mac: d.mac, tags: [], notes: "" };
+    logins.push(h);
+    added.hosts.push(h.id);
+  }
+  return { devices: r.devices, hosts: logins, added };
+}
+
+/** Takes back what a save added, except what you've filled in or named since. */
+export function undoSave(list: DeviceRec[], hosts: HostRec[], added: SavedIds): { devices: DeviceRec[]; hosts: HostRec[] } {
+  const logins = hosts.filter((h) => !added.hosts.includes(h.id) || !!h.user || !!h.fingerprint || !!h.notes);
+  const devices = list.filter((d) => !added.devices.includes(d.id) || !!d.label || !!d.note || !!d.known || !!d.watch || !!d.links?.length || !!loginOf(d, logins));
+  return { devices, hosts: logins };
+}
+
 /** Adds a device by address (an IP or a hostname), or returns the one that already has it. */
 export function addDevice(list: DeviceRec[], address: string, now = Date.now()): { devices: DeviceRec[]; device: DeviceRec; existed: boolean } {
   const have = findDevice(list, address);

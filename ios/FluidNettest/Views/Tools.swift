@@ -87,6 +87,7 @@ struct PortsTool: View {
         } output: { r in
             let rows = ((r["value"] as? [Any]) ?? []).compactMap { $0 as? J }
             Section("\(rows.count) open") {
+                if !rows.isEmpty { SaveAllHosts(found: hosts(rows)) }
                 if rows.isEmpty { Text("No open ports found.").foregroundStyle(.secondary) }
                 ForEach(Array(rows.enumerated()), id: \.offset) { _, p in
                     VStack(alignment: .leading, spacing: 2) {
@@ -100,6 +101,18 @@ struct PortsTool: View {
                 }
             }
         }
+    }
+    /// One entry per address, with the SSH port when it's on 2222.
+    private func hosts(_ rows: [J]) -> [HostRec] {
+        var out: [HostRec] = []
+        for r in rows {
+            let ip = r.str("ip")
+            guard !out.contains(where: { $0.address == ip }) else { continue }
+            let ports = rows.filter { $0.str("ip") == ip }.map { $0.str("port") }
+            let name = r.str("host")
+            out.append(HostRec(id: UUID().uuidString, name: name.isEmpty ? ip : name, address: ip, port: !ports.contains("22") && ports.contains("2222") ? 2222 : 22))
+        }
+        return out
     }
     private func list(_ s: String) -> [String] {
         s.split(whereSeparator: { $0 == "," || $0 == " " || $0 == "\n" }).map(String.init).filter { !$0.isEmpty }
