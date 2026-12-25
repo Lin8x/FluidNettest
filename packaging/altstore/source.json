@@ -24,6 +24,16 @@
       },
       "versions": [
         {
+          "version": "0.7.2",
+          "buildVersion": "7002",
+          "date": "2026-12-25",
+          "localizedDescription": "### Fixed\n- Projects, settings and saved passwords are saved on Android again",
+          "downloadURL": "https://github.com/Lin8x/FluidNettest/releases/download/v0.7.2/FluidNettest-iOS.ipa",
+          "size": 11069577,
+          "minOSVersion": "17.0",
+          "sha256": "8c5444f86ad3ec19d5856b880ad7ca111c241ed57d218cca2db859c15c0f73af"
+        },
+        {
           "version": "0.7.1",
           "buildVersion": "7001",
           "date": "2026-12-24",
