@@ -6,6 +6,8 @@ All notable changes to FluidNettest are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-25
+
 ### Added
 - Save all hosts after a port scan: one button on the results puts every host found into the project's devices, with its open ports and a login entry to fill in later. Undo takes them out again, and devices you already have keep their name and notes. On iPhone, Discover and Port scan save all hosts to the engagement
 
