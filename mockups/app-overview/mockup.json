@@ -25,7 +25,7 @@
     "Overview tab (scope, your network, find devices, devices and saved logins in one list, alerts that each open their page and offer an action, recent activity)",
     "Device (your own name and notes, known or unknown, identity with linked IPs, MACs and hostnames, login, findings, terminal, audit, monitoring summary, forget)",
     "Monitor (one device in depth: uptime, latency, activity, who it talks to, ports, DNS, alert rules)",
-    "Scan tab (targets, presets, scope question, progress, results)",
+    "Scan tab (targets, presets, scope question, progress, results; Draft 8: save all hosts found into the project)",
     "Wi-Fi survey, opened from Tools (from mockups/wifi: Nearby, Survey heatmaps, Plan, Report); AR ruler and saved measurements in Tools; Wi-Fi card on Overview",
     "Packet capture, opened from Tools (built-in packet capture and inspection: display filters, decoded layers, hex, follow stream, apps, conversations, protocols)",
     "Tools tab by category (ping, Wake-on-LAN, TLS, website security, HTTP request, DNS, domain and email, RDAP, subnet; planned: traceroute, speed test, passive recon, Wi-Fi survey, Bluetooth, cellular, NFC, leak test, breach check, default credentials, vulnerability feed)",
@@ -67,6 +67,7 @@
     "Draft 7 (21 Dec 2026): Dan asked to put the Wi-Fi mockup with everything else, and for Tools by category with only the necessary tools as tabs. Tabs cut to five (Overview, Scan, Tools, Intel, Findings); Packet capture and Wi-Fi survey open from Tools; Tools grouped into Wireless, Traffic, Reachability, Web and TLS, DNS and domains, Passwords and vulnerabilities, Measure and calculate; the Wi-Fi mockup is merged in (sample survey in Birchwood Dental)",
     "Approved by Dan on 22 Dec 2026 (\"ok release, make sure all things including planned things are in there\"), at Draft 7",
     "Built for 0.6.0: five tabs, Tools by category with Packet capture and Wi-Fi survey as tiles, and the planned tools: traceroute, speed test, passive recon, Wi-Fi survey, Bluetooth, cellular and NFC (Android), leak test, breach check, default passwords, known vulnerabilities, channel advisor and ruler. iPhone gets the same tools except the Wi-Fi survey, cellular and NFC",
-    "Brought in line at 0ade9d8 (0.7.0): colored tiles for tools, settings and projects, round device icons and the App icon row in General. The 3D device pictures, empty states and the icon picker are designed in mockups/app-icon"
+    "Brought in line at 0ade9d8 (0.7.0): colored tiles for tools, settings and projects, round device icons and the App icon row in General. The 3D device pictures, empty states and the icon picker are designed in mockups/app-icon",
+    "Draft 8 (25 Dec 2026): Dan asked to save all hosts in the app after a scan. Find devices already keeps everything it finds; port scan results only had Save host, one at a time, and were gone after a restart. The results get one card above the risks: Save all N hosts, then Undo and See devices. Hosts go into the project's device list with name, address and open ports, not into saved logins (nothing to sign in with yet). Hosts already in the project keep their name and notes. Waiting for Dan's approval; Draft 7 stays the approved design until then"
   ]
 }

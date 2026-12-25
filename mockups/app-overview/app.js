@@ -107,6 +107,16 @@ const HISTORY = [
 Object.assign(DEVICES[7], { links: [{ t: "IP", v: "192.168.50.57", note: "Its old IP, until 2 Dec (the router gave it a new one)" }, { t: "MAC", v: "18:C0:4D:7A:3B:61", note: "Its Ethernet adapter" }] });
 Object.assign(DEVICES[1], { label: "Basement NAS", note: "Plex and nightly backups. Don't reboot on Sunday nights, the backup runs then." });
 DEVICES.push({ ip: "198.51.100.20", name: "vps-web", kind: "Server (internet)", vendor: "Example Hosting", mac: "", ports: [80, 443, 2222], svc: ["SSH", "HTTPS"], remote: true });
+// A second network nobody has looked at yet, so a scan finds hosts that aren't in the project.
+const LAB_NET = "192.168.60.0/24";
+[
+  ["192.168.60.1", "lab-switch", "Switch", "Northwind Networks", [22, 80, 443]],
+  ["192.168.60.5", "build-runner", "Computer", "Ferro Systems", [22, 8080]],
+  ["192.168.60.12", "pi-sensors", "Smart home hub", "Pinecone Boards", [22, 1883]],
+  ["192.168.60.20", "bench-printer", "Printer", "Quillmark", [80, 631, 9100]],
+  ["192.168.60.31", "old-camera", "Camera", "Owlwatch", [23, 80, 554]],
+  ["192.168.60.44", "", "", "", [443, 8080]],
+].forEach(([ip, name, kind, vendor, ports]) => DEVICES.push({ ip, name, kind, vendor, mac: "", ports, svc: [], lab: true }));
 SERVICES[2222] = "SSH (alt port)";
 BANNERS[2222] = "SSH-2.0-OpenSSH_9.2p1";
 HOSTS.forEach((h) => (h.ip = h.address === "vps.example.net" ? "198.51.100.20" : h.address));
@@ -291,6 +301,10 @@ const S = {
   scratchFindings: [],
   scratchFound: false,
   scopeAsked: false,
+  labScope: false,
+  // Hosts saved from scan results, per project. One lab host was saved earlier.
+  saved: { homelab: ["192.168.60.5"], scratch: [] },
+  lastSaved: null,
   watch: { "192.168.50.10": true },
   mon: {},
   wifiFindings: [],
@@ -299,7 +313,8 @@ const S = {
 const proj = () => PROJECTS.find((p) => p.id === S.project);
 const projFindings = () => (S.project === "homelab" ? FINDINGS : S.project === "scratch" ? S.scratchFindings : S.project === "birchwood" ? S.wifiFindings : []);
 const openFindings = () => projFindings().filter((f) => f.status === "open");
-const projDevices = () => (S.project === "homelab" || (S.project === "scratch" && S.scratchFound) ? DEVICES : []);
+const savedHere = () => (S.saved[S.project] = S.saved[S.project] || []);
+const projDevices = () => DEVICES.filter((d) => savedHere().includes(d.ip) || (!d.lab && (S.project === "homelab" || (S.project === "scratch" && S.scratchFound))));
 const wide = () => window.innerWidth >= 760;
 
 /* Adaptive layout. A copy of src/ui/breakpoints.json and classify() in src/ui/layout.svelte.ts
@@ -493,7 +508,7 @@ function devicesSection() {
   const all = projDevices();
   let out = `<div class="sec-head"><h2>Devices ${all.length ? `<span class="muted">${all.length}</span>` : ""}</h2><button class="btn sm plain" data-act="addHost">${ic("plus")} Add</button></div>`;
   if (S.discovering) return out + `<div class="card note"><span class="spinner"></span><span>Looking for devices on ${NET.cidr}… ${Math.min(9, Math.floor((Date.now() - S.discT0) / 300))} found. About 10 to 30 seconds.</span></div>`;
-  if (!all.length || S.force === "empty" || !S.devicesFound) return out + emptyState("network", "No devices yet", `Find devices lists everything on ${NET.cidr}. Or add a server by its address.`);
+  if (!all.length || S.force === "empty" || (!S.devicesFound && !savedHere().length)) return out + emptyState("network", "No devices yet", `Find devices lists everything on ${NET.cidr}. Or add a server by its address.`);
   const q = S.devFilter.toLowerCase();
   const shown = all.filter((d) => !q || [d.ip, d.name, d.label, d.note, d.vendor, d.kind, ...d.ports].join(" ").toLowerCase().includes(q));
   out += `<div class="inline"><div class="searchbox grow">${ic("search")}<input id="dev-filter" data-bind="devFilter" data-live="1" placeholder="Filter by name, IP, vendor or port" value="${esc(S.devFilter)}"></div><div class="seg" role="group" aria-label="View"><button class="${S.devView === "list" ? "on" : ""}" data-act="devView" data-t="list">List</button><button class="${S.devView === "map" ? "on" : ""}" data-act="devView" data-t="map">Map</button></div></div>`;
@@ -602,7 +617,7 @@ function auditSection(d, login, a) {
 
 function scrScan() {
   const sc = S.scan;
-  const chips = [["Router", NET.gateway], ["This device", NET.local], ["Whole network", NET.cidr], ["nas", "192.168.50.10"], ["vps-web", "vps.example.net"]];
+  const chips = [["Router", NET.gateway], ["This device", NET.local], ["Whole network", NET.cidr], ["Lab network", LAB_NET], ["nas", "192.168.50.10"], ["vps-web", "vps.example.net"]];
   let out = head("Scan", `Ports and services on devices in ${esc(proj().name)}`);
   if (usesAgent() && !S.agent.connected) out += `<div class="card note warn">${ic("info")}<span>${PLAT[S.platform]} can't open raw connections. Scans run on your Agent once it's connected. <button class="link" data-act="settingsAt" data-t="agent">Connect an Agent</button></span></div>`;
   out += `<div class="form">
@@ -781,7 +796,7 @@ function countSev(list) {
   return ["critical", "high", "medium", "low"].filter((k) => n[k]).map((k) => `<span class="badge sev-${k}">${n[k]} ${k}</span>`).join("");
 }
 function netMap() {
-  const others = DEVICES.filter((d) => d.ip !== NET.gateway);
+  const others = projDevices().filter((d) => d.ip !== NET.gateway);
   const cx = 200, cy = 150, R = 115;
   const nodes = others.map((d, i) => { const a = (i / others.length) * Math.PI * 2 - Math.PI / 2; return { d, x: cx + R * Math.cos(a) * 1.35, y: cy + R * Math.sin(a) }; });
   return `<div class="planned-banner">${ic("sparkle")}<span><strong>Planned for v0.3.</strong> A live map from the Agent, with change detection: new devices glow until you mark them as known. Tap a device.</span></div>
@@ -792,7 +807,8 @@ function netMap() {
 
 function scanHosts(target) {
   target = target.trim();
-  if (target.endsWith("/24") || target === "192.168.50.0/24") return DEVICES.filter((d) => d.ports.length);
+  if (target === LAB_NET) return DEVICES.filter((d) => d.lab);
+  if (target.endsWith("/24") || target === "192.168.50.0/24") return DEVICES.filter((d) => d.ports.length && !d.lab);
   const d = DEVICES.find((x) => x.ip === target || x.name === target || x.name + ".lan" === target);
   if (d) return [d];
   if (target === "nas.home.arpa") return [DEVICES[1]];
@@ -810,17 +826,30 @@ function computeRun() {
   hosts.forEach((h) => presetPorts(S.scan.preset, h.ports).forEach((port) => rows.push({ host: h.label || h.name || h.ip, ip: h.ip, port })));
   return { target: S.scan.target, preset: PRESETS.find((p) => p.id === S.scan.preset).title, rows, hosts: new Set(rows.map((r) => r.host)).size, at: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) };
 }
+const isSavedHost = (ip) => projDevices().some((d) => d.ip === ip);
+const hostsOf = (run) => [...new Set(run.rows.map((r) => r.ip))];
+const nHosts = (n) => `${n} host${n === 1 ? "" : "s"}`;
+/** Saves every host in the results into the project at once; says so once they're all in. */
+function saveAllCard(run) {
+  const all = hostsOf(run), fresh = all.filter((ip) => !isSavedHost(ip)), have = all.length - fresh.length;
+  const undo = S.lastSaved && S.lastSaved.run === run && S.lastSaved.project === S.project ? S.lastSaved.ips.length : 0;
+  if (!fresh.length)
+    return `<div class="card save-all done" role="status"><span class="saved-tick">${ic("check")}</span><span class="grow"><strong>${all.length === 1 ? "This host is" : `All ${nHosts(all.length)} are`} saved in ${esc(proj().name)}</strong><span class="muted small">${undo ? `${undo} added just now. ` : ""}Find them under Devices on Overview.</span></span><span class="row-btns">${undo ? `<button class="btn sm plain" data-act="undoSaveFound">Undo</button>` : ""}<button class="btn sm" data-act="go" data-v="overview" data-tab="1">See devices</button></span></div>`;
+  return `<div class="card save-all"><span class="grow"><strong>${nHosts(fresh.length)} not in ${esc(proj().name)} yet</strong><span class="muted small">Saves the name, address and open ports.${have ? ` ${have} already saved ${have === 1 ? "keeps its" : "keep their"} name and notes.` : ""}</span></span><button class="btn primary" data-act="saveFound">${ic("plus")} ${fresh.length === 1 ? "Save host" : `Save all ${nHosts(fresh.length)}`}</button></div>`;
+}
 function scanResults(run) {
   const risky = run.rows.filter((r) => RISKY[r.port]);
   let out = `<section class="form" id="results" aria-label="Results"><div class="inline"><div class="titles grow"><h2 class="mono" style="margin:0;font-size:19px">${esc(run.target)}</h2><span class="muted">${run.preset} scan · ${run.at}</span></div><button class="btn sm" data-act="importSheet">${ic("download")} Import Nmap</button></div>
   <div class="tiles"><div class="tile"><strong>${run.rows.length}</strong><span>open ports</span></div><div class="tile ${risky.length ? "bad" : ""}"><strong>${risky.length}</strong><span>risky</span></div><div class="tile"><strong>${run.hosts}</strong><span>hosts with open ports</span></div></div>`;
+  // Above the risks, so a long list of them never buries it.
+  if (run.rows.length) out += saveAllCard(run);
   out += risky.map((r) => `<div class="card risk-card"><div class="risk-head"><span class="badge sev-${RISKY[r.port][1]}">${RISKY[r.port][1]}</span><strong>${SERVICES[r.port] || "Port " + r.port} is open on ${r.host} (port ${r.port})</strong></div><span>${RISKY[r.port][0]} Close it, or limit it to trusted addresses.</span></div>`).join("");
   if (risky.length) out += `<button class="btn" style="align-self:flex-start" data-act="addFindings">${ic("warning")} Add ${risky.length === 1 ? "this" : `these ${risky.length}`} to findings</button>`;
   if (!run.rows.length) out += emptyState("radar", "No open ports found", "The host may be off, behind a firewall, or not listening on these ports. Try the Full preset.");
   const groups = {};
   run.rows.forEach((r) => (groups[r.host] = groups[r.host] || []).push(r));
   Object.entries(groups).forEach(([host, rows]) => {
-    out += `<div class="inline" style="margin-top:4px"><h3 class="mono grow" style="margin:0">${host}</h3><button class="btn sm plain" data-act="go" data-v="device" data-a="${rows[0].ip}">Open device</button></div><div class="card flush">${rows.map((r) => `<div class="port"><span class="num">${r.port}</span><span class="svc"><strong>${SERVICES[r.port] || "Unknown"}</strong>${S.scan.banners && BANNERS[r.port] ? `<span class="banner">${BANNERS[r.port]}</span>` : ""}</span>${RISKY[r.port] ? `<span class="badge sev-${RISKY[r.port][1]}">${RISKY[r.port][1]}</span>` : ""}<span class="row-btns" style="margin-left:auto;gap:4px">${[80, 5000, 8123, 8008].includes(r.port) ? `<button class="btn sm" data-act="toast" data-t="Opens http://${r.host}:${r.port} in your browser">Open</button><button class="btn sm" data-act="go" data-v="tool" data-a="web">Review</button>` : ""}${[443, 8009].includes(r.port) ? `<button class="btn sm" data-act="go" data-v="tool" data-a="tls">Check TLS</button>` : ""}${r.port === 22 || r.port === 2222 ? `<button class="btn sm" data-act="go" data-v="device" data-a="${r.ip}">Device</button>` : ""}</span></div>`).join("")}</div>`;
+    out += `<div class="inline" style="margin-top:4px"><h3 class="mono grow" style="margin:0">${host}</h3>${isSavedHost(rows[0].ip) ? `<span class="muted small saved-mark">${ic("check")} Saved</span><button class="btn sm plain" data-act="go" data-v="device" data-a="${rows[0].ip}">Open device</button>` : `<button class="btn sm" data-act="saveFound" data-t="${rows[0].ip}">Save</button>`}</div><div class="card flush">${rows.map((r) => `<div class="port"><span class="num">${r.port}</span><span class="svc"><strong>${SERVICES[r.port] || "Unknown"}</strong>${S.scan.banners && BANNERS[r.port] ? `<span class="banner">${BANNERS[r.port]}</span>` : ""}</span>${RISKY[r.port] ? `<span class="badge sev-${RISKY[r.port][1]}">${RISKY[r.port][1]}</span>` : ""}<span class="row-btns" style="margin-left:auto;gap:4px">${[80, 5000, 8123, 8008].includes(r.port) ? `<button class="btn sm" data-act="toast" data-t="Opens http://${r.host}:${r.port} in your browser">Open</button><button class="btn sm" data-act="go" data-v="tool" data-a="web">Review</button>` : ""}${[443, 8009].includes(r.port) ? `<button class="btn sm" data-act="go" data-v="tool" data-a="tls">Check TLS</button>` : ""}${(r.port === 22 || r.port === 2222) && isSavedHost(r.ip) ? `<button class="btn sm" data-act="go" data-v="device" data-a="${r.ip}">Device</button>` : ""}</span></div>`).join("")}</div>`;
   });
   out += `<div class="row-btns"><button class="btn" data-act="startScan">Scan again</button><button class="btn" data-act="toast" data-t="Saved scan-${esc(run.target).replace(/[/.]/g, "-")}.csv">Export CSV</button></div></section>`;
   return out;
@@ -1069,6 +1098,7 @@ function findDevices() {
 function inScope(t) {
   if (S.project === "scratch") return S.scratchOk;
   if (S.project !== "homelab") return true;
+  if (t.startsWith("192.168.60.")) return S.labScope;
   return S.scopeAsked && (t.startsWith("192.168.50.") || t === "nas" || t === "nas.home.arpa");
 }
 function startScan() {
@@ -1182,7 +1212,7 @@ function sheetHtml() {
     <input class="field mono ${s.err ? "bad" : ""}" id="link-v" value="${esc(s.v || "")}" placeholder="${{ IP: "192.168.50.57", MAC: "18:C0:4D:7A:3B:61", Hostname: "desktop-studio.lan" }[s.t]}" autocapitalize="off" spellcheck="false">${s.err ? `<span class="small" style="color:var(--red-text)">${s.err}</span>` : ""}
     <label class="lbl" for="link-note">Note (optional)</label><input class="field" id="link-note" placeholder="For example: its Wi‑Fi adapter">
     <div class="actions"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" data-act="linkSave">Link</button></div>`; }
-  if (s.kind === "discard") body = `<h2>Keep this quick test?</h2><p>Quick tests aren't saved. ${S.scratchFound ? "The devices found, " : ""}${S.cap.n ? "the capture, " : ""}${S.scan.run ? "the scan results, " : ""}and anything else from it will be gone.</p><div class="actions"><button class="btn danger" data-act="discardYes" data-id="${s.next || ""}">Discard</button><button class="btn primary" data-act="keepSheet" data-id="${s.next || ""}">Keep as a project</button></div>`;
+  if (s.kind === "discard") body = `<h2>Keep this quick test?</h2><p>Quick tests aren't saved. ${S.scratchFound || S.saved.scratch.length ? "The devices found, " : ""}${S.cap.n ? "the capture, " : ""}${S.scan.run ? "the scan results, " : ""}and anything else from it will be gone.</p><div class="actions"><button class="btn danger" data-act="discardYes" data-id="${s.next || ""}">Discard</button><button class="btn primary" data-act="keepSheet" data-id="${s.next || ""}">Keep as a project</button></div>`;
   if (s.kind === "keep") body = `<h2>Keep as a project</h2><p>Everything from this quick test moves into a new saved project. Add a scope so active tools stay inside it.</p><label class="lbl" for="keep-name">Name</label><input class="field" id="keep-name" value="Test ${new Date().toLocaleDateString([], { month: "short", day: "numeric" })}"><label class="lbl">Type</label><div class="chips">${["Home network", "Client engagement", "Servers"].map((k, n) => `<button class="chip ${n === 0 ? "on" : ""}">${k}</button>`).join("")}</div><div class="actions"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" data-act="keepYes" data-id="${s.next || ""}">Save project</button></div>`;
   if (s.kind === "switch") body = `<h2>Switch project</h2><div class="card flush"><div class="searchbox">${ic("search")}<input id="sw-q" data-bind="sheet.q" data-live="1" value="${esc(s.q || "")}" placeholder="Search projects"></div>${PROJECTS.filter((x) => !x.archived && x.name.toLowerCase().includes((s.q || "").toLowerCase())).sort((a, b) => a.age - b.age).slice(0, 8).map((x) => `<button class="list-row" data-act="openProject" data-id="${x.id}"><span class="txt"><strong>${esc(x.name)}</strong><span class="sub">${x.kind || "Project"}</span></span>${x.id === S.project ? ic("check") : ""}</button>`).join("")}</div><div class="actions"><button class="btn" data-act="allProjects">All projects</button><button class="btn" data-act="quickTest">${ic("bolt")} Quick test</button><button class="btn primary" data-act="newProject">${ic("plus")} New</button></div>`;
   if (s.kind === "newProject") body = `<h2>New project</h2><p>Pick a starting point. Everything can be changed later.</p>${templates()}<div class="actions"><button class="btn" data-act="closeSheet">Cancel</button></div>`;
@@ -1299,7 +1329,11 @@ function appHtml() {
   </div>${overlays}</div>`;
 }
 function helpHtml() {
-  return `<aside class="mk-help"><h3>Draft 7: Wi‑Fi, and five tabs</h3><ul>
+  return `<aside class="mk-help"><h3>Draft 8: save all hosts after a scan</h3><ul>
+  <li>Open <b>Homelab</b>, then <b>Scan</b>. Pick <b>Lab network</b>, start the scan and confirm it's yours. Six hosts turn up, one of them already saved.</li>
+  <li><b>Save all 5 hosts</b> puts the rest in the project in one tap, with their names and open ports. <b>Undo</b> takes them out again, <b>See devices</b> shows them on Overview.</li>
+  <li><b>Save</b> next to a host still saves just that one.</li></ul>
+  <h3 style="margin-top:10px">Draft 7: Wi‑Fi, and five tabs</h3><ul>
   <li><b>Five tabs</b>: Overview, Scan, Tools, Intel, Findings. Scan is the one tool you use every time, so it keeps a tab.</li>
   <li><b>Tools</b> is grouped by category (Wireless, Traffic, Reachability, Web and TLS, DNS, Passwords, Measure), with chips to jump to one. <b>Packet capture</b> and <b>Wi‑Fi survey</b> are the big tiles at the top of their category.</li>
   <li>Open <b>Birchwood Dental</b> → Tools → <b>Wi‑Fi survey and planning</b>: Nearby, Survey (click the faded Surgery 2 and Office to measure), Plan (Suggest access points) and Report. Its Overview has a Wi‑Fi card.</li>
@@ -2494,11 +2528,25 @@ const ACT = {
   findDevices: () => { S.force = "live"; findDevices(); },
   devView: (d) => { S.devView = d.t; render(); },
   scanTarget: (d) => { S.sheet = null; S.scan.target = d.t; S.scan.status = "idle"; go("scan", null, { tab: 1 }); },
+  saveFound: (d) => {
+    const run = S.scan.run, ips = (d.t ? [d.t] : hostsOf(run)).filter((ip) => !isSavedHost(ip));
+    savedHere().push(...ips);
+    // Undo covers everything saved from these results.
+    const before = S.lastSaved && S.lastSaved.run === run && S.lastSaved.project === S.project ? S.lastSaved.ips : [];
+    S.lastSaved = { run, project: S.project, ips: [...before, ...ips] };
+    toast(`Saved ${nHosts(ips.length)} to ${proj().name}`, "success");
+  },
+  undoSaveFound: () => {
+    const { ips } = S.lastSaved;
+    S.saved[S.project] = savedHere().filter((ip) => !ips.includes(ip));
+    S.lastSaved = null;
+    toast(`Removed ${nHosts(ips.length)} again`);
+  },
   scanChip: (d) => { S.scan.target = d.t; render(); },
   preset: (d) => { S.scan.preset = d.t; render(); },
   startScan: () => { if (S.force !== "live") S.force = "live"; S.scan.status = "idle"; startScan(); },
   stopScan: () => { clearInterval(S.scan.iv); S.scan.status = "idle"; toast("Scan stopped"); },
-  scopeYes: () => { if (S.project === "scratch") { S.scratchOk = true; S.sheet = null; return startScan(); } S.scopeAsked = true; PROJECTS[0].scope = [NET.cidr]; S.sheet = null; toast(`Added ${NET.cidr} to Homelab's scope`, "success"); startScan(); },
+  scopeYes: () => { if (S.project === "scratch") { S.scratchOk = true; S.sheet = null; return startScan(); } if (S.scan.target.startsWith("192.168.60.")) { S.labScope = true; S.sheet = null; toast(`Added ${LAB_NET} to Homelab's scope`, "success"); return startScan(); } S.scopeAsked = true; PROJECTS[0].scope = [NET.cidr]; S.sheet = null; toast(`Added ${NET.cidr} to Homelab's scope`, "success"); startScan(); },
   showRecent: (d) => { S.scan.run = S.scan.recent[+d.i]; render(); },
   addFindings: () => { toast("Added 2 findings to Homelab", "success"); },
   importSheet: () => { S.sheet = { kind: "import" }; render(); },
@@ -2524,6 +2572,7 @@ const ACT = {
   openProject: (d) => openProject(d.id),
   quickTest: () => {
     if (!PROJECTS.some((p) => p.id === "scratch")) PROJECTS.push({ id: "scratch", name: "Quick test", kind: "Not saved", client: "", scope: [], exclude: [], temp: true, archived: true, age: 0 });
+    S.saved.scratch = [];
     Object.assign(S, { scratchFindings: [], scratchFound: false, scratchOk: false, sheet: null });
     S.leaving = true; openProject("scratch");
     toast("Quick test started. Nothing is saved unless you keep it");

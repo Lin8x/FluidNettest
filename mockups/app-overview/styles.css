@@ -740,3 +740,9 @@ button.list-row:hover { background: var(--fill); }
 .cat-chips .chip { flex: none; }
 .tool-tile.big { grid-column: span 2; background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 14%, var(--elevated)), var(--elevated)); }
 .tool-tile.big strong { font-size: 15px; }
+
+/* Save all hosts, on scan results */
+.save-all { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+.save-all > .grow { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.saved-tick, .saved-mark > svg.i { color: var(--green); }
+.saved-mark { display: inline-flex; align-items: center; gap: 4px; }
