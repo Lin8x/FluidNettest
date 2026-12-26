@@ -24,6 +24,16 @@
       },
       "versions": [
         {
+          "version": "0.8.0",
+          "buildVersion": "8000",
+          "date": "2026-12-26",
+          "localizedDescription": "### Added\n- Save all hosts after a port scan: one button on the results puts every host found into the project's devices, with its open ports and a login entry to fill in later. Undo takes them out again, and devices you already have keep their name and notes. On iPhone, Discover and Port scan save all hosts to the engagement\n\n### Fixed\n- Changes made just before you leave the app are saved right away",
+          "downloadURL": "https://github.com/Lin8x/FluidNettest/releases/download/v0.8.0/FluidNettest-iOS.ipa",
+          "size": 11078545,
+          "minOSVersion": "17.0",
+          "sha256": "2a1d956480b91f2d0747452685895c67193c47d919fb3274fd64aa4907610f40"
+        },
+        {
           "version": "0.7.2",
           "buildVersion": "7002",
           "date": "2026-12-25",
