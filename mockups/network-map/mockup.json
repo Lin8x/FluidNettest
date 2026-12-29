@@ -17,10 +17,12 @@
   "notes": [
     "Draft 1 (29 Dec 2026): Dan asked for all tools' information on one easy page, plus an auto-generated network diagram that can be edited, can include other things, and works together with the other intel. Dan left the spot open; it goes in the Intel tab so there are still five tabs",
     "Same pattern as asset inventory products such as runZero: records from every source are merged into one asset, and the network map is a second view of the same records",
-    "Every line says how it is known: measured by a tool, assumed, or set by you. Scans can't see which switch or access point a device hangs off, so those lines start as assumed and can be corrected",
+    "Every line says how it is known (see Draft 2 for the wording). Scans can't see which switch or access point a device hangs off, so those lines start as assumed and can be corrected",
     "Edits always win: an update adds what's new and never moves or reconnects what someone set. An item added by hand with an address is matched by later scans instead of being added twice",
     "Storage: facts and map edits live in the project file. Saved runs (src/ui/runs.svelte.ts, from the scan history work) are read, not copied; the run id is only a 'came from' link, because runs drop off after 200 and stay on one device",
     "Rules of engagement still gate what Collect may gather about people; results of the normal tools show without them",
+    "Draft 2 (29 Dec 2026): Dan asked for a hierarchy of people and for a way to change a line between assumed and measured. People are an org chart (Reports to; drag a person onto their manager; people-only view by turning off Network and Websites) and are indented by manager in Everything. Every connection has How sure is this? (Assumed or Confirmed), on one line or a whole group, plus Go back to what the tools found",
+    "Two separate things: how sure (solid is confirmed, dashed is assumed) and who set it (purple is you). Measured is now called Confirmed so it also fits people and your own knowledge. A line you set is never shown as confirmed by a tool",
     "For desktop on Windows and Linux, Android and web. iPhone and macOS are paused (Dan, 29 Dec 2026)"
   ]
 }

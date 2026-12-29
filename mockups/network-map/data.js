@@ -37,7 +37,7 @@ const TOOLS = {
 };
 
 // from: what each tool said, newest first: [tool, when, [[fact, value]…]]
-// via: what it connects through; how: sure (a tool measured it), guess (assumed), mine (you said so)
+// via: what it connects through; how: sure (confirmed) or guess (assumed); own: you set it, not a tool
 const SEED = () => ({
   nodes: [
     { id: "inet", kind: "internet", name: "Internet", from: [] },
@@ -81,8 +81,12 @@ const SEED = () => ({
       problems: [["medium", "Certificate expires in 23 days", "TLS and certificate"]] },
     { id: "mail", kind: "cloudsvc", name: "Mail provider", sub: "Postbox Cloud", from: [["dns", "Today, 20:37", [["Mail server", "mx.postbox-cloud.example"]]]] },
 
-    { id: "mara", kind: "person", name: "Mara Ellison", sub: "Practice manager", from: [["collect", "Today, 21:02", [["Role", "Practice manager"], ["Work email", "m.ellison@birchwood-dental.example"]]]] },
-    { id: "theo", kind: "person", name: "Theo Brandt", sub: "IT contractor", from: [["collect", "Today, 21:02", [["Role", "IT contractor"]]]] },
+    // For people, via is who they report to.
+    { id: "ines", kind: "person", name: "Dr. Ines Falk", sub: "Owner, dentist", from: [["collect", "Today, 21:02", [["Role", "Owner, dentist"], ["Seen on", "Team page"]]]] },
+    { id: "mara", kind: "person", name: "Mara Ellison", sub: "Practice manager", via: "ines", how: "sure", why: "The team page says so.", from: [["collect", "Today, 21:02", [["Role", "Practice manager"], ["Work email", "m.ellison@birchwood-dental.example"]]]] },
+    { id: "sam", kind: "person", name: "Sam Okoro", sub: "Hygienist", via: "ines", how: "guess", from: [["collect", "Today, 21:02", [["Role", "Hygienist"]]]] },
+    { id: "lena", kind: "person", name: "Lena Ortiz", sub: "Receptionist", via: "mara", how: "guess", from: [["collect", "Today, 21:02", [["Role", "Receptionist"]]]] },
+    { id: "theo", kind: "person", name: "Theo Brandt", sub: "IT contractor", via: "mara", how: "guess", from: [["collect", "Today, 21:02", [["Role", "IT contractor"]]]] },
     { id: "pdf", kind: "doc", name: "brochure-2026.pdf", from: [["docs", "Today, 21:05", [["Author", "mellison"], ["Made on", "FRONTDESK-1"], ["Made with", "Leaflet Writer 11"]]]] },
   ],
   links: [

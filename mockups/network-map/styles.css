@@ -549,7 +549,7 @@ button.list-row:hover { background: var(--fill); }
 .how { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--label); white-space: nowrap; }
 .how::before { content: ""; width: 20px; border-top: 2.5px solid var(--gray); }
 .how.guess::before { border-top-style: dashed; }
-.how.mine::before { border-top-color: var(--purple); }
+.how.own::before { border-top-color: var(--purple); }
 
 .filters { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; }
 .filters .chips { min-width: 0; }
@@ -610,9 +610,9 @@ button.list-row:hover { background: var(--fill); }
 .gbox.on rect { stroke: var(--accent); stroke-width: 2; }
 .ln path { fill: none; stroke: var(--gray); stroke-width: 2; stroke-linejoin: round; }
 .ln.guess path { stroke-dasharray: 6 5; }
-.ln.mine path { stroke: var(--purple); }
+.ln.own path { stroke: var(--purple); }
 .ln.cross path { stroke: var(--accent); }
-.ln.cross.mine path { stroke: var(--purple); }
+.ln.cross.own path { stroke: var(--purple); }
 .ln.on path { stroke-width: 3.5; }
 .ln path.hit { stroke: transparent !important; stroke-width: 16; stroke-dasharray: none; }
 .tag rect { fill: var(--elevated); stroke: var(--accent); }
@@ -645,3 +645,9 @@ button.list-row:hover { background: var(--fill); }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 .app:is([data-nav="bottom"], [data-nav="rail"])[data-height="regular"] .mzoom { bottom: 54px; }
 .app:is([data-nav="bottom"], [data-nav="rail"])[data-height="regular"] .mtip { bottom: 102px; }
+.surebox { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.surebox .link { text-align: left; align-self: flex-start; min-height: 28px; }
+.under { border-bottom: .5px solid var(--separator); padding-left: calc(var(--l) * 30px); }
+.under:last-child { border-bottom: 0; }
+.under .list-row { border-bottom: 0; }
+:root[data-theme="dark"] .seg-tabs button.on { background: #636366; }
