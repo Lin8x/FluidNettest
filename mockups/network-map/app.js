@@ -27,7 +27,9 @@ const S = {
   group: "kind", q: "", mq: "", filter: "home", by: "", sort: "kind", sheet: null, toasts: [], view: null, updating: false, updated: "20:31", mkOpen: false, lastSize: "",
 };
 let D = SEED();
-let past = [], future = [];
+let past = [], future = [], redoWas = [];
+/** Nothing changed after all: forget the step, and keep what could be redone. */
+const noChange = () => { past.pop(); future = redoWas; };
 const wide = () => innerWidth >= 760;
 const frame = () => (wide() ? [S.fw, S.fh] : [innerWidth, innerHeight]);
 const cls = () => classify(...frame());
@@ -44,8 +46,8 @@ const worst = (n) => ["critical", "high", "medium", "low"].find((s) => probs(n).
 /** Every change to the map or its items goes through here, so it can be undone. */
 function change(fn, text) {
   past.push(JSON.stringify(D));
-  if (past.length > 60) past.shift();
-  future = [];
+  if (past.length > STEPS) past.shift();
+  redoWas = future; future = [];
   fn();
   if (text) toast(text, true);
 }
@@ -78,15 +80,16 @@ const arr = () => D.pos[arrKey(S.view?.tall ?? phone())];
 const rectOf = (n, p) => (n.kind === "note" ? { x: p.x - 66, y: p.y - 22, w: 132, h: 44 } : { x: p.x - 26, y: p.y - 26, w: 52, h: 26 + (n.ip || n.sub ? 59 : 46), cx: p.x, cy: p.y });
 const hits = (a, b, gap = 10) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
 
+/** A line from its corner points, with its two ends and the middle of its longest part. */
+const out = (pts) => {
+  let best = 0, m = pts[0];
+  for (let i = 1; i < pts.length; i++) { const len = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (len > best) { best = len; m = [(pts[i][0] + pts[i - 1][0]) / 2, (pts[i][1] + pts[i - 1][1]) / 2]; } }
+  return { pts, d: "M" + pts.map((p) => p.join(" ")).join("L"), s: pts[0], e: pts.at(-1), m };
+};
 /** A right-angled line from a parent to what's under it, whichever way round they were put. */
 function route(P, C, outline) {
   const px = P.cx ?? P.x + P.w / 2, py = P.cy ?? P.y + P.h / 2, mid = C.cx ?? C.x + C.w / 2, cx = C.cx === undefined && Math.abs(mid - px) <= GRID ? px : mid, cy = C.cy ?? C.y + Math.min(30, C.h / 2);
   const pb = P.y + P.h, cb = C.y + C.h;
-  const out = (pts) => {
-    let best = 0, m = pts[0];
-    for (let i = 1; i < pts.length; i++) { const len = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (len > best) { best = len; m = [(pts[i][0] + pts[i - 1][0]) / 2, (pts[i][1] + pts[i - 1][1]) / 2]; } }
-    return { d: "M" + pts.map((p) => p.join(" ")).join("L"), s: pts[0], e: pts.at(-1), m };
-  };
   if (outline && C.x > px + 8 && cy > pb + 4) return out([[px, pb], [px, cy], [C.x, cy]]);
   if (C.y >= pb + 8) { if (Math.abs(px - cx) < 2) return out([[px, pb], [px, C.y]]); const my = Math.max(pb + 4, Math.min(py + 78, C.y - 6)); return out([[px, pb], [px, my], [cx, my], [cx, C.y]]); }
   if (C.x > P.x + P.w + 4 || C.x + C.w < P.x - 4) {
@@ -96,6 +99,46 @@ function route(P, C, outline) {
   }
   if (cb <= P.y - 4) { const my = (cb + P.y) / 2; return out([[px, P.y], [px, my], [cx, my], [cx, cb]]); }
   return out([[px, py], [cx, cy]]);
+}
+
+/** Does the stretch from p to q run over r? */
+const over = (p, q, r, pad) => Math.max(p[0], q[0]) > r.x - pad && Math.min(p[0], q[0]) < r.x + r.w + pad && Math.max(p[1], q[1]) > r.y - pad && Math.min(p[1], q[1]) < r.y + r.h + pad;
+/** How far two level or upright stretches run on top of each other. */
+const along = (p, q, u, v) => { for (const k of [0, 1]) { const o = 1 - k; if (Math.abs(p[k] - q[k]) < 1 && Math.abs(u[k] - v[k]) < 1 && Math.abs(p[k] - u[k]) < 5) return Math.max(0, Math.min(Math.max(p[o], q[o]), Math.max(u[o], v[o])) - Math.max(Math.min(p[o], q[o]), Math.min(u[o], v[o]))); } return 0; };
+/** The plain line if nothing is in its way, else the shortest way around: walks the gaps between items, with few corners, and not on top of other lines. */
+function wire(P, C, outline, obs, others) {
+  const plain = route(P, C, outline), L = plain.pts;
+  const free = (p, q) => !obs.some((r) => over(p, q, r, 4)) && !over(p, q, P, -1) && !over(p, q, C, -1);
+  if (L.every((q, i) => !i || ((Math.abs(q[0] - L[i - 1][0]) < 1 || Math.abs(q[1] - L[i - 1][1]) < 1) && free(L[i - 1], q) && !others.some(([u, v]) => along(L[i - 1], q, u, v) > 12)))) return plain;
+  // Where a line may leave an item: below its name, above it, or level with its picture. [x, y, direction it goes in]
+  const doors = (r) => { const x = r.cx ?? r.x + r.w / 2, y = r.cy ?? r.y + Math.min(30, r.h / 2); return [[x, r.y + r.h, 0, 1], [x, r.y, 0, -1], [r.x + r.w, y, 1, 0], [r.x, y, -1, 0]]; };
+  const from = doors(P), to = doors(C), all = [P, C, ...obs], num = (a, b) => a - b;
+  const X = [...new Set([...from, ...to].map((d) => d[0]).concat(all.flatMap((r) => [r.x - 9, r.x + r.w + 9])))].sort(num), Y = [...new Set([...from, ...to].map((d) => d[1]).concat(all.flatMap((r) => [r.y - 9, r.y + r.h + 9])))].sort(num);
+  const W = X.length, best = new Map(), queue = [], DIR = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const push = (xi, yi, d, cost, prev) => { const k = (yi * W + xi) * 4 + d; if (cost >= (best.get(k)?.cost ?? Infinity)) return; best.set(k, { cost, prev }); let lo = 0, hi = queue.length; while (lo < hi) { const m = (lo + hi) >> 1; if (queue[m][0] > cost) lo = m + 1; else hi = m; } queue.splice(lo, 0, [cost, k]); };
+  from.forEach(([x, y, dx, dy], i) => push(X.indexOf(x), Y.indexOf(y), DIR.findIndex((d) => d[0] === dx && d[1] === dy), i ? 30 : 0, null));
+  while (queue.length) {
+    const [cost, k] = queue.pop();
+    if (cost > best.get(k).cost) continue;
+    const d = k % 4, c = k >> 2, xi = c % W, yi = (c - xi) / W, p = [X[xi], Y[yi]];
+    if (best.get(k).prev !== null && to.some((t) => t[0] === p[0] && t[1] === p[1] && t[2] === -DIR[d][0] && t[3] === -DIR[d][1])) {
+      const pts = [];
+      for (let q = k; q !== null; q = best.get(q).prev) { const z = q >> 2, x = z % W, n = [X[x], Y[(z - x) / W]], a = pts.at(-1), b = pts.at(-2); if (a && b && ((a[0] === b[0] && a[0] === n[0]) || (a[1] === b[1] && a[1] === n[1]))) pts.pop(); pts.push(n); }
+      return out(pts.reverse());
+    }
+    for (let e = 0; e < 4; e++) {
+      if (DIR[e][0] === -DIR[d][0] && DIR[e][1] === -DIR[d][1]) continue;
+      if (best.get(k).prev === null && e !== d) continue;
+      const nx = xi + DIR[e][0], ny = yi + DIR[e][1];
+      if (nx < 0 || ny < 0 || nx >= W || ny >= Y.length) continue;
+      const q = [X[nx], Y[ny]];
+      if (!free(p, q)) continue;
+      let c2 = cost + Math.abs(q[0] - p[0]) + Math.abs(q[1] - p[1]) + (e === d ? 0 : 40);
+      for (const [u, v] of others) { const a = along(p, q, u, v); if (a) c2 += a * 4; else if (over(p, q, { x: Math.min(u[0], v[0]), y: Math.min(u[1], v[1]), w: Math.abs(u[0] - v[0]), h: Math.abs(u[1] - v[1]) }, 0)) c2 += 25; }
+      push(nx, ny, e, c2, k);
+    }
+  }
+  return plain;
 }
 
 function computeMap(tall) {
@@ -204,14 +247,21 @@ function computeMap(tall) {
   }
   vis.filter((n) => !pos[n.id]).forEach((n, i) => (pos[n.id] = { x: 36 + i * 90, y: -162 }));
 
+  // Lines go around whatever isn't one of their own two ends.
+  const solid = vis.filter((n) => n.kind !== "note").map((n) => ({ ...rectOf(n, pos[n.id]), id: n.id }));
+  const draw = (line, P, C, outline, ends, own) => {
+    const obs = [...boxes.filter((b) => b !== own && !ends.some((id) => inBox.get(id) === b)), ...solid.filter((r) => !ends.includes(r.id) && (!inBox.has(r.id) || inBox.get(r.id) !== own && ends.some((id) => inBox.get(id) === inBox.get(r.id))))];
+    const others = lines.filter((l) => l.a !== line.a).flatMap((l) => l.pts.slice(1).map((q, i) => [l.pts[i], q]));
+    lines.push({ ...line, ...wire(P, C, outline, obs, others) });
+  };
   for (const b of boxes) {
     if (!b.parent || !pos[b.parent]) continue;
     const ns = b.ids.map(node), isWeb = b.key === "g:web";
-    lines.push({ sel: isWeb ? b.key : `l:${b.key}`, how: isWeb || ns.every((n) => n.how === "sure") ? "sure" : "guess", own: !isWeb && ns.every((n) => n.own), a: b.parent, ids: b.ids, ...route(rectOf(node(b.parent), pos[b.parent]), b, tall) });
+    draw({ sel: isWeb ? b.key : `l:${b.key}`, how: isWeb || ns.every((n) => n.how === "sure") ? "sure" : "guess", own: !isWeb && ns.every((n) => n.own), a: b.parent, ids: b.ids }, rectOf(node(b.parent), pos[b.parent]), b, tall, [b.parent], b);
   }
   for (const n of vis.filter((x) => (layerOf(x) === "net" && !inBox.has(x.id)) || x.kind === "person")) {
     const p = parentOf(n);
-    if (p && pos[p.id]) lines.push({ sel: `t:${n.id}`, how: n.how, own: n.own, a: p.id, ids: [n.id], ...route(rectOf(p, pos[p.id]), rectOf(n, pos[n.id]), tall && n.kind !== "person") });
+    if (p && pos[p.id]) draw({ sel: `t:${n.id}`, how: n.how, own: n.own, a: p.id, ids: [n.id] }, rectOf(p, pos[p.id]), rectOf(n, pos[n.id]), tall && n.kind !== "person", [p.id, n.id]);
   }
   const pts = [...Object.values(pos).flatMap((p) => [[p.x - 54, p.y - 32], [p.x + 54, p.y + 62]]), ...boxes.flatMap((b) => [[b.x, b.y], [b.x + b.w, b.y + b.h]])];
   const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
@@ -227,7 +277,7 @@ function freeze() {
   return (D.pos[k] = a);
 }
 
-/** Straightens your own arrangement: nearly level things become level, overlaps move apart, all of it on the grid. */
+/** Straightens your own arrangement: nearly level things become level, overlaps move apart with room for a line in between, all of it on the grid. */
 function tidyUp() {
   const a = arr(), g = (v) => Math.round(v / GRID) * GRID;
   const items = [
@@ -235,7 +285,7 @@ function tidyUp() {
     ...D.nodes.filter((n) => M.pos[n.id] && !M.inBox.has(n.id)).map((n) => { const p = M.pos[n.id], r = rectOf(n, p); const ax = p.x - r.x, ay = p.y - r.y; return { r: { x: r.x, y: r.y, w: r.w, h: r.h }, node: true, ax, ay, m: a.n[n.id]?.m, put: (x, y) => (a.n[n.id] = { ...a.n[n.id], x: x + ax, y: y + ay }) }; }),
   ];
   // Rows, then columns: whatever is about a dot apart joins the line most of them are on already, unless that makes it cover something.
-  const clash = (t, r) => items.some((o) => o !== t && hits(r, o.r, 8));
+  const clash = (t, r) => items.some((o) => o !== t && hits(r, o.r, GRID));
   for (const t of items) { t.r.x = g(t.r.x + t.ax) - t.ax; t.r.y = g(t.r.y + t.ay) - t.ay; }
   for (const [k, o] of [["y", "ay"], ["x", "ax"]]) {
     const at = (t) => t.r[k] + t[o], s = [...items].sort((p, q) => at(p) - at(q));
@@ -255,7 +305,7 @@ function tidyUp() {
   for (let dx = -40; dx <= 40; dx++) for (let dy = -40; dy <= 40; dy++) spots.push([dx * GRID, dy * GRID]);
   spots.sort((p, q) => Math.hypot(...p) - Math.hypot(...q));
   for (const t of items.sort((p, q) => p.rank - q.rank || p.r.y - q.r.y || p.r.x - q.r.x)) {
-    const [dx, dy] = spots.find(([x, y]) => { const c = { ...t.r, x: t.r.x + x, y: t.r.y + y }; return !done.some((d) => hits(c, d, 8)); }) || [0, 0];
+    const [dx, dy] = spots.find(([x, y]) => { const c = { ...t.r, x: t.r.x + x, y: t.r.y + y }; return !done.some((d) => hits(c, d, GRID)); }) || [0, 0];
     t.r.x += dx; t.r.y += dy;
     done.push(t.r);
     t.put(t.r.x, t.r.y);
@@ -388,7 +438,17 @@ function mapSvgInner(tall, still = false) {
 /** A free line, from the edge of one picture to the edge of the other. */
 function curve(l) {
   const a = M.pos[l.a], b = M.pos[l.b], len = Math.hypot(a.x - b.x, a.y - b.y) || 1, bow = Math.min(60, len / 5);
-  const qx = (a.x + b.x) / 2 + (Math.abs(a.x - b.x) < 20 ? bow : 0), qy = (a.y + b.y) / 2 - (Math.abs(a.y - b.y) < 20 ? bow : 0);
+  const x0 = (a.x + b.x) / 2 + (Math.abs(a.x - b.x) < 20 ? bow : 0), y0 = (a.y + b.y) / 2 - (Math.abs(a.y - b.y) < 20 ? bow : 0);
+  const items = D.nodes.filter((n) => M.pos[n.id] && n.id !== l.a && n.id !== l.b).map((n) => rectOf(n, M.pos[n.id]));
+  const at = (qx, qy, t) => [(1 - t) ** 2 * a.x + 2 * t * (1 - t) * qx + t * t * b.x, (1 - t) ** 2 * a.y + 2 * t * (1 - t) * qy + t * t * b.y];
+  let best = null;
+  for (const k of [0, 60, -60, 120, -120, 190, -190, 270, -270]) {
+    const qx = x0 + ((b.y - a.y) / len) * k, qy = y0 - ((b.x - a.x) / len) * k, pts = Array.from({ length: 23 }, (_, i) => at(qx, qy, (i + 1) / 24));
+    const n = items.filter((r) => pts.some((p) => over(p, p, r, 3))).length;
+    if (!best || n < best.n) best = { n, qx, qy };
+    if (!n) break;
+  }
+  const { qx, qy } = best;
   const edge = (p) => { const k = Math.min(.45, 28 / (Math.hypot(qx - p.x, qy - p.y) || 1)); return [p.x + (qx - p.x) * k, p.y + (qy - p.y) * k]; };
   const s = edge(a), e = edge(b);
   return { d: `M${s.join(" ")}Q${qx} ${qy} ${e.join(" ")}`, s, e, m: [(s[0] + 2 * qx + e[0]) / 4, (s[1] + 2 * qy + e[1]) / 4] };
@@ -576,15 +636,16 @@ function scrMap() {
   const sw = (k, l, d) => `<label class="opt"><span class="txt"><strong>${l}</strong>${d ? `<span class="sub">${d}</span>` : ""}</span><input class="switch" type="checkbox" data-sw="${k}" id="sw-${k}" ${S[k] ? "checked" : ""}></label>`;
   const b = (act, icon, label, x = "") => `<button class="btn sm" data-act="${act}" aria-label="${label}" title="${label}" ${x}>${ic(icon)}</button>`;
   return `<div class="mapwrap${S.locked ? " locked" : ""}">
-    <div class="mtool"><div class="mt-s"><button class="btn sm ${S.locked ? "primary" : "tog on"}" data-act="lock" title="${S.locked ? "The map is locked. Unlock it to move and change things (E)" : "Lock the map again (E)"}">${S.locked ? `${ic("lock")} Edit map` : `${ic("unlock")} Lock map`}</button>${S.locked ? "" : `<button class="btn sm" data-act="addSheet">${ic("plus")} Add</button>${b("undo", "undo", "Undo (Ctrl+Z)", past.length ? "" : "disabled")}${b("redo", "redo", "Redo (Ctrl+Shift+Z)", future.length ? "" : "disabled")}
+    <div class="mtool"><div class="mt-s"><button class="btn sm ${S.locked ? "primary" : "tog on"}" data-act="lock" title="${S.locked ? "The map is locked. Unlock it to move and change things (E)" : "Lock the map again (E)"}">${S.locked ? `${ic("lock")} Edit map` : `${ic("unlock")} Lock map`}</button>${S.locked ? "" : `<button class="btn sm" data-act="addSheet">${ic("plus")} Add</button>${b("undo", "undo", `Undo (Ctrl+Z). ${past.length} step${past.length === 1 ? "" : "s"} kept, also after you close the app`, past.length ? "" : "disabled")}${b("redo", "redo", `Redo (Ctrl+Shift+Z). ${future.length} step${future.length === 1 ? "" : "s"} kept`, future.length ? "" : "disabled")}
         <button class="btn sm tog ${S.grid ? "on" : ""}" aria-pressed="${S.grid}" data-act="grid" title="Snap to grid (G). Hold Alt to place freely once.">${ic("grid")} Grid ${S.grid ? "on" : "off"}</button>
-        <button class="btn sm" data-act="tidy" title="Straighten what you moved, close to where you put it" ${arr() ? "" : "disabled"}>${ic("sparkle")}${small ? " Tidy" : " Tidy up"}</button>`}
+        <button class="btn sm" data-act="tidy" title="Straighten what you moved, close to where you put it" ${arr() ? "" : "disabled"}>${ic("sparkle")}${small ? " Tidy" : " Tidy up"}</button>
+        <button class="btn sm" data-act="startOver" title="Forget where you put things and use the layout the app would choose. Your items and lines stay." ${arr() ? "" : "disabled"}>${ic("reset")}${small ? " Auto" : " Auto layout"}</button>`}
         <span class="grow"></span>
         <label class="searchbox sm">${ic("search")}<input id="mq" data-bind="mq" value="${esc(S.mq)}" placeholder="Find on map" aria-label="Find on map"></label>
         ${small ? b("update", S.updating ? "clock" : "refresh", `Update. Last updated ${S.updated}`, S.updating ? "disabled" : "") : `<button class="btn sm" data-act="update" ${S.updating ? "disabled" : ""} title="Last updated ${S.updated}">${S.updating ? `<span class="spinner"></span> Updating` : ic("refresh") + " Update"}</button>`}${b("share", "share", "Export")}</div>
         <button class="btn sm tog ${S.pop ? "on" : ""}" aria-expanded="${S.pop}" data-act="pop">${ic("layers")} Show${off ? ` <span class="offn">${off} off</span>` : ""}</button></div>
     <div class="mcanvas"><svg id="map" role="group" aria-label="Network map"><g id="world"></g></svg>
-      ${S.pop ? `<div class="mpop card" role="group" aria-label="What to show">${sw("net", "Network")}${sw("web", "Websites")}${sw("people", "People and files")}${sw("social", "Accounts and email")}${sw("company", "Company")}${sw("problems", "Problems")}${sw("allLinks", "All connections", "Not only those of the selected item")}<label class="opt"><span class="txt"><strong>Group devices</strong></span><select class="sort" id="group" data-bind="group"><option value="kind" ${S.group === "kind" ? "selected" : ""}>By type</option><option value="room" ${S.group === "room" ? "selected" : ""}>By room</option></select></label>${arr() && !S.locked ? `<button class="btn sm" data-act="startOver">${ic("reset")} Back to automatic layout</button>` : ""}${D.hidden.length ? `<button class="btn sm" data-act="unhide">${ic("eye")} Show ${D.hidden.length} hidden item${D.hidden.length > 1 ? "s" : ""}</button>` : ""}</div>` : ""}
+      ${S.pop ? `<div class="mpop card" role="group" aria-label="What to show">${sw("net", "Network")}${sw("web", "Websites")}${sw("people", "People and files")}${sw("social", "Accounts and email")}${sw("company", "Company")}${sw("problems", "Problems")}${sw("allLinks", "All connections", "Not only those of the selected item")}<label class="opt"><span class="txt"><strong>Group devices</strong></span><select class="sort" id="group" data-bind="group"><option value="kind" ${S.group === "kind" ? "selected" : ""}>By type</option><option value="room" ${S.group === "room" ? "selected" : ""}>By room</option></select></label>${D.hidden.length ? `<button class="btn sm" data-act="unhide">${ic("eye")} Show ${D.hidden.length} hidden item${D.hidden.length > 1 ? "s" : ""}</button>` : ""}</div>` : ""}
       ${tip ? `<div class="mtip card">${ic("ethernet")}<span class="grow"><strong>Is there a switch here?</strong> ${guess} devices may share one.</span><button class="btn sm primary" data-act="addSwitch">Add it</button><button class="icon-btn" aria-label="No switch" data-act="dismiss" data-id="sw">${ic("close")}</button></div>` : ""}
       <div class="mzoom"><button aria-label="Zoom out" data-act="zoom" data-f="0.8">${ic("minus")}</button><button id="zoomv" data-act="fit" title="Fit everything (F)">100%</button><button aria-label="Zoom in" data-act="zoom" data-f="1.25">${ic("plus")}</button></div>
       <button class="mkey" data-act="check" title="What these mean, and what to check"><span class="how sure">Confirmed</span><span class="how guess">Assumed</span><span class="how sure own">Set by you</span></button>
@@ -645,14 +706,15 @@ function sheetHtml() {
 }
 function barHtml() {
   const seg = (k, cur, o) => `<div class="seg" role="group">${o.map(([v, l]) => `<button class="${cur === v ? "on" : ""}" data-act="mk" data-k="${k}" data-v="${v}">${l}</button>`).join("")}</div>`;
-  const tag = `<strong>FluidNettest</strong><span class="mk-tag">Mockup · draft 13</span>`;
+  const tag = `<strong>FluidNettest</strong><span class="mk-tag">Mockup · draft 14</span>`;
   if (!wide() && !S.mkOpen) return `<div class="mk-bar">${tag}<button class="btn sm" style="margin-left:auto" data-act="mkToggle">Options</button></div>`;
   return `<div class="mk-bar">${tag}${wide() ? `<span class="mk-group">Screen ${seg("size", S.size, SIZES)}</span>` : `<button class="btn sm" style="margin-left:auto" data-act="mkToggle">Done</button>`}<span class="mk-group">State ${seg("force", S.force, [["live", "Live"], ["loading", "Loading"], ["empty", "Empty"], ["error", "Error"]])}</span><span class="mk-group">Theme ${seg("theme", S.theme, [["light", "Light"], ["dark", "Dark"]])}</span><button class="btn sm" data-act="mk" data-k="reset">Reset</button></div>`;
 }
-const helpHtml = () => `<aside class="mk-help"><h3>New in draft 13</h3><ol><li><b>Timeline</b> shows what was found, what changed and what went wrong, day by day.</li><li><b>Analysis</b> has what's worth knowing, possible findings, tools that disagree and what's not looked at yet.</li><li><b>Findings</b> lists every problem with its fix, its proof and who fixes it.</li></ol><details><summary>Earlier drafts</summary><ol><li><b>Keep it in order</b> in Everything has <b>Who has what</b>, <b>What's leaking</b> and <b>Someone leaving</b>.</li><li><b>Everything</b> opens on the full picture: six areas, what to fix first and what to check. Tap an area to see only that.</li><li><b>To check</b> turns every assumption into a yes or no question. People and files are never assumed, only how they connect.</li><li><b>Details</b> are grouped, and each connection says how we know. The corner arrows open them full page.</li><li><b>Save something you found</b> now takes notes and any files: photos, video, sound, emails or documents.</li><li><b>Find accounts by name</b> in Collect searches a person or username on social networks. It's also in a person's details.</li><li><b>Read a file</b> in Collect is a full-screen page, and takes photos, emails and other files as well as documents.</li><li><b>The map starts locked.</b> Dragging only moves your view, and a tap shows details. <b>Edit map</b> lets you move, connect and delete. <b>Lock map</b> locks it again.</li><li><b>Save something you found</b> can belong to anything, also something not listed. It opens its details over Collect. Close them and you're back where you were.</li><li><b>Tidy up</b> keeps your arrangement. It only straightens rows and moves overlapping things apart. To start over, open <b>Show</b> and choose <b>Back to automatic layout</b>.</li></ol></details><h3 style="margin-top:12px">Also new</h3><ol><li><b>Social accounts</b>, email addresses, the company, its offices, vehicles and technology are on the map and in Everything.</li><li><b>Collect</b> is clickable: tap <b>Collect all</b>, or one thing to look for.</li><li>Under <b>What it can find</b>, tap a card to see what's there.</li><li><b>Save something you found</b> adds an account or anything else by hand.</li><li>Tap <b>Birchwood Dental</b> on the map to see everything tied to the company.</li></ol><h3 style="margin-top:12px">While editing the map</h3><ol><li><b>Drag anything</b>, any time. <b>Grid</b> turns snapping on or off.</li><li>Tap an item, then drag from a blue <b>+</b> to connect it.</li><li>Tap a line to move its ends or delete it.</li><li><b>Show</b> picks what's on the map.</li></ol></aside>`;
+const helpHtml = () => `<aside class="mk-help"><h3>New in draft 14</h3><ol><li><b>Lines go around things</b>, also while you drag, and <b>Tidy up</b> leaves room for them.</li><li><b>Auto layout</b>, next to Tidy up, puts everything where the app would. Your items and lines stay, and you can undo it.</li><li><b>Undo and redo</b> are kept after you close the page, up to 1,000 steps.</li><li><b>Timeline</b> shows what was found, what changed and what went wrong, day by day.</li><li><b>Analysis</b> has what's worth knowing, possible findings, tools that disagree and what's not looked at yet.</li><li><b>Findings</b> lists every problem with its fix, its proof and who fixes it.</li></ol><details><summary>Earlier drafts</summary><ol><li><b>Keep it in order</b> in Everything has <b>Who has what</b>, <b>What's leaking</b> and <b>Someone leaving</b>.</li><li><b>Everything</b> opens on the full picture: six areas, what to fix first and what to check. Tap an area to see only that.</li><li><b>To check</b> turns every assumption into a yes or no question. People and files are never assumed, only how they connect.</li><li><b>Details</b> are grouped, and each connection says how we know. The corner arrows open them full page.</li><li><b>Save something you found</b> now takes notes and any files: photos, video, sound, emails or documents.</li><li><b>Find accounts by name</b> in Collect searches a person or username on social networks. It's also in a person's details.</li><li><b>Read a file</b> in Collect is a full-screen page, and takes photos, emails and other files as well as documents.</li><li><b>The map starts locked.</b> Dragging only moves your view, and a tap shows details. <b>Edit map</b> lets you move, connect and delete. <b>Lock map</b> locks it again.</li><li><b>Save something you found</b> can belong to anything, also something not listed. It opens its details over Collect. Close them and you're back where you were.</li><li><b>Tidy up</b> keeps your arrangement. It only straightens rows and moves overlapping things apart. To start over, use <b>Auto layout</b>.</li></ol></details><h3 style="margin-top:12px">Also new</h3><ol><li><b>Social accounts</b>, email addresses, the company, its offices, vehicles and technology are on the map and in Everything.</li><li><b>Collect</b> is clickable: tap <b>Collect all</b>, or one thing to look for.</li><li>Under <b>What it can find</b>, tap a card to see what's there.</li><li><b>Save something you found</b> adds an account or anything else by hand.</li><li>Tap <b>Birchwood Dental</b> on the map to see everything tied to the company.</li></ol><h3 style="margin-top:12px">While editing the map</h3><ol><li><b>Drag anything</b>, any time. <b>Grid</b> turns snapping on or off.</li><li>Tap an item, then drag from a blue <b>+</b> to connect it.</li><li>Tap a line to move its ends or delete it.</li><li><b>Show</b> picks what's on the map.</li></ol></aside>`;
 
 function scale() { return Math.min(1, Math.max(320, innerWidth - 48 - (innerWidth > 1500 ? 330 : 0)) / S.fw, Math.max(420, innerHeight - 130) / S.fh); }
 function render() {
+  keepSoon();
   avN = 0;
   const ae = document.activeElement, foc = ae?.id ? [ae.id, ae.selectionStart, ae.selectionEnd] : ae?.dataset?.n ? ["n:" + ae.dataset.n] : null;
   const keep = ["content", "insp", "fpbody"].map((id) => [id, document.getElementById(id)?.scrollTop || 0]), key = S.tab + S.sub + S.filter + (S.tkind || "") + (S.sheet?.k || ""), selKey = S.sel;
@@ -706,10 +768,10 @@ const ACT = {
     if (!arr()) return;
     // One pass can bring new neighbors together, so repeat until nothing moves.
     change(() => { for (let i = 0, last = ""; i < 6 && last !== JSON.stringify(arr()); i++) { last = JSON.stringify(arr()); tidyUp(); M = computeMap(S.view?.tall ?? phone()); } });
-    if (JSON.stringify(arr()) === was) { past.pop(); return toast("Already lined up"); }
+    if (JSON.stringify(arr()) === was) { noChange(); return toast("Already lined up"); }
     toast("Lined up, close to where you put things", true);
   },
-  startOver() { S.pop = false; change(() => { delete D.pos[arrKey(S.view?.tall ?? phone())]; S.view = null; }, "Back to the automatic layout"); },
+  startOver() { S.pop = false; change(() => { delete D.pos[arrKey(S.view?.tall ?? phone())]; S.view = null; }, "The app's own layout. Your items and lines stayed."); },
   zoom(d) { zoomBy(+d.f); }, fit() { fit(); },
   addSheet() { S.sheet = { k: "add" }; render(); },
   share() { S.sheet = { k: "share" }; render(); },
@@ -785,7 +847,7 @@ function bind(e) {
     if (e.type !== "change" || !v) return;
     let t = "";
     change(() => (t = k === "njoin" ? join(S.sel, v) : moveEnd(conn(S.sel), k === "la" ? "s" : "e", v)));
-    return t ? toast(t, true) : (past.pop(), render());
+    return t ? toast(t, true) : (noChange(), render());
   }
   // One undo step for a whole edit of a field, not one per letter.
   const n = node(S.sel), l = linkOf(S.sel), put = () => { if (k === "llabel") { keepAuto(l); l.label = v; } else if (n) n[{ nname: "name", nkind: "kind", nip: "ip", nroom: "room", nrole: "sub" }[k]] = v; };
@@ -888,7 +950,7 @@ function up(e) {
     if (!d.over) { drawMap(); return toast("Drop the end on an item to move the line there"); }
     let t = "";
     change(() => (t = moveEnd(conn(S.sel), d.end, d.over)));
-    if (!t) { past.pop(); return drawMap(); }
+    if (!t) { noChange(); return drawMap(); }
     tidySel();
     return toast(t, true);
   }
@@ -924,4 +986,6 @@ addEventListener("keydown", (e) => {
   if (step && (n || node(S.sel))) { e.preventDefault(); const id = n || S.sel, p = M.pos[id]; if (!p) return; change(() => (freeze().n[id] = { x: snap(p.x + step[0]), y: snap(p.y + step[1]), m: 1 })); render(); }
 });
 addEventListener("resize", () => { const s = frame().join() + innerWidth + innerHeight; if (s !== S.lastSize) { S.lastSize = s; S.view = null; render(); } });
+
+bringBack();
 render();
