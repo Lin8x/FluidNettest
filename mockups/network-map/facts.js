@@ -47,13 +47,13 @@ function checkPage(s) {
 
 /** The first thing you see in Everything: six areas, what needs fixing and what needs checking. */
 function homeHtml() {
-  const all = listed(), cs = openClaims(), bad = all.flatMap((n) => (n.problems || []).map((p) => [n, p])).sort((a, b) => SEV.indexOf(a[1][0]) - SEV.indexOf(b[1][0]));
+  const all = listed(), cs = openClaims(), bad = all.flatMap((n) => probs(n).map((p) => [n, p])).sort((a, b) => SEV.indexOf(a[1][0]) - SEV.indexOf(b[1][0]));
   return `<h2>The full picture</h2><div class="areas">${AREAS.map(([id, icon, l, d]) => {
-    const ns = all.filter((n) => areaOf(n) === id), p = ns.reduce((k, n) => k + (n.problems?.length || 0), 0), q = cs.filter((c) => c.area === id).length;
-    const first = id === "people" ? ns : [...ns].sort((a, b) => !!b.problems - !!a.problems);
+    const ns = all.filter((n) => areaOf(n) === id), p = ns.reduce((k, n) => k + probs(n).length, 0), q = cs.filter((c) => c.area === id).length;
+    const first = id === "people" ? ns : [...ns].sort((a, b) => !!probs(b).length - !!probs(a).length);
     return `<button class="card area" data-act="set" data-k="filter" data-v="${id}"><span class="area-t"><span class="ticon">${ic(icon)}</span><strong class="grow">${l}</strong><b>${ns.length}</b>${ic("chevronRight")}</span><span class="stack">${first.slice(0, 5).map((n) => avatar(n, 30)).join("")}${ns.length > 5 ? `<i>+${ns.length - 5}</i>` : ""}</span><span class="muted small">${ns.length ? d : "Nothing yet"}</span><span class="area-b">${p ? `<span class="badge sev-${worstOf(ns)}">${p} problem${p > 1 ? "s" : ""}</span>` : ""}${q ? `<span class="tocheck">${q} to check</span>` : ""}${!p && !q && ns.length ? `<span class="allgood">${ic("check")} All confirmed</span>` : ""}</span></button>`;
   }).join("")}</div>
-    <div class="homecols"><section><div class="sec-head"><h2>Fix first</h2><button class="link small" data-act="set" data-k="filter" data-v="bad">All ${bad.length}</button></div><div class="card flush">${bad.slice(0, 4).map(([n, p]) => `<button class="list-row" data-act="sel" data-id="${n.id}">${avatar(n, 36)}<span class="txt"><strong>${esc(p[1])}</strong><span class="sub">${esc(title(n))}</span></span><span class="badge sev-${p[0]}">${p[0]}</span></button>`).join("") || `<div class="fact">No problems found</div>`}</div></section>
+    <div class="homecols"><section><div class="sec-head"><h2>Fix first</h2><button class="link small" data-act="tab" data-v="findings">All ${bad.length}</button></div><div class="card flush">${bad.slice(0, 4).map(([n, p]) => `<button class="list-row" data-act="toFinding" data-id="${probKey(n, n.problems.indexOf(p))}">${avatar(n, 36)}<span class="txt"><strong>${esc(p[1])}</strong><span class="sub">${esc(title(n))}</span></span><span class="badge sev-${p[0]}">${p[0]}</span></button>`).join("") || `<div class="fact">No problems found</div>`}</div></section>
     <section><div class="sec-head"><h2>To check</h2>${cs.length ? `<button class="link small" data-act="check">All ${cs.length}</button>` : ""}</div><div class="card flush">${cs.slice(0, 4).map((c) => `<button class="list-row" data-act="check">${avatar(node(c.ids[0]), 36)}<span class="txt"><strong>${esc(c.q)}</strong><span class="sub">${esc(c.why)}</span></span>${ic("chevronRight")}</button>`).join("") || `<div class="fact">Everything is confirmed</div>`}</div></section></div>`;
 }
 const SEV = ["critical", "high", "medium", "low"];

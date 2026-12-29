@@ -39,7 +39,7 @@ const isEmpty = () => S.force === "empty";
 const kindName = (n) => KINDS[n.kind][0];
 const title = (n) => n.full || n.name || kindName(n);
 const mine = (n) => n.from[0]?.[0] === "you";
-const worst = (n) => ["critical", "high", "medium", "low"].find((s) => (n.problems || []).some((p) => p[0] === s));
+const worst = (n) => ["critical", "high", "medium", "low"].find((s) => probs(n).some((p) => p[0] === s));
 
 /** Every change to the map or its items goes through here, so it can be undone. */
 function change(fn, text) {
@@ -376,10 +376,10 @@ function mapSvgInner(tall, still = false) {
     }
     // An account is known by where it is, so that comes first.
     const acc = n.kind === "account" && n.sub, sub = acc ? n.name : n.ip || n.sub || "", name = acc ? n.sub.split(",")[0] : title(n).length > 15 ? n.name : title(n);
-    o += `<g class="nd${on ? " on" : ""}${n.lead ? " lead" : ""}${dim([n.id])}" data-n="${n.id}" tabindex="${still ? -1 : 0}" role="button" aria-label="${esc(title(n))}, ${kindName(n)}${n.problems ? `, ${n.problems.length} problem${n.problems.length > 1 ? "s" : ""}` : ""}">
+    o += `<g class="nd${on ? " on" : ""}${n.lead ? " lead" : ""}${dim([n.id])}" data-n="${n.id}" tabindex="${still ? -1 : 0}" role="button" aria-label="${esc(title(n))}, ${kindName(n)}${probs(n).length ? `, ${probs(n).length} problem${n.problems.length > 1 ? "s" : ""}` : ""}">
       <circle class="ring" cx="${p.x}" cy="${p.y}" r="28"/>${avatarSvg(n, p.x, p.y)}
       <text x="${p.x}" y="${p.y + 39}">${esc(clip(name, 15))}</text><text class="s" x="${p.x}" y="${p.y + 53}">${esc(clip(sub, 18))}</text>
-      ${w ? `<g class="bad ${w}"><circle cx="${p.x + 19}" cy="${p.y - 18}" r="9.5"/><text x="${p.x + 19}" y="${p.y - 14}">${n.problems.length}</text></g>` : ""}
+      ${w ? `<g class="bad ${w}"><circle cx="${p.x + 19}" cy="${p.y - 18}" r="9.5"/><text x="${p.x + 19}" y="${p.y - 14}">${probs(n).length}</text></g>` : ""}
       ${mine(n) ? `<g class="mine"><circle cx="${p.x - 19}" cy="${p.y - 18}" r="8.5"/><path transform="translate(${p.x - 24.5} ${p.y - 23.5}) scale(.46)" d="${ICONS.edit}"/></g>` : ""}
       ${n.isNew ? `<g class="new"><rect x="${p.x - 16}" y="${p.y - 36}" width="32" height="15" rx="7.5"/><text x="${p.x}" y="${p.y - 25}">New</text></g>` : ""}</g>`;
   }
@@ -504,7 +504,7 @@ function detail() {
     if (net && mine(n)) o += `<label class="lbl" for="nip">Address (optional)</label><input class="field mono" id="nip" data-bind="nip" value="${esc(n.ip)}" placeholder="10.20.0.x"><span class="muted small">With an address, later scans fill in the rest and won't add it twice.</span>`;
   }
   if (n.lead) o += `<div class="card note info">${ic("info")}<div class="grow">A lead outside this project's scope. Nothing on it was checked.</div></div><button class="btn sm" data-act="stub" data-t="Asks who approved it, then adds it to the scope">Add to the scope</button>`;
-  if (n.problems) o += `<div class="card flush">${n.problems.map((p) => `<button class="list-row" data-act="stub" data-t="Opens this problem in Findings"><span class="badge sev-${p[0]}">${p[0]}</span><span class="txt"><strong>${esc(p[1])}</strong><span class="sub">${p[2]}</span></span>${ic("chevronRight")}</button>`).join("")}</div>`;
+  if (probs(n).length) o += `<div class="card flush">${probs(n).map((p) => `<button class="list-row" data-act="toFinding" data-id="${probKey(n, n.problems.indexOf(p))}"><span class="badge sev-${p[0]}">${p[0]}</span><span class="txt"><strong>${esc(p[1])}</strong><span class="sub">${p[2]}</span></span>${ic("chevronRight")}</button>`).join("")}</div>`;
   const open = claimsFor(n.id).length;
   if (open) o += `<button class="card tochk" data-act="check" data-id="${n.id}">${ic("info")}<span class="grow"><strong>${open} thing${open > 1 ? "s" : ""} assumed here</strong><span class="muted small">Check with a yes or no</span></span>${ic("chevronRight")}</button>`;
   if ((net && n.id !== "inet") || (n.kind === "person" && !S.locked)) o += viaPicker([n]);
@@ -537,14 +537,14 @@ function viaPicker(ns, many) {
 /* ------------------------------------------------------------------ Everything */
 const FILTERS = [["all", "All"], ...AREAS.map(([id, , l]) => [id, l]), ["bad", "With problems"], ["mine", "Added by you"]];
 const listed = () => D.nodes.filter((n) => n.id !== "inet" && n.kind !== "note");
-const inFilter = (n, f) => f.startsWith("f:") ? ofFind(FINDS[+f.slice(2)][0])(n) : f === "all" || f === "home" || (f === "bad" ? !!n.problems : f === "mine" ? mine(n) : areaOf(n) === f);
+const inFilter = (n, f) => f.startsWith("f:") ? ofFind(FINDS[+f.slice(2)][0])(n) : f === "all" || f === "home" || (f === "bad" ? probs(n).length > 0 : f === "mine" ? mine(n) : areaOf(n) === f);
 function rowHtml(n, slim) {
   const w = worst(n), tools = [...new Set(n.from.map((f) => f[0]))];
   const f = Object.fromEntries(factsOf(n).map(([k, v]) => [k, v[0].v]));
   const info = [n.ip, f.Maker || n.sub, slim ? "" : f["Open ports"] && f["Open ports"] !== "None" ? f["Open ports"] : f.Role && layerOf(n) === "net" ? f.Role : f["Email protection"] || f.Grade || f["Made on"] && `Made on ${f["Made on"]}`].filter(Boolean).join(" · ");
   return `<button class="list-row ${S.sel === n.id ? "sel" : ""}" data-act="sel" data-id="${n.id}">${avatar(n, slim ? 32 : 40)}<span class="txt"><strong>${esc(title(n))}</strong><span class="sub">${esc(info || kindName(n))}</span></span>
     ${slim ? "" : `<span class="srcs" title="Found by ${esc(tools.map((t) => TOOLS[t][0]).join(", "))}">${tools.slice(0, 4).map((t) => `<i>${ic(TOOLS[t][1])}</i>`).join("")}${tools.length > 4 ? `<b>+${tools.length - 4}</b>` : ""}</span>`}
-    ${w ? `<span class="badge sev-${w}">${n.problems.length} ${w}</span>` : ""}${n.isNew ? `<span class="badge newb">New</span>` : ""}${ic("chevronRight")}</button>`;
+    ${w ? `<span class="badge sev-${w}">${probs(n).length} ${w}</span>` : ""}${n.isNew ? `<span class="badge newb">New</span>` : ""}${ic("chevronRight")}</button>`;
 }
 function scrAll() {
   const q = S.q.trim().toLowerCase(), home = S.filter === "home" && !q && !S.by;
@@ -559,11 +559,9 @@ function scrAll() {
     groups.set("People", out);
   }
   const used = [...new Set(all.flatMap((n) => n.from.map((f) => f[0])))];
-  const ins = INSIGHTS.filter((i) => !D.dismissed.includes(i.id));
   return `<div class="page">${home ? "" : `<button class="btn plain backbtn" data-act="clearFilters">${ic("chevronLeft")} The full picture</button>`}<div class="head"><div class="titles"><h1>${home || S.filter === "all" ? "Everything" : AREAS.some((a) => a[0] === S.filter) ? areaName(S.filter) : "Everything"}</h1><span class="muted">${home || S.filter === "all" ? `${all.length} items from ${used.filter((t) => t !== "you").length} tools, joined into one record each.` : AREAS.some((x) => x[0] === S.filter) ? AREAS.find((x) => x[0] === S.filter)[3] : `${rows.length} of ${all.length} items`}</span></div><button class="btn" data-act="addSheet">${ic("plus")} Add</button><button class="btn" data-act="share">${ic("share")}${phone() ? "" : " Export"}</button></div>
     <label class="searchbox">${ic("search")}<input id="q" data-bind="q" value="${esc(S.q)}" placeholder="Search names, addresses, ports, people…" aria-label="Search everything"></label>
     ${home ? homeHtml() + manageHtml() : ""}
-    ${home && ins.length ? `<div class="sec-head"><h2>Worth knowing</h2></div><div class="insights">${ins.map((i) => `<div class="card ins ${i.tone}"><div class="ins-t">${ic(i.icon)}<strong>${i.title}</strong></div><p>${i.text}</p><span class="who">From ${i.from}</span><div class="row-btns"><button class="btn sm" data-act="onMap" data-id="${i.sel}">Show on map</button><button class="btn sm plain" data-act="dismiss" data-id="${i.id}">Dismiss</button></div></div>`).join("")}</div>` : ""}
     ${home ? `<button class="btn" data-act="set" data-k="filter" data-v="all">${ic("list")} See all ${all.length} as one list</button></div>` : `<div class="filters"><div class="chips scroll-x">${(S.filter.startsWith("f:") ? [[S.filter, FINDS[+S.filter.slice(2)][1]], ...FILTERS] : FILTERS).map(([id, l]) => { const c = all.filter((n) => inFilter(n, id)).length; return `<button class="chip ${S.filter === id ? "on" : ""}" data-act="set" data-k="filter" data-v="${id}">${l} <span class="muted">${c}</span></button>`; }).join("")}</div>
       <div class="inline"><select class="sort" id="by" data-bind="by" aria-label="Found by"><option value="">Found by any tool</option>${used.map((t) => `<option value="${t}" ${S.by === t ? "selected" : ""}>${TOOLS[t][0]}</option>`).join("")}</select><select class="sort" id="group" data-bind="group" aria-label="Group by"><option value="kind" ${S.group === "kind" ? "selected" : ""}>Group by type</option><option value="room" ${S.group === "room" ? "selected" : ""}>Group by room</option></select></div></div>
     ${rows.length ? [...groups].map(([g, ns]) => `<div class="sec-head"><h3>${esc(g)}</h3><span class="muted small">${ns.length}</span></div><div class="card flush">${ns.map((n) => (depth.get(n.id) ? `<div class="under" style="--l:${depth.get(n.id)}">${rowHtml(n)}</div>` : rowHtml(n))).join("")}</div>`).join("") : `<div class="empty"><strong>Nothing matches</strong><span>Try fewer words, or clear the filters.</span><button class="btn" data-act="clearFilters">Clear filters</button></div>`}</div>`}`;
@@ -598,28 +596,28 @@ function intelHtml() {
   const nav = `<nav class="subnav" aria-label="Intel">${SUBS.map(([id, i, l]) => `<button class="${S.sub === id ? "on" : ""}" ${S.sub === id ? 'aria-current="page"' : ""} data-act="sub" data-v="${id}">${ic(i)}${l}</button>`).join("")}</nav>`;
   let body;
   const two = S.sel && sidePane() && ["all", "map"].includes(S.sub) && S.force === "live";
-  if (["timeline", "analysis"].includes(S.sub)) body = `<div class="page"><h1>${SUBS.find((s) => s[0] === S.sub)[2]}</h1><div class="card note info">${ic("info")}<div>Stays as it is in the app today.</div></div></div>`;
-  else if (S.force === "loading") body = `<div class="page"><h1>${SUBS.find((x) => x[0] === S.sub)[2]}</h1>${"<div class='card'><div class='skel' style='width:40%;margin-bottom:10px'></div><div class='skel'></div></div>".repeat(4)}</div>`;
+  if (S.force === "loading") body = `<div class="page"><h1>${SUBS.find((x) => x[0] === S.sub)[2]}</h1>${"<div class='card'><div class='skel' style='width:40%;margin-bottom:10px'></div><div class='skel'></div></div>".repeat(4)}</div>`;
   else if (S.force === "error") body = `<div class="page"><div class="card note err">${ic("warning")}<div class="grow"><strong>Couldn't read this project's saved results</strong><div class="muted small">Nothing was changed. Try again, or restore a backup in Settings.</div></div><button class="btn sm" data-act="live">Try again</button></div></div>`;
   else if (S.sub === "collect") body = scrCollect();
   else if (isEmpty()) body = `<div class="page"><div class="empty tallbox"><span class="big">${ic("network")}</span><strong>${S.sub === "map" ? "Your map draws itself" : "Nothing found yet"}</strong><span>Find devices once and this fills in. Every other tool you run adds to it.</span><div class="row-btns" style="justify-content:center"><button class="btn primary" data-act="live">${ic("radar")} Find devices</button><button class="btn" data-act="live">${ic("plus")} Add something myself</button></div></div></div>`;
-  else body = S.sub === "map" ? scrMap() : scrAll();
+  else body = { map: scrMap, all: scrAll, timeline: scrTimeline, analysis: scrAnalysis }[S.sub]();
   return `${nav}<div class="ws"><div class="wsmain ${S.sub === "map" && S.force === "live" ? "mapmain" : "content"}" id="content">${body}</div>${two ? `<aside class="inspector" id="insp" aria-label="Details">${detail()}</aside>` : ""}</div>`;
 }
 function otherTab() {
+  if (S.tab === "findings") return `<div class="content" id="content"><div class="page${sidePane() ? " wide" : ""}">${S.force === "loading" ? `<h1>Findings</h1>${"<div class='card'><div class='skel' style='width:40%;margin-bottom:10px'></div><div class='skel'></div></div>".repeat(4)}` : S.force === "error" ? `<div class="card note err">${ic("warning")}<div class="grow"><strong>Couldn't read this project's findings</strong><div class="muted small">Nothing was changed.</div></div><button class="btn sm" data-act="live">Try again</button></div>` : isEmpty() ? `<h1>Findings</h1><div class="empty tallbox"><span class="big">${ic("shield")}</span><strong>No findings yet</strong><span>Problems from any tool show up here.</span></div>` : scrFindings()}</div></div>`;
   if (S.tab === "overview") {
     const n = listed();
     M = computeMap(false);
     const inner = mapSvgInner(false, true);
-    return `<div class="content"><div class="page"><h1>Overview</h1><button class="card mapcard" data-act="openMap"><span class="mc-t"><strong>Network map</strong><span class="muted small">${n.length} items · ${n.filter((x) => x.problems).length} with problems · updated ${S.updated}</span></span><svg class="mini" viewBox="${M.x0} ${M.y0} ${M.x1 - M.x0} ${M.y1 - M.y0}" aria-hidden="true">${inner}</svg></button><div class="card note info">${ic("info")}<div>The only new thing on Overview is this card. The rest of the page stays as it is.</div></div></div></div>`;
+    return `<div class="content"><div class="page"><h1>Overview</h1><button class="card mapcard" data-act="openMap"><span class="mc-t"><strong>Network map</strong><span class="muted small">${n.length} items · ${n.filter((x) => probs(x).length).length} with problems · updated ${S.updated}</span></span><svg class="mini" viewBox="${M.x0} ${M.y0} ${M.x1 - M.x0} ${M.y1 - M.y0}" aria-hidden="true">${inner}</svg></button><div class="card note info">${ic("info")}<div>The only new thing on Overview is this card. The rest of the page stays as it is.</div></div></div></div>`;
   }
   return `<div class="content"><div class="page"><h1>${TABS.find((t) => t[0] === S.tab)[2]}</h1><div class="card note info">${ic("info")}<div>Not part of this mockup. Open <strong>Intel</strong> for the new page and map.</div></div></div></div>`;
 }
 function appHtml() {
-  const C = cls(), bad = listed().reduce((a, n) => a + (n.problems?.length || 0), 0);
+  const C = cls(), bad = findings().filter((f) => f.status === "open").length;
   const body = S.tab === "intel" ? intelHtml() : otherTab();
   // Details open over the page where there's no room beside it, and always over Collect, so closing them leaves you where you were.
-  const pop = !S.sheet && S.tab === "intel" && S.force === "live" && S.sel && (S.sub === "collect" || (S.sub === "all" && !sidePane()));
+  const pop = !S.sheet && S.tab === "intel" && S.force === "live" && S.sel && (["collect", "timeline", "analysis"].includes(S.sub) || (S.sub === "all" && !sidePane()));
   const over = `${pop ? `<div class="scrim${render.sel === S.sel ? " still" : ""}" data-act="closeSel"><div class="sheet" id="selsheet" role="dialog" aria-label="Details"><div class="grab"></div>${detail()}</div></div>` : ""}${sheetHtml()}<div class="toasts" id="toasts" aria-live="polite">${toastsHtml()}</div>`;
   const ds = `data-width="${C.width}" data-height="${C.height}" data-nav="${C.nav}" data-panes="${C.panes}"`;
   if (C.nav === "bottom") return `<div class="app" ${ds}><div class="main"><header class="appbar"><span class="icon-btn">${ic("chevronLeft")}</span><span class="ttl">Birchwood Dental</span><span class="icon-btn">${ic("gear")}</span></header>${body}<nav class="tabbar" aria-label="Project">${TABS.map(([v, i, l]) => `<button class="tab ${S.tab === v ? "on" : ""}" data-act="tab" data-v="${v}"><span class="pill">${ic(i)}${v === "findings" ? `<span class="dot-count">${bad}</span>` : ""}</span><span>${l}</span></button>`).join("")}</nav></div>${over}</div>`;
@@ -647,17 +645,17 @@ function sheetHtml() {
 }
 function barHtml() {
   const seg = (k, cur, o) => `<div class="seg" role="group">${o.map(([v, l]) => `<button class="${cur === v ? "on" : ""}" data-act="mk" data-k="${k}" data-v="${v}">${l}</button>`).join("")}</div>`;
-  const tag = `<strong>FluidNettest</strong><span class="mk-tag">Mockup · draft 12</span>`;
+  const tag = `<strong>FluidNettest</strong><span class="mk-tag">Mockup · draft 13</span>`;
   if (!wide() && !S.mkOpen) return `<div class="mk-bar">${tag}<button class="btn sm" style="margin-left:auto" data-act="mkToggle">Options</button></div>`;
   return `<div class="mk-bar">${tag}${wide() ? `<span class="mk-group">Screen ${seg("size", S.size, SIZES)}</span>` : `<button class="btn sm" style="margin-left:auto" data-act="mkToggle">Done</button>`}<span class="mk-group">State ${seg("force", S.force, [["live", "Live"], ["loading", "Loading"], ["empty", "Empty"], ["error", "Error"]])}</span><span class="mk-group">Theme ${seg("theme", S.theme, [["light", "Light"], ["dark", "Dark"]])}</span><button class="btn sm" data-act="mk" data-k="reset">Reset</button></div>`;
 }
-const helpHtml = () => `<aside class="mk-help"><h3>New in draft 12</h3><ol><li><b>Keep it in order</b> in Everything has <b>Who has what</b>, <b>What's leaking</b> and <b>Someone leaving</b>.</li><li><b>Everything</b> opens on the full picture: six areas, what to fix first and what to check. Tap an area to see only that.</li><li><b>To check</b> turns every assumption into a yes or no question. People and files are never assumed, only how they connect.</li><li><b>Details</b> are grouped, and each connection says how we know. The corner arrows open them full page.</li><li><b>Save something you found</b> now takes notes and any files: photos, video, sound, emails or documents.</li><li><b>Find accounts by name</b> in Collect searches a person or username on social networks. It's also in a person's details.</li><li><b>Read a file</b> in Collect is a full-screen page, and takes photos, emails and other files as well as documents.</li><li><b>The map starts locked.</b> Dragging only moves your view, and a tap shows details. <b>Edit map</b> lets you move, connect and delete. <b>Lock map</b> locks it again.</li><li><b>Save something you found</b> can belong to anything, also something not listed. It opens its details over Collect. Close them and you're back where you were.</li><li><b>Tidy up</b> keeps your arrangement. It only straightens rows and moves overlapping things apart. To start over, open <b>Show</b> and choose <b>Back to automatic layout</b>.</li></ol><h3 style="margin-top:12px">Also new</h3><ol><li><b>Social accounts</b>, email addresses, the company, its offices, vehicles and technology are on the map and in Everything.</li><li><b>Collect</b> is clickable: tap <b>Collect all</b>, or one thing to look for.</li><li>Under <b>What it can find</b>, tap a card to see what's there.</li><li><b>Save something you found</b> adds an account or anything else by hand.</li><li>Tap <b>Birchwood Dental</b> on the map to see everything tied to the company.</li></ol><h3 style="margin-top:12px">While editing the map</h3><ol><li><b>Drag anything</b>, any time. <b>Grid</b> turns snapping on or off.</li><li>Tap an item, then drag from a blue <b>+</b> to connect it.</li><li>Tap a line to move its ends or delete it.</li><li><b>Show</b> picks what's on the map.</li></ol></aside>`;
+const helpHtml = () => `<aside class="mk-help"><h3>New in draft 13</h3><ol><li><b>Timeline</b> shows what was found, what changed and what went wrong, day by day.</li><li><b>Analysis</b> has what's worth knowing, possible findings, tools that disagree and what's not looked at yet.</li><li><b>Findings</b> lists every problem with its fix, its proof and who fixes it.</li></ol><details><summary>Earlier drafts</summary><ol><li><b>Keep it in order</b> in Everything has <b>Who has what</b>, <b>What's leaking</b> and <b>Someone leaving</b>.</li><li><b>Everything</b> opens on the full picture: six areas, what to fix first and what to check. Tap an area to see only that.</li><li><b>To check</b> turns every assumption into a yes or no question. People and files are never assumed, only how they connect.</li><li><b>Details</b> are grouped, and each connection says how we know. The corner arrows open them full page.</li><li><b>Save something you found</b> now takes notes and any files: photos, video, sound, emails or documents.</li><li><b>Find accounts by name</b> in Collect searches a person or username on social networks. It's also in a person's details.</li><li><b>Read a file</b> in Collect is a full-screen page, and takes photos, emails and other files as well as documents.</li><li><b>The map starts locked.</b> Dragging only moves your view, and a tap shows details. <b>Edit map</b> lets you move, connect and delete. <b>Lock map</b> locks it again.</li><li><b>Save something you found</b> can belong to anything, also something not listed. It opens its details over Collect. Close them and you're back where you were.</li><li><b>Tidy up</b> keeps your arrangement. It only straightens rows and moves overlapping things apart. To start over, open <b>Show</b> and choose <b>Back to automatic layout</b>.</li></ol></details><h3 style="margin-top:12px">Also new</h3><ol><li><b>Social accounts</b>, email addresses, the company, its offices, vehicles and technology are on the map and in Everything.</li><li><b>Collect</b> is clickable: tap <b>Collect all</b>, or one thing to look for.</li><li>Under <b>What it can find</b>, tap a card to see what's there.</li><li><b>Save something you found</b> adds an account or anything else by hand.</li><li>Tap <b>Birchwood Dental</b> on the map to see everything tied to the company.</li></ol><h3 style="margin-top:12px">While editing the map</h3><ol><li><b>Drag anything</b>, any time. <b>Grid</b> turns snapping on or off.</li><li>Tap an item, then drag from a blue <b>+</b> to connect it.</li><li>Tap a line to move its ends or delete it.</li><li><b>Show</b> picks what's on the map.</li></ol></aside>`;
 
 function scale() { return Math.min(1, Math.max(320, innerWidth - 48 - (innerWidth > 1500 ? 330 : 0)) / S.fw, Math.max(420, innerHeight - 130) / S.fh); }
 function render() {
   avN = 0;
   const ae = document.activeElement, foc = ae?.id ? [ae.id, ae.selectionStart, ae.selectionEnd] : ae?.dataset?.n ? ["n:" + ae.dataset.n] : null;
-  const keep = ["content", "insp", "fpbody"].map((id) => [id, document.getElementById(id)?.scrollTop || 0]), key = S.tab + S.sub + S.filter + (S.sheet?.k || ""), selKey = S.sel;
+  const keep = ["content", "insp", "fpbody"].map((id) => [id, document.getElementById(id)?.scrollTop || 0]), key = S.tab + S.sub + S.filter + (S.tkind || "") + (S.sheet?.k || ""), selKey = S.sel;
   const oldSheet = document.querySelector(".msheet, #selsheet")?.scrollTop || 0;
   document.documentElement.dataset.theme = S.theme;
   document.body.classList.toggle("narrow", !wide());
@@ -666,6 +664,7 @@ function render() {
   else { const k = scale(); root.innerHTML = barHtml() + `<div class="mk-stage"><div class="mk-framebox"><div class="mk-frame-wrap" style="width:${Math.round(S.fw * k)}px;height:${Math.round(S.fh * k)}px"><div class="mk-frame" style="width:${S.fw}px;height:${S.fh}px;transform:scale(${k})">${inner}</div><span class="mk-handle" title="Drag to resize"></span></div><div class="mk-size"><strong>${S.fw} × ${S.fh}</strong>${k < 1 ? ` · shown at ${Math.round(k * 100)}%` : ""}</div></div>${helpHtml()}</div>`; }
   if (render.key === key) for (const [id, t] of keep) { const el = document.getElementById(id); if (el && (id !== "insp" || render.sel === selKey)) el.scrollTop = t; }
   const ms = document.querySelector(".msheet, #selsheet"); if (ms && render.sel === selKey) ms.scrollTop = oldSheet;
+  const on = document.querySelector(".subnav .on"), bar = on?.parentElement; if (bar && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = on.offsetLeft - bar.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
   drawMap();
   if (foc) { const el = foc[0].startsWith("n:") ? document.querySelector(`[data-n="${foc[0].slice(2)}"]`) : document.getElementById(foc[0]); el?.focus?.({ preventScroll: true }); if (foc[1] != null) try { el.setSelectionRange(foc[1], foc[2]); } catch {} }
   render.key = key; render.sel = selKey;
@@ -677,21 +676,22 @@ const ACT = {
   ...COLLECT_ACT,
   ...FACT_ACT,
   ...MANAGE_ACT,
+  ...INSIGHT_ACT,
   mk(d) {
-    if (d.k === "reset") { D = SEED(); past = []; future = []; Object.assign(S, { sel: null, locked: true, grid: true, pop: false, rename: false, force: "live", q: "", mq: "", filter: "home", by: "", group: "kind", net: true, web: true, people: true, social: true, company: true, problems: true, allLinks: false, run: null, more: false, consent: [], cats: { infrastructure: true, organization: true, staffWork: true, staffPersonal: false, finance: true, vehicles: true }, log: [["Today, 21:12", "Work addresses in known breaches", "1 address in 2 breaches", true], ["Today, 21:10", "Links on birchwood-dental.example", "4 company pages linked", true], ["Today, 21:10", "Personal accounts", "Off in the rules", false], ["Today, 21:02", "Pages of www.birchwood-dental.example", "14 pages, 3 addresses, 1 file", true], ["Today, 20:39", "birchwood-ortho.example", "Outside the scope. Saved as a lead, not touched", false]], view: null, sheet: null, toasts: [], tab: "intel", sub: "map", updated: "20:31" }); }
+    if (d.k === "reset") { D = SEED(); S.fst = S.fq = S.tkind = ""; S.fsel = S.ans = null; past = []; future = []; Object.assign(S, { sel: null, locked: true, grid: true, pop: false, rename: false, force: "live", q: "", mq: "", filter: "home", by: "", group: "kind", net: true, web: true, people: true, social: true, company: true, problems: true, allLinks: false, run: null, more: false, consent: [], cats: { infrastructure: true, organization: true, staffWork: true, staffPersonal: false, finance: true, vehicles: true }, log: [["Today, 21:12", "Work addresses in known breaches", "1 address in 2 breaches", true], ["Today, 21:10", "Links on birchwood-dental.example", "4 company pages linked", true], ["Today, 21:10", "Personal accounts", "Off in the rules", false], ["Today, 21:02", "Pages of www.birchwood-dental.example", "14 pages, 3 addresses, 1 file", true], ["Today, 20:39", "birchwood-ortho.example", "Outside the scope. Saved as a lead, not touched", false]], view: null, sheet: null, toasts: [], tab: "intel", sub: "map", updated: "20:31" }); }
     else if (d.k === "size") { const z = SIZES.find((x) => x[0] === d.v); S.size = d.v; S.fw = z[2]; S.fh = z[3]; S.view = null; }
     else { S[d.k] = d.v; S.sel = null; S.view = null; }
     render();
   },
   mkToggle() { S.mkOpen = !S.mkOpen; render(); },
-  tab(d) { S.tab = d.v; S.sel = null; S.view = null; render(); },
+  tab(d) { S.tab = d.v; S.fsel = null; S.sel = null; S.view = null; render(); },
   closeSel() { select(null); },
-  sub(d) { if (d.v === "collect" || !sidePane()) S.sel = d.v === "map" && S.sub === "all" ? S.sel : null; S.sub = d.v; S.pop = false; S.view = null; render(); if (d.v === "map" && S.sel) reveal(S.sel); },
+  sub(d) { if (["collect", "timeline", "analysis"].includes(d.v) || !sidePane()) S.sel = d.v === "map" && S.sub === "all" ? S.sel : null; S.sub = d.v; S.pop = false; S.view = null; render(); if (d.v === "map" && S.sel) reveal(S.sel); },
   openMap() { S.tab = "intel"; S.sub = "map"; S.view = null; render(); },
   sel(d) { select(d.id); },
   set(d) { S[d.k] = d.v; render(); },
   toggle(d) { S[d.k] = !S[d.k]; S.sel = null; if (["net", "web", "people"].includes(d.k)) S.view = null; render(); },
-  onMap(d) { S.sheet = null; S.sub = "map"; S.view = null; S.sel = null; S.net = S.web = S.people = S.social = S.company = true; D.hidden = D.hidden.filter((x) => x !== d.id); render(); select(d.id); },
+  onMap(d) { S.sheet = null; S.tab = "intel"; S.sub = "map"; S.view = null; S.sel = null; S.net = S.web = S.people = S.social = S.company = true; D.hidden = D.hidden.filter((x) => x !== d.id); render(); select(d.id); },
   dismiss(d) { change(() => D.dismissed.push(d.id)); render(); },
   clearFilters() { S.q = ""; S.filter = "home"; S.by = ""; render(); },
   live() { S.force = "live"; S.view = null; render(); },
@@ -773,7 +773,7 @@ function bind(e) {
   if (el.dataset?.f && S.sheet?.f) { S.sheet.f[el.dataset.f] = el.type === "checkbox" ? el.checked : el.value; if (e.type === "change" && (el.tagName === "SELECT" || el.type === "checkbox")) { S.sheet.err = ""; if (S.sheet.k === "find" && el.dataset.f === "of") Object.assign(S.sheet, { ran: "", rows: {}, f: { of: el.value, q: node(el.value).name } }); render(); } return; }
   if (!k) return;
   const v = el.value;
-  if (["q", "mq", "by", "group"].includes(k)) { S[k] = v; if (k === "mq") { S.sel = null; if (e.type === "input") drawMap(); return; } if (k === "group" && S.sub === "map") S.view = null; return render(); }
+  if (["q", "mq", "by", "group", "fq"].includes(k)) { S[k] = v; if (k === "mq") { S.sel = null; if (e.type === "input") drawMap(); return; } if (k === "group" && S.sub === "map") S.view = null; return render(); }
   if (k === "nvia") {
     if (e.type !== "change") return;
     const g = selected().map((x) => x.id);

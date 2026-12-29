@@ -92,6 +92,8 @@ function manageBind(el) {
   if (k === "care") return change(() => setCarer(id, v), v ? `${node(v).name} looks after ${title(node(id))}` : "Nobody looks after it now");
   if (k === "all" && v) return change(() => careFor().filter((n) => !carer(n.id)).forEach((n) => setCarer(n.id, v)), `${node(v).name} looks after all of them`);
   if (k === "fixer") return change(() => (D.fixer = { ...D.fixer, [id]: v }), v ? `${node(v).name} fixes this` : "Nobody assigned");
+  if (k === "fstatus") return INSIGHT_ACT.fstat({ id, v });
+  if (k === "ftitle") return change(() => (D.made.find((f) => f.key === (S.fsel || findings().find((x) => x.own).key)).title = v || "New finding")), render();
   if (k === "lv") s.p = v;
   if (k === "tick") return change(() => { const o = (D.off ||= {}); o[s.p] = (o[s.p] || []).filter((x) => x !== id); if (el.checked) o[s.p].push(id); }), render();
   if (k === "hand" && v) return change(() => { if (id.startsWith("boss:")) setVia([id.slice(5)], v); else setCarer(linkOf(id).b, v); }, `Handed to ${node(v).name}`);
