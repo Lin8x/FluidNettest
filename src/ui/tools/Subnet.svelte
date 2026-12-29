@@ -1,11 +1,15 @@
 <script lang="ts">
+  import { app } from "../state.svelte";
+  import { session } from "../kept.svelte";
   import { subnet } from "../../core/subnet";
-  let input = $state("192.168.1.0/24");
-  const r = $derived.by(() => { try { return { ok: subnet(input) }; } catch (e) { return { err: e instanceof Error ? e.message : String(e) }; } });
+  const kept = session(app.projectId, "subnet", () => ({
+    input: "192.168.1.0/24",
+  }));
+  const r = $derived.by(() => { try { return { ok: subnet(kept.input) }; } catch (e) { return { err: e instanceof Error ? e.message : String(e) }; } });
 </script>
 
 <p class="muted">Works offline. Accepts <span class="mono">10.0.0.7/24</span>, <span class="mono">10.0.0.7 255.255.255.0</span> or IPv6 like <span class="mono">2001:db8::/48</span>.</p>
-<input class="field" style="max-width:420px" bind:value={input} aria-label="Address and prefix" />
+<input class="field" style="max-width:420px" bind:value={kept.input} aria-label="Address and prefix" />
 {#if r.ok}
   <div class="card">
     <dl class="kv">

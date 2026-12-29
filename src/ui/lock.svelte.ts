@@ -2,6 +2,7 @@
 // background, and the erase after 10 wrong tries. The crypto is in src/lock/lock.ts.
 import { AppLock, type LockAfter } from "../lock/lock";
 import { isTauri } from "./platform";
+import { forgetTyped } from "./kept.svelte";
 import { forgetSecrets, resealSecrets, setSecretsLock } from "../backup/env";
 
 async function wipeAppData() {
@@ -69,6 +70,7 @@ class LockUi {
     if (!appLock.enabled) return;
     appLock.lock();
     forgetSecrets();
+    forgetTyped();
     this.locked = true;
   }
 

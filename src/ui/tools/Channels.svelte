@@ -1,27 +1,30 @@
 <script lang="ts">
   import { app } from "../state.svelte";
+  import { session } from "../kept.svelte";
   import { radio } from "../mobile";
   import { bestChannel, channelLoad, type ChanNet } from "../../core/radio";
   import Where from "./Where.svelte";
-  let busy = $state(false);
-  let nets = $state<ChanNet[] | null>(null);
-  let band = $state("2.4");
+  const kept = session(app.projectId, "chan", () => ({
+    busy: false,
+    nets: null as ChanNet[] | null,
+    band: "2.4",
+  }));
   async function go() {
-    busy = true;
+    kept.busy = true;
     try {
-      nets = await radio<ChanNet[]>("wifi_scan");
-      if (!nets.some((n) => n.band === band)) band = nets.find((n) => n.connected)?.band ?? nets[0]?.band ?? band;
+      kept.nets = await radio<ChanNet[]>("wifi_scan");
+      if (!kept.nets.some((n) => n.band === kept.band)) kept.band = kept.nets.find((n) => n.connected)?.band ?? kept.nets[0]?.band ?? kept.band;
     } catch (e) {
       app.toast(e instanceof Error ? e.message : String(e), "error");
     }
-    busy = false;
+    kept.busy = false;
   }
-  const loads = $derived(nets ? channelLoad(nets, band) : []);
-  const mine = $derived((nets ?? []).filter((n) => n.connected));
+  const loads = $derived(kept.nets ? channelLoad(kept.nets, kept.band) : []);
+  const mine = $derived((kept.nets ?? []).filter((n) => n.connected));
   const advice = $derived.by(() => {
-    if (!nets) return [];
+    if (!kept.nets) return [];
     return mine.map((m) => {
-      const others = nets!.filter((n) => n.bssid !== m.bssid && n.ssid !== m.ssid);
+      const others = kept.nets!.filter((n) => n.bssid !== m.bssid && n.ssid !== m.ssid);
       const best = bestChannel(others, m.band);
       const here = channelLoad(others, m.band).find((l) => l.channel === m.channel)?.load ?? 0;
       return { m, best, here };
@@ -31,10 +34,10 @@
 
 <p class="muted">Shows how crowded each Wi‑Fi channel is around you, and which channel your router should use. Change it in the router's settings, under Wireless.</p>
 <div class="toolbar-row">
-  <button class="btn primary" onclick={go} disabled={busy}>{#if busy}<span class="spinner"></span>{/if} Scan channels</button>
+  <button class="btn primary" onclick={go} disabled={kept.busy}>{#if kept.busy}<span class="spinner"></span>{/if} Scan channels</button>
   <Where tool="wifi_scan" />
 </div>
-{#if nets}
+{#if kept.nets}
   {#each advice as a (a.m.bssid + a.m.channel)}
     <div class="card note" class:warn={a.best && a.here - a.best.load >= 20} class:info={!a.best || a.here - a.best.load < 20}>
       <div><strong>{a.m.ssid}, {a.m.band} GHz, channel {a.m.channel}</strong><br />
@@ -42,22 +45,22 @@
     </div>
   {/each}
   <div class="segmented" role="tablist">
-    {#each ["2.4", "5", "6"] as b (b)}<button role="tab" aria-selected={band === b} class:on={band === b} onclick={() => (band = b)}>{b} GHz</button>{/each}
+    {#each ["2.4", "5", "6"] as b (b)}<button role="tab" aria-selected={kept.band === b} class:on={kept.band === b} onclick={() => (kept.band = b)}>{b} GHz</button>{/each}
   </div>
   <div class="card">
-    <div class="chart" role="img" aria-label="Channel use, {band} GHz">
+    <div class="chart" role="img" aria-label="Channel use, {kept.band} GHz">
       {#each loads as l (l.channel)}
         <div class="col" title="Channel {l.channel}: {l.nets} networks">
-          <span class="bar" class:hot={l.load >= 60} class:mine={mine.some((m) => m.band === band && m.channel === l.channel)} style="height:{Math.max(3, l.load)}%"></span>
+          <span class="bar" class:hot={l.load >= 60} class:mine={mine.some((m) => m.band === kept.band && m.channel === l.channel)} style="height:{Math.max(3, l.load)}%"></span>
           <span class="lbl">{l.channel}</span>
         </div>
       {/each}
     </div>
-    <p class="muted small" style="margin:8px 0 0">Bar height: how busy the channel is, from the number and strength of networks on it. Your network is blue{band === "2.4" ? ". On 2.4 GHz, only use 1, 6 or 11: the others overlap." : "."}</p>
+    <p class="muted small" style="margin:8px 0 0">Bar height: how busy the channel is, from the number and strength of networks on it. Your network is blue{kept.band === "2.4" ? ". On 2.4 GHz, only use 1, 6 or 11: the others overlap." : "."}</p>
   </div>
-  <h2>{nets.filter((n) => n.band === band).length} networks on {band} GHz</h2>
+  <h2>{kept.nets.filter((n) => n.band === kept.band).length} networks on {kept.band} GHz</h2>
   <div class="card flush">
-    {#each nets.filter((n) => n.band === band).sort((a, b) => a.channel - b.channel || b.signal - a.signal) as n (n.bssid + n.channel + n.ssid)}
+    {#each kept.nets.filter((n) => n.band === kept.band).sort((a, b) => a.channel - b.channel || b.signal - a.signal) as n (n.bssid + n.channel + n.ssid)}
       <div class="list-row"><span class="mono small" style="width:34px">{n.channel}</span><span class="grow">{n.ssid || "(hidden)"}{#if n.connected} <span class="chip mini">yours</span>{/if}</span><span class="mono small muted">{n.signal} dBm{n.width ? ` · ${n.width} MHz` : ""}</span></div>
     {/each}
   </div>

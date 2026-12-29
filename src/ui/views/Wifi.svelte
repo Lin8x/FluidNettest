@@ -2,6 +2,7 @@
   // Wi-Fi survey and planning: Nearby networks, survey heatmaps, predictive planning and reports.
   // Approved in mockups/wifi and mockups/app-overview (Draft 7).
   import { app } from "../state.svelte";
+  import { session } from "../kept.svelte";
   import { screen } from "../layout.svelte";
   import { radio, currentPlatform } from "../mobile";
   import { hasAgent, speedTest } from "../../core/speed";
@@ -42,33 +43,50 @@
   }
 
   // ------------------------------------------------------------ Nearby
-  let scanning = $state(false);
-  let auto = $state(false);
-  let open = $state<string | null>(null);
-  let timer: ReturnType<typeof setInterval> | undefined;
+  const kept = session(app.projectId, "wifi", () => ({
+    open: null as string | null,
+    creating: false,
+    newName: "",
+    newW: 20,
+    newH: 12,
+    planFile: null as { url: string; w: number; h: number } | null,
+    selPoint: null as string | null,
+    busyAt: null as { x: number; y: number } | null,
+    mark: null as { x: number; y: number } | null,
+    walk: [] as { x: number; y: number; t: number }[],
+    walkBuf: [] as { t: number; nets: WifiNet[] }[],
+    walking: false,
+    planVer: 0,
+    selAp: null as string | null,
+    draft: null as { x1: number; y1: number; x2: number; y2: number } | null,
+    repViews: ["signal", "snr", "sir", "rate"] as string[],
+    repPlan: true,
+    repBy: "",
+    repParts: null as ReportPart[] | null,
+    building: false,
+  }));
   async function scanNearby(quiet = false) {
-    if (scanning) return;
-    scanning = true;
+    if (wui.scanning) return;
+    wui.scanning = true;
     try {
       wui.nearby = await radio<WifiNet[]>("wifi_scan");
       wui.nearbyTime = Date.now();
     } catch (e) {
       if (!quiet) app.toast(e instanceof Error ? e.message : String(e), "error");
-      auto = false;
-      clearInterval(timer);
+      wui.auto = false;
+      clearInterval(wui.timer);
     }
-    scanning = false;
+    wui.scanning = false;
   }
   function toggleAuto() {
-    auto = !auto;
-    clearInterval(timer);
-    if (auto) {
+    wui.auto = !wui.auto;
+    clearInterval(wui.timer);
+    if (wui.auto) {
       void scanNearby();
       // Android allows four scans in two minutes; it hands back the last results in between.
-      timer = setInterval(() => scanNearby(true), currentPlatform === "android" ? 30000 : 5000);
+      wui.timer = setInterval(() => scanNearby(true), currentPlatform === "android" ? 30000 : 5000);
     }
   }
-  $effect(() => () => clearInterval(timer));
   const mine = $derived(site?.mine ?? []);
   const groups = $derived.by(() => {
     const by = new Map<string, WifiNet[]>();
@@ -87,34 +105,29 @@
   const kindIcon: Record<string, string> = { router: "wifi", mesh: "wifi", isp: "wifi", hotspot: "phone", printer: "doc", tv: "image", camera: "camera", public: "globe", car: "route", unknown: "wifi" };
 
   // ------------------------------------------------------------ new site
-  let creating = $state(false);
-  let newName = $state("");
-  let newW = $state(20);
-  let newH = $state(12);
-  let planFile = $state<{ url: string; w: number; h: number } | null>(null);
   async function pickPlan(e: Event) {
     const f = (e.currentTarget as HTMLInputElement).files?.[0];
     if (!f) return;
     try {
-      planFile = await loadPlanImage(f);
-      newH = Math.round(((newW * planFile.h) / planFile.w) * 10) / 10;
+      kept.planFile = await loadPlanImage(f);
+      kept.newH = Math.round(((kept.newW * kept.planFile.h) / kept.planFile.w) * 10) / 10;
     } catch (err) {
       app.toast(String((err as Error).message ?? err), "error");
     }
   }
   function createSite() {
-    const s = newSite(newName.trim() || p.name || "My site");
+    const s = newSite(kept.newName.trim() || p.name || "My site");
     const f = s.floors[0];
-    f.w = Math.max(2, Number(newW) || 20);
-    f.h = Math.max(2, Number(newH) || 12);
-    if (planFile) f.image = planFile.url;
+    f.w = Math.max(2, Number(kept.newW) || 20);
+    f.h = Math.max(2, Number(kept.newH) || 12);
+    if (kept.planFile) f.image = kept.planFile.url;
     p.wifiSites = [...(p.wifiSites ?? []), s];
     wui.siteId = s.id;
     wui.floorId = f.id;
-    app.toast(planFile ? "Site added. Check the scale in Plan > Scale." : "Site added", "success");
-    planFile = null;
-    newName = "";
-    creating = false;
+    app.toast(kept.planFile ? "Site added. Check the scale in Plan > Scale." : "Site added", "success");
+    kept.planFile = null;
+    kept.newName = "";
+    kept.creating = false;
     app.touch();
   }
   async function addFloor() {
@@ -141,9 +154,6 @@
   const v = $derived(vizById(wui.viz));
   const thr = $derived(wui.thr[v.id] ?? v.good);
   const ssids = $derived([...new Set(snaps.flatMap((s) => s.points.flatMap((pt) => pt.nets.map((n) => n.ssid))))].filter(Boolean).sort());
-  let selPoint = $state<string | null>(null);
-  let busyAt = $state<{ x: number; y: number } | null>(null);
-  let mark = $state<{ x: number; y: number } | null>(null);
 
   const cells = $derived(floor && snap ? surveyGrid(floor, snap.points, v, wui.net, wui.band) : null);
   const heat = $derived.by(() => {
@@ -153,7 +163,7 @@
   });
   const pct = $derived(cells ? coverage(cells, v, thr) : 0);
   const survIssues = $derived<WifiIssue[]>(floor && snap ? [...surveyIssues(floor, snap, wui.net, -70), ...networkIssues(dedupe(snap.points.flatMap((pt) => pt.nets)), mine)] : []);
-  const point = $derived(snap?.points.find((pt) => pt.id === selPoint));
+  const point = $derived(snap?.points.find((pt) => pt.id === kept.selPoint));
   const hasSpeed = $derived(!!snap?.points.some((pt) => pt.speed));
 
   function dedupe(list: WifiNet[]): WifiNet[] {
@@ -165,12 +175,12 @@
     }
     return [...m.values()];
   }
-  function ensureSnap(): Snapshot {
+  function ensureSnap(on = floor!): Snapshot {
     if (snap) return snap;
     const s: Snapshot = { id: newId(), name: `Survey ${new Date().toLocaleDateString()}`, time: Date.now(), points: [] };
-    floor!.snapshots.push(s);
+    on.snapshots.push(s);
     wui.snapId = s.id;
-    return floor!.snapshots[floor!.snapshots.length - 1];
+    return on.snapshots[on.snapshots.length - 1];
   }
   async function newSnapshot() {
     if (!floor) return;
@@ -195,67 +205,66 @@
     return { nets, speed };
   }
   async function measureAt(x: number, y: number) {
-    if (busyAt) return;
-    busyAt = { x, y };
+    if (kept.busyAt || !floor || !site) return;
+    kept.busyAt = { x, y };
+    // Fixed now: you may be on another screen, or in another project, when it's measured.
+    const [project, to, onFloor, had] = [app.projectId, site, floor, snap];
     try {
       const r = await readSpot();
-      const s = ensureSnap();
+      const s = had ?? ensureSnap(onFloor);
       s.points.push({ id: newId(), x, y, time: Date.now(), ...r });
-      touch();
+      app.edit(project, () => (to.updated = Date.now()));
     } catch (e) {
       app.toast(e instanceof Error ? e.message : String(e), "error");
     }
-    busyAt = null;
+    kept.busyAt = null;
   }
   // Walk mode: scans keep running; each tap says where you are, and the scans since the last tap
   // are spread along the line between the two taps.
-  let walk = $state<{ x: number; y: number; t: number }[]>([]);
-  let walkBuf: { t: number; nets: WifiNet[] }[] = [];
-  let walking = false;
   async function walkLoop() {
-    walking = true;
-    while (walking && wui.mode === "walk" && walk.length) {
+    kept.walking = true;
+    while (kept.walking && wui.mode === "walk" && kept.walk.length) {
       const r = await radio<WifiNet[]>("wifi_scan").catch(() => null);
-      if (r?.length) walkBuf.push({ t: Date.now(), nets: r });
+      if (r?.length) kept.walkBuf.push({ t: Date.now(), nets: r });
       await new Promise((ok) => setTimeout(ok, currentPlatform === "android" ? 1500 : 2500));
     }
-    walking = false;
+    kept.walking = false;
   }
   function walkTap(x: number, y: number) {
     const now = Date.now();
-    const last = walk[walk.length - 1];
-    walk = [...walk, { x, y, t: now }];
+    const last = kept.walk[kept.walk.length - 1];
+    kept.walk = [...kept.walk, { x, y, t: now }];
     if (!last) {
-      walkBuf = [];
-      if (!walking) void walkLoop();
+      kept.walkBuf = [];
+      if (!kept.walking) void walkLoop();
       app.toast("Walk at a steady pace and tap where you are at each turn.");
       return;
     }
     const s = ensureSnap();
     const span = Math.max(1, now - last.t);
-    for (const b of walkBuf.filter((b) => b.t >= last.t && b.t <= now)) {
+    for (const b of kept.walkBuf.filter((b) => b.t >= last.t && b.t <= now)) {
       const f = (b.t - last.t) / span;
       s.points.push({ id: newId(), x: last.x + (x - last.x) * f, y: last.y + (y - last.y) * f, time: b.t, nets: b.nets });
     }
-    walkBuf = walkBuf.filter((b) => b.t > now);
+    kept.walkBuf = kept.walkBuf.filter((b) => b.t > now);
     touch();
   }
   function stopWalk() {
-    walking = false;
-    walk = [];
-    walkBuf = [];
+    kept.walking = false;
+    kept.walk = [];
+    kept.walkBuf = [];
     wui.mode = "view";
   }
   function surveyTap(x: number, y: number) {
-    mark = null;
+    kept.mark = null;
     if (wui.mode === "tap") void measureAt(x, y);
     else if (wui.mode === "walk") walkTap(x, y);
-    else selPoint = null;
+    else kept.selPoint = null;
   }
   function deletePoint() {
-    if (!snap || !selPoint) return;
-    snap.points = snap.points.filter((pt) => pt.id !== selPoint);
-    selPoint = null;
+    if (!snap || !kept.selPoint) return;
+    snap.points = snap.points.filter((pt) => pt.id !== kept.selPoint);
+    kept.selPoint = null;
     touch();
   }
   async function deleteSnap() {
@@ -272,19 +281,16 @@
   // ------------------------------------------------------------ plan
   const pv = $derived(vizById(wui.pviz));
   const target = $derived(wui.thr["plan:" + pv.id] ?? pv.good);
-  let planVer = $state(0);
-  let selAp = $state<string | null>(null);
-  let draft = $state<{ x1: number; y1: number; x2: number; y2: number } | null>(null);
   const planCells = $derived.by(() => {
-    void planVer;
+    void kept.planVer;
     return floor && floor.aps.length ? planGrid(floor, pv, wui.pband) : null;
   });
   const planHeat = $derived(floor && planCells ? heatUrl(floor, planCells, pv, { colorBlind: wui.colorBlind, onlyBad: wui.onlyBad, threshold: target }) : null);
   const planPct = $derived(planCells ? coverage(planCells, pv, target) : 0);
-  const ap = $derived(floor?.aps.find((a) => a.id === selAp));
-  const wall = $derived(floor?.walls.find((w) => w.id === selAp));
+  const ap = $derived(floor?.aps.find((a) => a.id === kept.selAp));
+  const wall = $derived(floor?.walls.find((w) => w.id === kept.selAp));
   const changed = () => {
-    planVer++;
+    kept.planVer++;
     touch();
   };
   function planTap(x: number, y: number) {
@@ -298,23 +304,23 @@
         a.width[b] = b === "2.4" ? 20 : 80;
       }
       floor.aps.push(a);
-      selAp = a.id;
+      kept.selAp = a.id;
       changed();
     } else if (wui.tool === "wall" || wui.tool === "scale") {
-      if (!draft) draft = { x1: x, y1: y, x2: x, y2: y };
+      if (!kept.draft) kept.draft = { x1: x, y1: y, x2: x, y2: y };
       else {
-        const d = { ...draft, x2: x, y2: y };
-        draft = null;
+        const d = { ...kept.draft, x2: x, y2: y };
+        kept.draft = null;
         if (Math.hypot(d.x2 - d.x1, d.y2 - d.y1) < 0.2) return;
         if (wui.tool === "wall") {
           floor.walls.push({ id: newId(), ...d, m: wui.material });
           changed();
         } else void setScale(Math.hypot(d.x2 - d.x1, d.y2 - d.y1));
       }
-    } else selAp = null;
+    } else kept.selAp = null;
   }
   function planMove(x: number, y: number) {
-    if (draft) draft = { ...draft, x2: x, y2: y };
+    if (kept.draft) kept.draft = { ...kept.draft, x2: x, y2: y };
   }
   async function setScale(measured: number) {
     if (!floor) return;
@@ -336,13 +342,13 @@
     if (!a) return;
     a.x = x;
     a.y = y;
-    planVer++;
+    kept.planVer++;
   }
   function removeSel() {
-    if (!floor || !selAp) return;
-    floor.aps = floor.aps.filter((a) => a.id !== selAp);
-    floor.walls = floor.walls.filter((w) => w.id !== selAp);
-    selAp = null;
+    if (!floor || !kept.selAp) return;
+    floor.aps = floor.aps.filter((a) => a.id !== kept.selAp);
+    floor.walls = floor.walls.filter((w) => w.id !== kept.selAp);
+    kept.selAp = null;
     changed();
   }
   function suggest() {
@@ -387,46 +393,41 @@
   }
 
   // ------------------------------------------------------------ report
-  let repViews = $state<string[]>(["signal", "snr", "sir", "rate"]);
-  let repPlan = $state(true);
-  let repBy = $state("");
-  let repParts = $state<ReportPart[] | null>(null);
-  let building = $state(false);
   async function buildReport() {
     if (!floor || !site) return;
-    building = true;
+    kept.building = true;
     const parts: ReportPart[] = [];
     try {
       if (snap?.points.length)
-        for (const id of repViews) {
+        for (const id of kept.repViews) {
           const vv = vizById(id);
           if (vv.active && !snap.points.some((pt) => pt.speed)) continue;
           const c = surveyGrid(floor, snap.points, vv, wui.net, wui.band);
           const url = heatUrl(floor, c, vv, { colorBlind: wui.colorBlind, threshold: wui.thr[id] ?? vv.good });
           parts.push({ title: vv.name, image: await compose(floor, url), text: vv.cats ? vv.help : `${coverage(c, vv, wui.thr[id] ?? vv.good)}% of the surveyed area meets ${fmtValue(vv, wui.thr[id] ?? vv.good)}. ${vv.help}` });
         }
-      if (repPlan && floor.aps.length) {
+      if (kept.repPlan && floor.aps.length) {
         const c = planGrid(floor, vizById("signal"), "all");
         parts.push({ title: "Plan: predicted signal", image: await compose(floor, heatUrl(floor, c, vizById("signal"))), text: `${floor.aps.length} planned access points: ${floor.aps.map((a) => `${a.label} (${apModel(a.model).name}, ${Object.entries(a.ch).map(([b, ch]) => `${b} GHz ch ${ch}`).join(", ")})`).join("; ")}. ${coverage(c, vizById("signal"), -67)}% of the floor at −67 dBm or better.` });
       }
-      repParts = parts;
+      kept.repParts = parts;
     } catch (e) {
       app.toast(String((e as Error)?.message ?? e), "error");
     }
-    building = false;
+    kept.building = false;
   }
   const slug = $derived(`${(site?.name ?? "wifi").toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${(floor?.name ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-")}`);
   async function exportReport(kind: "html" | "md" | "csv") {
     if (!site || !floor) return;
     if (kind === "csv") return snap && exportText(pointsCsv(floor, snap), `${slug}-points.csv`, "text/csv");
-    if (!repParts) await buildReport();
-    const parts = repParts ?? [];
-    if (kind === "html") await exportText(reportHtml(site, floor, snap ?? null, survIssues, parts, repBy), `${slug}-wifi-report.html`, "text/html");
-    else await exportText(reportMarkdown(site, floor, snap ?? null, survIssues, parts, repBy), `${slug}-wifi-report.md`, "text/markdown");
+    if (!kept.repParts) await buildReport();
+    const parts = kept.repParts ?? [];
+    if (kind === "html") await exportText(reportHtml(site, floor, snap ?? null, survIssues, parts, kept.repBy), `${slug}-wifi-report.html`, "text/html");
+    else await exportText(reportMarkdown(site, floor, snap ?? null, survIssues, parts, kept.repBy), `${slug}-wifi-report.md`, "text/markdown");
   }
   function saveNote() {
     if (!site || !floor) return;
-    p.notes = [{ id: newId(), title: `Wi‑Fi survey: ${site.name}, ${floor.name}`, text: reportMarkdown(site, floor, snap ?? null, survIssues, (repParts ?? []).map((x) => ({ ...x, image: undefined })), repBy), time: Date.now() }, ...p.notes];
+    p.notes = [{ id: newId(), title: `Wi‑Fi survey: ${site.name}, ${floor.name}`, text: reportMarkdown(site, floor, snap ?? null, survIssues, (kept.repParts ?? []).map((x) => ({ ...x, image: undefined })), kept.repBy), time: Date.now() }, ...p.notes];
     app.touch();
     app.toast("Saved to the project's notes", "success");
   }
@@ -446,8 +447,8 @@
   {#if wui.seg === "nearby"}
     <!-- ================================================================ Nearby -->
     <div class="toolbar-row">
-      <button class="btn primary" onclick={() => scanNearby()} disabled={scanning || !canScan}>{#if scanning}<span class="spinner"></span>{/if} Scan</button>
-      <button class="btn" onclick={toggleAuto} disabled={!canScan}>{auto ? "Stop updating" : "Keep updating"}</button>
+      <button class="btn primary" onclick={() => scanNearby()} disabled={wui.scanning || !canScan}>{#if wui.scanning}<span class="spinner"></span>{/if} Scan</button>
+      <button class="btn" onclick={toggleAuto} disabled={!canScan}>{wui.auto ? "Stop updating" : "Keep updating"}</button>
       {#if wui.nearbyTime}<span class="muted small">{wui.nearby?.length ?? 0} access points · {new Date(wui.nearbyTime).toLocaleTimeString()}</span>{/if}
       <button class="btn sm" onclick={() => app.go("tools", { tool: "chan" })}><Icon name="chart" size={15} /> Channels</button>
     </div>
@@ -464,12 +465,12 @@
     {#if wui.nearby}
       <div class="card flush">
         {#each groups as g (g.ssid)}
-          <button class="list-row net" onclick={() => (open = open === g.ssid ? null : g.ssid)} aria-expanded={open === g.ssid}>
+          <button class="list-row net" onclick={() => (kept.open = kept.open === g.ssid ? null : g.ssid)} aria-expanded={kept.open === g.ssid}>
             <span class="ticon"><Icon name={kindIcon[g.rec.kind]} size={18} /></span>
             <span class="grow"><strong>{g.ssid || "(hidden network)"}</strong>{#if g.yours} <span class="chip mini on">Yours</span>{/if}<br /><span class="small muted">{g.rec.label} · {[...new Set(g.list.map((n) => n.band))].join(" + ")} GHz · {g.list[0].security}{g.list.length > 1 ? ` · ${g.list.length} radios` : ""}</span></span>
             <span class="sig"><span class="bars">{#each [1, 2, 3, 4] as b (b)}<span class:lit={bars(g.best) >= b} style="height:{b * 4 + 2}px"></span>{/each}</span><span class="mono small">{g.best}</span></span>
           </button>
-          {#if open === g.ssid}
+          {#if kept.open === g.ssid}
             <div class="detail">
               {#each g.list as n (n.bssid + n.channel)}
                 <div class="small mono">{n.bssid || "address hidden"} · ch {n.channel} ({n.band} GHz{n.width ? `, ${n.width} MHz` : ""}) · {n.signal} dBm{n.standard ? ` · ${n.standard}` : ""}{n.vendor ? ` · ${n.vendor}` : ""}{n.wps ? " · WPS" : ""}</div>
@@ -482,19 +483,19 @@
     {:else if canScan}
       <div class="empty">Scan to see the Wi‑Fi networks around you, who makes them, their channels and security.</div>
     {/if}
-  {:else if !site || !floor || creating}
+  {:else if !site || !floor || kept.creating}
     <!-- ================================================================ first site -->
     <div class="card start">
       <h2>Start a survey</h2>
       <p class="muted">Add a floor plan (a photo or picture of it works) or start on a blank grid. Then walk around and tap where you are: each tap measures every network there.</p>
-      <label class="fld"><span>Site name</span><input class="field" placeholder={p.name} bind:value={newName} /></label>
+      <label class="fld"><span>Site name</span><input class="field" placeholder={p.name} bind:value={kept.newName} /></label>
       <div class="inline wrap">
-        <label class="btn"><Icon name="image" size={15} /> {planFile ? "Change plan" : "Floor plan image"}<input type="file" accept="image/*" hidden onchange={pickPlan} /></label>
-        <span class="muted small">{planFile ? "Plan loaded" : "or a blank grid"}</span>
+        <label class="btn"><Icon name="image" size={15} /> {kept.planFile ? "Change plan" : "Floor plan image"}<input type="file" accept="image/*" hidden onchange={pickPlan} /></label>
+        <span class="muted small">{kept.planFile ? "Plan loaded" : "or a blank grid"}</span>
       </div>
-      <div class="inline wrap"><label class="fld"><span>Width (m)</span><input class="field" type="number" min="2" step="0.5" bind:value={newW} oninput={() => planFile && (newH = Math.round(((newW * planFile.h) / planFile.w) * 10) / 10)} /></label><label class="fld"><span>Depth (m)</span><input class="field" type="number" min="2" step="0.5" bind:value={newH} disabled={!!planFile} /></label></div>
+      <div class="inline wrap"><label class="fld"><span>Width (m)</span><input class="field" type="number" min="2" step="0.5" bind:value={kept.newW} oninput={() => kept.planFile && (kept.newH = Math.round(((kept.newW * kept.planFile.h) / kept.planFile.w) * 10) / 10)} /></label><label class="fld"><span>Depth (m)</span><input class="field" type="number" min="2" step="0.5" bind:value={kept.newH} disabled={!!kept.planFile} /></label></div>
       <p class="muted small">Don't know the size? Guess, then set it exactly with Plan > Scale by tapping both ends of a door or a wall you know.</p>
-      <div class="inline"><button class="btn primary" onclick={createSite}>Create</button>{#if creating}<button class="btn" onclick={() => (creating = false)}>Cancel</button>{/if}</div>
+      <div class="inline"><button class="btn primary" onclick={createSite}>Create</button>{#if kept.creating}<button class="btn" onclick={() => (kept.creating = false)}>Cancel</button>{/if}</div>
     </div>
   {:else}
     <!-- ================================================================ site bar -->
@@ -507,7 +508,7 @@
       </select>
       <button class="btn sm" onclick={addFloor}><Icon name="plus" size={14} /> Floor</button>
       <label class="btn sm"><Icon name="image" size={14} /> Plan image<input type="file" accept="image/*" hidden onchange={replacePlan} /></label>
-      <button class="btn sm" onclick={() => (creating = true)}><Icon name="plus" size={14} /> Site</button>
+      <button class="btn sm" onclick={() => (kept.creating = true)}><Icon name="plus" size={14} /> Site</button>
     </div>
 
     {#if wui.seg === "survey"}
@@ -523,16 +524,16 @@
         <div class="segmented" role="tablist" aria-label="Mode">
           <button role="tab" aria-selected={wui.mode === "view"} class:on={wui.mode === "view"} onclick={stopWalk}><Icon name="eye" size={14} /> View</button>
           <button role="tab" aria-selected={wui.mode === "tap"} class:on={wui.mode === "tap"} onclick={() => { stopWalk(); wui.mode = "tap"; }}><Icon name="tap" size={14} /> Tap to measure</button>
-          <button role="tab" aria-selected={wui.mode === "walk"} class:on={wui.mode === "walk"} onclick={() => { walk = []; wui.mode = "walk"; }} disabled={!canScan}><Icon name="walk" size={14} /> Walk</button>
+          <button role="tab" aria-selected={wui.mode === "walk"} class:on={wui.mode === "walk"} onclick={() => { kept.walk = []; wui.mode = "walk"; }} disabled={!canScan}><Icon name="walk" size={14} /> Walk</button>
         </div>
         <label class="inline small" title={hasAgent() ? "" : "Needs an Agent"}><input type="checkbox" bind:checked={wui.speed} disabled={!hasAgent()} /> Speed test at each point</label>
       </div>
       {#if wui.mode === "tap"}<p class="hint">Stand still, then tap where you are on the plan. {currentPlatform === "android" ? "Android may reuse the last scan if you tap more than four times in two minutes." : ""}</p>{/if}
-      {#if wui.mode === "walk"}<p class="hint">{walk.length ? "Keep walking at a steady pace and tap where you are at each turn." : "Tap where you're starting, then start walking."} <button class="link" onclick={stopWalk}>Finish</button></p>{/if}
+      {#if wui.mode === "walk"}<p class="hint">{kept.walk.length ? "Keep walking at a steady pace and tap where you are at each turn." : "Tap where you're starting, then start walking."} <button class="link" onclick={stopWalk}>Finish</button></p>{/if}
 
       <div class="work" class:two={twoPane}>
         <div class="mapcol">
-          <WifiMap {floor} heat={heat} points={snap?.points ?? []} walls={floor.walls} aps={[]} selected={selPoint} {busyAt} {mark} path={walk} cursor={wui.mode === "view" ? "default" : "crosshair"} label="Survey map" ontap={surveyTap} onpick={(id, k) => { if (k === "point" && wui.mode === "view") selPoint = id; else if (wui.mode !== "view") void 0; }} />
+          <WifiMap {floor} heat={heat} points={snap?.points ?? []} walls={floor.walls} aps={[]} selected={kept.selPoint} busyAt={kept.busyAt} mark={kept.mark} path={kept.walk} cursor={wui.mode === "view" ? "default" : "crosshair"} label="Survey map" ontap={surveyTap} onpick={(id, k) => { if (k === "point" && wui.mode === "view") kept.selPoint = id; else if (wui.mode !== "view") void 0; }} />
           <div class="legend">
             {#if v.cats}
               {#each v.cats as c (c)}<span class="cat"><i style="background:rgb({colorFor(v, c).join(',')})"></i>{c}</span>{/each}
@@ -585,7 +586,7 @@
             {#each survIssues as i (i.id + i.title)}
               <div class="list-row top">
                 <span class="badge sev-{i.severity}">{i.severity}</span>
-                <span class="grow"><button class="link strong" onclick={() => { if (i.viz) wui.viz = i.viz; mark = i.at ?? null; }}>{i.title}</button><br /><span class="small muted">{i.detail}</span>{#if i.fix}<br /><span class="small"><strong>Fix:</strong> {i.fix}</span>{/if}</span>
+                <span class="grow"><button class="link strong" onclick={() => { if (i.viz) wui.viz = i.viz; kept.mark = i.at ?? null; }}>{i.title}</button><br /><span class="small muted">{i.detail}</span>{#if i.fix}<br /><span class="small"><strong>Fix:</strong> {i.fix}</span>{/if}</span>
                 <button class="btn sm" onclick={() => addIssue(i)}>Add</button>
               </div>
             {:else}<div class="empty small">{snap?.points.length ? "No issues found." : "Measure a few points to see issues."}</div>{/each}
@@ -597,7 +598,7 @@
       <div class="toolbar-row">
         <div class="segmented" role="tablist" aria-label="Plan tool">
           {#each [["select", "cursor", "Select"], ["ap", "ap", "Access point"], ["wall", "wall", "Wall"], ["scale", "ruler", "Scale"]] as [id, icon, label] (id)}
-            <button role="tab" aria-selected={wui.tool === id} class:on={wui.tool === id} onclick={() => { wui.tool = id as typeof wui.tool; draft = null; }}><Icon name={icon} size={14} /> {label}</button>
+            <button role="tab" aria-selected={wui.tool === id} class:on={wui.tool === id} onclick={() => { wui.tool = id as typeof wui.tool; kept.draft = null; }}><Icon name={icon} size={14} /> {label}</button>
           {/each}
         </div>
         {#if wui.tool === "ap"}<select class="field" bind:value={wui.model} aria-label="Model">{#each AP_MODELS as m (m.id)}<option value={m.id}>{m.name}</option>{/each}</select>{/if}
@@ -606,7 +607,7 @@
       <p class="hint">{wui.tool === "ap" ? "Tap to place an access point." : wui.tool === "wall" ? "Tap where the wall starts, then where it ends." : wui.tool === "scale" ? "Tap both ends of something you know the length of, like a door or a wall." : "Tap an access point or wall to change it. Drag access points to move them."}</p>
       <div class="work" class:two={twoPane}>
         <div class="mapcol">
-          <WifiMap {floor} heat={planHeat} aps={floor.aps} walls={floor.walls} selected={selAp} {draft} cursor={wui.tool === "select" ? "default" : "crosshair"} label="Plan map" ontap={planTap} onmove={planMove} onpick={(id) => { if (wui.tool === "select") selAp = id; }} ondrag={wui.tool === "select" ? dragAp : undefined} />
+          <WifiMap {floor} heat={planHeat} aps={floor.aps} walls={floor.walls} selected={kept.selAp} draft={kept.draft} cursor={wui.tool === "select" ? "default" : "crosshair"} label="Plan map" ontap={planTap} onmove={planMove} onpick={(id) => { if (wui.tool === "select") kept.selAp = id; }} ondrag={wui.tool === "select" ? dragAp : undefined} />
           {#if !pv.cats}<div class="legend"><span class="small mono">{fmtValue(pv, pv.lo)}</span><span class="ramp" style="background:linear-gradient(90deg,{legend(pv).join(',')})"></span><span class="small mono">{fmtValue(pv, pv.hi)}</span></div>{/if}
         </div>
         <div class="side">
@@ -654,7 +655,7 @@
           {/if}
           <div class="card flush">
             <div class="sec-head pad"><h2>{floor.aps.length} access points</h2></div>
-            {#each floor.aps as a (a.id)}<button class="list-row" onclick={() => { wui.tool = "select"; selAp = a.id; }}><Icon name="ap" size={16} /><span class="grow">{a.label}<br /><span class="small muted">{apModel(a.model).name} · {Object.entries(a.ch).map(([b, c]) => `${b}: ${c}`).join(" · ")}</span></span></button>{:else}<div class="empty small">Tap Access point, then the plan, or let Suggest place them.</div>{/each}
+            {#each floor.aps as a (a.id)}<button class="list-row" onclick={() => { wui.tool = "select"; kept.selAp = a.id; }}><Icon name="ap" size={16} /><span class="grow">{a.label}<br /><span class="small muted">{apModel(a.model).name} · {Object.entries(a.ch).map(([b, c]) => `${b}: ${c}`).join(" · ")}</span></span></button>{:else}<div class="empty small">Tap Access point, then the plan, or let Suggest place them.</div>{/each}
           </div>
         </div>
       </div>
@@ -662,11 +663,11 @@
       <!-- ================================================================ Report -->
       <div class="work rep" class:two={twoPane}>
         <div class="mapcol">
-          {#if repParts}
+          {#if kept.repParts}
             <div class="card report">
               <h2>Wi‑Fi survey: {site.name}</h2>
-              <p class="muted small">{floor.name}{snap ? ` · ${snap.name} · ${snap.points.length} points` : ""}{repBy ? ` · ${repBy}` : ""}</p>
-              {#each repParts as part (part.title)}<h3>{part.title}</h3>{#if part.text}<p class="small">{part.text}</p>{/if}{#if part.image}<img src={part.image} alt={part.title} />{/if}{:else}<p class="muted">Measure some points or plan some access points first.</p>{/each}
+              <p class="muted small">{floor.name}{snap ? ` · ${snap.name} · ${snap.points.length} points` : ""}{kept.repBy ? ` · ${kept.repBy}` : ""}</p>
+              {#each kept.repParts as part (part.title)}<h3>{part.title}</h3>{#if part.text}<p class="small">{part.text}</p>{/if}{#if part.image}<img src={part.image} alt={part.title} />{/if}{:else}<p class="muted">Measure some points or plan some access points first.</p>{/each}
               <h3>Issues</h3>
               {#each survIssues as i (i.id + i.title)}<p class="small"><span class="badge sev-{i.severity}">{i.severity}</span> <strong>{i.title}.</strong> {i.detail}</p>{:else}<p class="small muted">No issues found.</p>{/each}
             </div>
@@ -677,14 +678,14 @@
         <div class="side">
           <div class="card ctl">
             <h2>What goes in</h2>
-            <label class="fld"><span>Survey</span><select class="field" value={snap?.id ?? ""} onchange={(e) => { wui.snapId = e.currentTarget.value; repParts = null; }}>{#each snaps as s (s.id)}<option value={s.id}>{s.name} · {s.points.length} points</option>{:else}<option value="">No survey yet</option>{/each}</select></label>
+            <label class="fld"><span>Survey</span><select class="field" value={snap?.id ?? ""} onchange={(e) => { wui.snapId = e.currentTarget.value; kept.repParts = null; }}>{#each snaps as s (s.id)}<option value={s.id}>{s.name} · {s.points.length} points</option>{:else}<option value="">No survey yet</option>{/each}</select></label>
             <div class="checks">
-              {#each VIZ as x (x.id)}<label class="inline small"><input type="checkbox" checked={repViews.includes(x.id)} disabled={x.active && !hasSpeed} onchange={(e) => { repViews = e.currentTarget.checked ? [...repViews, x.id] : repViews.filter((y) => y !== x.id); repParts = null; }} /> {x.name}</label>{/each}
-              <label class="inline small"><input type="checkbox" bind:checked={repPlan} onchange={() => (repParts = null)} /> Plan and predicted coverage</label>
+              {#each VIZ as x (x.id)}<label class="inline small"><input type="checkbox" checked={kept.repViews.includes(x.id)} disabled={x.active && !hasSpeed} onchange={(e) => { kept.repViews = e.currentTarget.checked ? [...kept.repViews, x.id] : kept.repViews.filter((y) => y !== x.id); kept.repParts = null; }} /> {x.name}</label>{/each}
+              <label class="inline small"><input type="checkbox" bind:checked={kept.repPlan} onchange={() => (kept.repParts = null)} /> Plan and predicted coverage</label>
             </div>
-            <label class="fld"><span>Prepared by</span><input class="field" bind:value={repBy} placeholder="Your name or company" /></label>
+            <label class="fld"><span>Prepared by</span><input class="field" bind:value={kept.repBy} placeholder="Your name or company" /></label>
             <div class="inline wrap">
-              <button class="btn primary" onclick={buildReport} disabled={building}>{#if building}<span class="spinner"></span>{/if} Preview</button>
+              <button class="btn primary" onclick={buildReport} disabled={kept.building}>{#if kept.building}<span class="spinner"></span>{/if} Preview</button>
               <button class="btn" onclick={() => exportReport("html")}><Icon name="download" size={14} /> HTML (print to PDF)</button>
               <button class="btn" onclick={() => exportReport("md")}>Markdown</button>
               <button class="btn" onclick={() => exportReport("csv")} disabled={!snap?.points.length}>CSV of points</button>

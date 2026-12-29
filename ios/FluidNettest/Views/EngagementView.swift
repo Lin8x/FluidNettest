@@ -84,6 +84,7 @@ struct EngagementView: View {
             .confirmationDialog("Start a new engagement?", isPresented: $confirmNew, titleVisibility: .visible) {
                 Button("Start new", role: .destructive) {
                     store.engagement = .new()
+                    KeptValues.forget()
                     load()
                 }
             } message: {

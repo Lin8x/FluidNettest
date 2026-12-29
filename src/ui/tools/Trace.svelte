@@ -1,21 +1,30 @@
 <script lang="ts">
   import { app } from "../state.svelte";
+  import { session } from "../kept.svelte";
   import Where from "./Where.svelte";
   interface Hop { ttl: number; ip: string | null; times: (number | null)[] }
   interface Trace { host: string; ip: string; hops: Hop[]; reached: boolean }
   /** One row of the MTR view: every run added up. */
   interface Row { ttl: number; ip: string | null; sent: number; got: number; last: number | null; best: number | null; worst: number | null; sum: number }
-  let host = $state(app.take("trace"));
-  let busy = $state(false);
-  let mtr = $state(false);
-  let runs = $state(0);
-  let rows = $state<Row[]>([]);
-  let reached = $state(false);
-  let dest = $state("");
-  let stop = false;
+  const kept = session(app.projectId, "trace", () => ({
+    host: "",
+    busy: false,
+    mtr: false,
+    runs: 0,
+    rows: [] as Row[],
+    reached: false,
+    dest: "",
+    stop: false,
+  }));
+  const handed = app.take("trace");
+  if (handed) {
+    // A target from another screen: the results of the one before it would be misleading.
+    kept.host = handed;
+    if (!kept.busy) kept.rows = [];
+  }
 
   function add(t: Trace) {
-    const next = [...rows];
+    const next = [...kept.rows];
     for (const h of t.hops) {
       let r = next.find((x) => x.ttl === h.ttl);
       if (!r) {
@@ -33,45 +42,46 @@
         r.worst = r.worst === null ? ms : Math.max(r.worst, ms);
       }
     }
-    rows = next.sort((a, b) => a.ttl - b.ttl).filter((r) => r.ttl <= Math.max(...t.hops.map((h) => h.ttl)) || r.got);
-    reached = reached || t.reached;
-    dest = t.ip;
-    runs++;
+    kept.rows = next.sort((a, b) => a.ttl - b.ttl).filter((r) => r.ttl <= Math.max(...t.hops.map((h) => h.ttl)) || r.got);
+    kept.reached = kept.reached || t.reached;
+    kept.dest = t.ip;
+    kept.runs++;
   }
 
   async function go() {
-    busy = true;
-    stop = false;
-    rows = [];
-    runs = 0;
-    reached = false;
-    const h = host.trim();
+    kept.busy = true;
+    kept.stop = false;
+    kept.rows = [];
+    kept.runs = 0;
+    kept.reached = false;
+    const project = app.projectId;
+    const h = kept.host.trim();
     do {
-      const r = await app.run<Trace>("traceroute", { host: h, probes: mtr ? 1 : 3 }, [h], (x) => `${x.hops.length} hops${x.reached ? "" : ", didn't reach it"}`);
+      const r = await app.run<Trace>("traceroute", { host: h, probes: kept.mtr ? 1 : 3 }, [h], (x) => `${x.hops.length} hops${x.reached ? "" : ", didn't reach it"}`, project);
       if (!r) break;
       add(r);
-      if (mtr && !stop) await new Promise((ok) => setTimeout(ok, 1000));
-    } while (mtr && !stop && runs < 600);
-    busy = false;
+      if (kept.mtr && !kept.stop) await new Promise((ok) => setTimeout(ok, 1000));
+    } while (kept.mtr && !kept.stop && kept.runs < 600);
+    kept.busy = false;
   }
   const ms = (v: number | null) => (v === null ? "–" : v < 10 ? v.toFixed(1) : Math.round(v).toString());
 </script>
 
 <p class="muted">Shows every router between you and a host, with the time and loss at each hop. Keep it running (MTR) to see where loss starts. Works without admin rights.</p>
-<form class="toolbar-row" onsubmit={(e) => { e.preventDefault(); if (busy) stop = true; else go(); }}>
-  <input class="field grow" placeholder="Host or IP, e.g. example.com" bind:value={host} aria-label="Host" disabled={busy} />
-  <label class="inline muted"><input type="checkbox" bind:checked={mtr} disabled={busy} /> Keep running (MTR)</label>
-  <button class="btn primary" disabled={!host.trim()}>{#if busy && !mtr}<span class="spinner"></span>{/if} {busy ? (mtr ? "Stop" : "Tracing…") : "Trace"}</button>
+<form class="toolbar-row" onsubmit={(e) => { e.preventDefault(); if (kept.busy) kept.stop = true; else go(); }}>
+  <input class="field grow" placeholder="Host or IP, e.g. example.com" bind:value={kept.host} aria-label="Host" disabled={kept.busy} />
+  <label class="inline muted"><input type="checkbox" bind:checked={kept.mtr} disabled={kept.busy} /> Keep running (MTR)</label>
+  <button class="btn primary" disabled={!kept.host.trim()}>{#if kept.busy && !kept.mtr}<span class="spinner"></span>{/if} {kept.busy ? (kept.mtr ? "Stop" : "Tracing…") : "Trace"}</button>
   <Where tool="traceroute" />
 </form>
-{#if rows.length}
+{#if kept.rows.length}
   <div class="card flush">
-    <div class="sum muted small">{dest} · {rows.length} hops · {reached ? "reached" : "didn't answer at the end"}{runs > 1 ? ` · ${runs} runs` : ""}</div>
+    <div class="sum muted small">{kept.dest} · {kept.rows.length} hops · {kept.reached ? "reached" : "didn't answer at the end"}{kept.runs > 1 ? ` · ${kept.runs} runs` : ""}</div>
     <div class="table-wrap">
       <table class="hops">
         <thead><tr><th>#</th><th>Router</th><th>Loss</th><th>Last</th><th>Best</th><th>Avg</th><th>Worst</th></tr></thead>
         <tbody>
-          {#each rows as r (r.ttl)}
+          {#each kept.rows as r (r.ttl)}
             {@const loss = r.sent ? Math.round(100 - (100 * r.got) / r.sent) : 0}
             <tr>
               <td>{r.ttl}</td>

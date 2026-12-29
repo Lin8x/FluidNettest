@@ -49,8 +49,8 @@ struct ToolkitView: View {
 private func trimmed(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines) }
 
 struct PingTool: View {
-    @State private var host = ""
-    @State private var port = ""
+    @Kept("ping.host") private var host = ""
+    @Kept("ping.port") private var port = ""
     var body: some View {
         ToolForm("Ping", tool: "ping",
                  note: "Measures how long a TCP connection takes. iPhones can't send ICMP pings, so this connects to a port instead (443, 80 or 22 when you leave it empty).",
@@ -71,9 +71,9 @@ struct PingTool: View {
 }
 
 struct PortsTool: View {
-    @State private var targets = ""
-    @State private var ports = "common"
-    @State private var banners = true
+    @Kept("ports.targets") private var targets = ""
+    @Kept("ports.ports") private var ports = "common"
+    @Kept("ports.banners") private var banners = true
     var body: some View {
         ToolForm("Port scan", tool: "ports",
                  note: "Checks which TCP ports accept connections and reads what each service says first. Ports: common (about 100), a list like 22,80,443, or a range like 1-1024.",
@@ -120,8 +120,8 @@ struct PortsTool: View {
 }
 
 struct TlsTool: View {
-    @State private var host = ""
-    @State private var port = "443"
+    @Kept("tls.host") private var host = ""
+    @Kept("tls.port") private var port = "443"
     var body: some View {
         ToolForm("TLS", tool: "tls",
                  note: "Reviews a TLS service: protocol version, cipher, certificate chain, expiry and trust. Ports 25, 587 and 2525 use STARTTLS.",
@@ -153,7 +153,7 @@ struct TlsTool: View {
 }
 
 struct WebTool: View {
-    @State private var url = ""
+    @Kept("web.url") private var url = ""
     var body: some View {
         ToolForm("Website review", tool: "http_review",
                  note: "Checks HTTPS redirects, security headers, cookies and what the site reveals about its software. One normal page request, nothing intrusive.",
@@ -179,8 +179,8 @@ struct WebTool: View {
 }
 
 struct HttpTool: View {
-    @State private var url = ""
-    @State private var method = "GET"
+    @Kept("http.url") private var url = ""
+    @Kept("http.method") private var method = "GET"
     var body: some View {
         ToolForm("HTTP request", tool: "http",
                  note: "Sends one request and shows the status, headers and the start of the body.",
@@ -211,9 +211,9 @@ struct HttpTool: View {
 }
 
 struct DnsTool: View {
-    @State private var name = ""
-    @State private var type = "A"
-    @State private var server = "system"
+    @Kept("dns.name") private var name = ""
+    @Kept("dns.type") private var type = "A"
+    @Kept("dns.server") private var server = "system"
     var body: some View {
         ToolForm("DNS", tool: "dns",
                  note: "Looks up records through the system resolver or a privacy resolver over HTTPS or TLS.",
@@ -251,7 +251,7 @@ struct DnsTool: View {
 }
 
 struct DomainTool: View {
-    @State private var domain = ""
+    @Kept("domain.domain") private var domain = ""
     var body: some View {
         ToolForm("Domain and email", tool: "domain",
                  note: "Checks SPF, DMARC, common DKIM selectors, MTA-STS, TLS-RPT, CAA and DNSSEC.",
@@ -274,7 +274,7 @@ struct DomainTool: View {
 }
 
 struct RdapTool: View {
-    @State private var q = ""
+    @Kept("rdap.q") private var q = ""
     var body: some View {
         ToolForm("Whois / RDAP", tool: "rdap",
                  note: "Who a domain, IP address or AS number is registered to, through the registries' RDAP service.",
@@ -301,7 +301,7 @@ struct RdapTool: View {
 }
 
 struct SubnetTool: View {
-    @State private var input = ""
+    @Kept("subnet.input") private var input = ""
     var body: some View {
         ToolForm("Subnet", tool: "subnet",
                  note: "IPv4 or IPv6 with a prefix (192.168.1.0/24) or a mask (10.0.0.1 255.255.255.0).",

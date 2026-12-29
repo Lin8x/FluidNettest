@@ -1,49 +1,51 @@
 <script lang="ts">
   import { app } from "../state.svelte";
+  import { session } from "../kept.svelte";
   import { radio } from "../mobile";
   interface Cell { type: string; registered: boolean; dbm: number; level: number; pci?: number; tac?: number; ci?: number; earfcn?: number; rsrp?: number; rsrq?: number; snr?: number; bands?: number[]; mcc?: string; mnc?: string }
   interface Info { operator: string; country: string; sim: string; cells: Cell[] }
-  let busy = $state(false);
-  let r = $state<Info | null>(null);
-  let timer: ReturnType<typeof setInterval> | undefined;
-  let live = $state(false);
+  const kept = session("", "cell", () => ({
+    busy: false,
+    r: null as Info | null,
+    timer: undefined as ReturnType<typeof setInterval> | undefined,
+    live: false,
+  }));
   async function read() {
     try {
-      r = await radio<Info>("cell_info");
+      kept.r = await radio<Info>("cell_info");
     } catch (e) {
       app.toast(e instanceof Error ? e.message : String(e), "error");
       stop();
     }
   }
   async function go() {
-    busy = true;
+    kept.busy = true;
     await read();
-    busy = false;
+    kept.busy = false;
   }
   function toggle() {
-    if (live) return stop();
-    live = true;
+    if (kept.live) return stop();
+    kept.live = true;
     void read();
-    timer = setInterval(read, 3000);
+    kept.timer = setInterval(read, 3000);
   }
   function stop() {
-    live = false;
-    clearInterval(timer);
+    kept.live = false;
+    clearInterval(kept.timer);
   }
-  $effect(() => stop);
   const quality = (l: number) => ["None", "Poor", "Fair", "Good", "Great"][Math.max(0, Math.min(4, l))];
   const ok = (v: number | undefined) => v !== undefined && v !== 2147483647 && v !== -2147483648;
 </script>
 
 <p class="muted">Shows the cell your phone uses and the others it hears: technology, band, signal and quality. Useful for finding where reception is best, or checking a booster or antenna.</p>
 <div class="toolbar-row">
-  <button class="btn primary" onclick={go} disabled={busy || live}>{#if busy}<span class="spinner"></span>{/if} Read cell info</button>
-  <button class="btn" onclick={toggle}>{live ? "Stop" : "Keep updating"}</button>
+  <button class="btn primary" onclick={go} disabled={kept.busy || kept.live}>{#if kept.busy}<span class="spinner"></span>{/if} Read cell info</button>
+  <button class="btn" onclick={toggle}>{kept.live ? "Stop" : "Keep updating"}</button>
 </div>
-{#if r}
-  <div class="card"><dl class="kv"><dt>Network</dt><dd>{r.operator || "Unknown"}{r.country ? ` (${r.country.toUpperCase()})` : ""}</dd>{#if r.sim && r.sim !== r.operator}<dt>SIM</dt><dd>{r.sim}</dd>{/if}</dl></div>
+{#if kept.r}
+  <div class="card"><dl class="kv"><dt>Network</dt><dd>{kept.r.operator || "Unknown"}{kept.r.country ? ` (${kept.r.country.toUpperCase()})` : ""}</dd>{#if kept.r.sim && kept.r.sim !== kept.r.operator}<dt>SIM</dt><dd>{kept.r.sim}</dd>{/if}</dl></div>
   <div class="card flush">
-    {#each r.cells as c, i (i)}
+    {#each kept.r.cells as c, i (i)}
       <div class="list-row top">
         <span class="badge" class:on={c.registered}>{c.type}</span>
         <span class="grow">

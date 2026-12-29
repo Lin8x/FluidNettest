@@ -27,6 +27,10 @@ class WifiUi {
   /** The last nearby scan, kept between visits. */
   nearby = $state<WifiNet[] | null>(null);
   nearbyTime = $state(0);
+  /** Scanning, and "Keep updating", which carries on while you visit other screens. */
+  scanning = $state(false);
+  auto = $state(false);
+  timer: ReturnType<typeof setInterval> | undefined;
 }
 
 export const wui = new WifiUi();

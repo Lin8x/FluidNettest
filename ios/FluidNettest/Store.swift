@@ -255,6 +255,7 @@ final class Store: ObservableObject {
         guard e.format == "fluidnettest" else { throw Engine.Failure(message: "That isn't a FluidNettest engagement file.") }
         guard e.version <= 1 else { throw Engine.Failure(message: "This file was saved by a newer FluidNettest. Update the app to open it.") }
         engagement = e
+        KeptValues.forget()
     }
 
     func markdownReport() -> String {

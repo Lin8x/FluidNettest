@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { onDestroy } from "svelte";
   import { app, type PortResult, type ScanRun } from "../state.svelte";
+  import { session } from "../kept.svelte";
   import { PRESETS, RISKY } from "../nav";
   import { exportText } from "../platform";
   import { openExternal } from "../../backup/env";
@@ -8,24 +8,27 @@
   import Where from "../tools/Where.svelte";
   import Icon from "../components/Icon.svelte";
 
-  let target = $state(app.take("scan") || app.take("ports"));
-  let preset = $state("quick");
-  let custom = $state("22,80,443,1000-2000");
-  let banners = $state(true);
-  let busy = $state(false);
-  let elapsed = $state(0);
-  let shownIndex = $state(0);
+  const kept = session(app.projectId, "scan", () => ({
+    target: "",
+    preset: "quick",
+    custom: "22,80,443,1000-2000",
+    banners: true,
+    busy: false,
+    /** When the scan began: once the scope question (if any) was answered. */
+    began: 0,
+    elapsed: 0,
+    shownIndex: 0,
+    lastSaved: null as { run: number; project: string; ids: SavedIds } | null,
+  }));
+  kept.target = app.take("scan") || app.take("ports") || kept.target;
   let resultsEl = $state<HTMLElement>();
-  let runStart = 0;
   $effect(() => {
-    if (busy && !app.confirmBox && !runStart) runStart = Date.now();
+    if (kept.busy && !app.confirmBox && !kept.began) kept.began = Date.now();
   });
-  let timer: ReturnType<typeof setInterval> | undefined;
-  onDestroy(() => clearInterval(timer));
 
-  const list = $derived(target.split(/[\s,]+/).filter(Boolean));
-  const chosen = $derived(PRESETS.find((p) => p.id === preset));
-  const run = $derived<ScanRun | undefined>(app.scans[shownIndex]);
+  const list = $derived(kept.target.split(/[\s,]+/).filter(Boolean));
+  const chosen = $derived(PRESETS.find((p) => p.id === kept.preset));
+  const run = $derived<ScanRun | undefined>(app.scans[kept.shownIndex]);
 
   // One-tap targets: the gateway, this device, its network, saved hosts and recent targets.
   const suggestions = $derived.by(() => {
@@ -44,27 +47,32 @@
   });
 
   async function go() {
-    if (!list.length || busy) return;
-    busy = true;
-    elapsed = 0;
-    runStart = 0;
+    if (!list.length || kept.busy) return;
+    kept.busy = true;
+    kept.elapsed = 0;
+    kept.began = 0;
+    // Fixed now: you may be on another screen, or in another project, when it ends.
+    const project = app.projectId;
+    const targets = list;
+    const preset = chosen?.title ?? "Custom";
     const started = Date.now();
     // The clock starts once the scope question (if any) is answered.
-    timer = setInterval(() => (elapsed = runStart ? Math.round((Date.now() - runStart) / 1000) : 0), 1000);
-    const ports = chosen ? chosen.ports : custom.trim();
+    const timer = setInterval(() => (kept.elapsed = kept.began ? Math.round((Date.now() - kept.began) / 1000) : 0), 1000);
+    const ports = chosen ? chosen.ports : kept.custom.trim();
     const rows = await app.run<PortResult[]>(
       "ports",
-      { targets: list, ports, banners, timeout_ms: chosen?.timeout ?? 800, parallel: chosen?.parallel ?? 256 },
+      { targets: list, ports, banners: kept.banners, timeout_ms: chosen?.timeout ?? 800, parallel: chosen?.parallel ?? 256 },
       list,
       (r) => `${r.length} open port${r.length === 1 ? "" : "s"}`,
+      project,
     );
     clearInterval(timer);
-    busy = false;
+    kept.busy = false;
     if (rows) {
       // The engine leaves out empty fields (a port that said nothing has no banner).
       const clean = rows.map((r) => ({ ...r, host: r.host ?? r.ip, service: r.service ?? "", banner: r.banner ?? "" }));
-      app.scans = [{ targets: list, preset: chosen?.title ?? "Custom", ports, started, ms: Date.now() - (runStart || started), rows: clean }, ...app.scans].slice(0, 20);
-      shownIndex = 0;
+      app.addScan(project, { targets, preset, ports, started, ms: Date.now() - (kept.began || started), rows: clean });
+      kept.shownIndex = 0;
       requestAnimationFrame(() => resultsEl?.scrollIntoView({ behavior: "smooth", block: "start" }));
     }
   }
@@ -99,7 +107,6 @@
   }
 
   // Saving found hosts into the project: devices, each with a login entry to fill in.
-  let lastSaved = $state<{ run: number; project: string; ids: SavedIds } | null>(null);
   const nHosts = (n: number) => `${n} host${n === 1 ? "" : "s"}`;
   const found = $derived.by(() => {
     const m = new Map<string, { ip: string; hostname?: string; ports: number[] }>();
@@ -114,7 +121,7 @@
   const saved = (ip: string) => isSaved(app.project.devices ?? [], app.project.hosts, ip);
   const unsaved = $derived(found.filter((s) => !saved(s.ip)));
   /** Undo is offered for what was saved from the results on screen, in this project. */
-  const undoable = $derived(lastSaved && lastSaved.run === run?.started && lastSaved.project === app.projectId ? lastSaved : null);
+  const undoable = $derived(kept.lastSaved && kept.lastSaved.run === run?.started && kept.lastSaved.project === app.projectId ? kept.lastSaved : null);
 
   function save(list: Seen[]) {
     if (!run || !list.length) return;
@@ -124,7 +131,7 @@
     const before = undoable?.ids;
     p.devices = sortDevices(r.devices);
     p.hosts = r.hosts;
-    lastSaved = { run: run.started, project: app.projectId, ids: { devices: [...(before?.devices ?? []), ...r.added.devices], hosts: [...(before?.hosts ?? []), ...r.added.hosts] } };
+    kept.lastSaved = { run: run.started, project: app.projectId, ids: { devices: [...(before?.devices ?? []), ...r.added.devices], hosts: [...(before?.hosts ?? []), ...r.added.hosts] } };
     app.touch();
     app.toast(`Saved ${nHosts(count)} to ${p.name}`, "success");
   }
@@ -134,7 +141,7 @@
     const r = undoSave(p.devices ?? [], p.hosts, undoable.ids);
     p.devices = r.devices;
     p.hosts = r.hosts;
-    lastSaved = null;
+    kept.lastSaved = null;
     app.touch();
     app.toast("Took the saved hosts out again");
   }
@@ -146,11 +153,11 @@
 
   <form class="setup" onsubmit={(e) => { e.preventDefault(); go(); }}>
     <label class="lbl" for="scan-target">Target</label>
-    <input id="scan-target" class="field big mono" placeholder="IP, name or range" bind:value={target} autocapitalize="off" autocomplete="off" spellcheck="false" />
+    <input id="scan-target" class="field big mono" placeholder="IP, name or range" bind:value={kept.target} autocapitalize="off" autocomplete="off" spellcheck="false" />
     {#if suggestions.length}
       <div class="chips" role="group" aria-label="Suggested targets">
         {#each suggestions as s (s.value)}
-          <button type="button" class="chip" class:on={target.trim() === s.value} onclick={() => (target = s.value)}>{s.label}</button>
+          <button type="button" class="chip" class:on={kept.target.trim() === s.value} onclick={() => (kept.target = s.value)}>{s.label}</button>
         {/each}
       </div>
     {/if}
@@ -158,26 +165,26 @@
     <span class="lbl">What to scan</span>
     <div class="presets" role="radiogroup" aria-label="Ports to scan">
       {#each PRESETS as p (p.id)}
-        <button type="button" role="radio" aria-checked={preset === p.id} class="preset" class:on={preset === p.id} onclick={() => (preset = p.id)}>
+        <button type="button" role="radio" aria-checked={kept.preset === p.id} class="preset" class:on={kept.preset === p.id} onclick={() => (kept.preset = p.id)}>
           <strong>{p.title}</strong><span>{p.text}</span>
         </button>
       {/each}
-      <button type="button" role="radio" aria-checked={preset === "custom"} class="preset" class:on={preset === "custom"} onclick={() => (preset = "custom")}>
+      <button type="button" role="radio" aria-checked={kept.preset === "custom"} class="preset" class:on={kept.preset === "custom"} onclick={() => (kept.preset = "custom")}>
         <strong>Custom</strong><span>Your own list or range</span>
       </button>
     </div>
-    {#if preset === "custom"}
-      <input class="field big mono" bind:value={custom} aria-label="Ports" placeholder="22,80,443 or 1-1024" autocomplete="off" spellcheck="false" />
+    {#if kept.preset === "custom"}
+      <input class="field big mono" bind:value={kept.custom} aria-label="Ports" placeholder="22,80,443 or 1-1024" autocomplete="off" spellcheck="false" />
     {/if}
-    <label class="opt"><span>Identify services <span class="muted">(read what each port says)</span></span><input type="checkbox" class="switch" bind:checked={banners} /></label>
+    <label class="opt"><span>Identify services <span class="muted">(read what each port says)</span></span><input type="checkbox" class="switch" bind:checked={kept.banners} /></label>
 
-    <button class="btn primary start" disabled={busy || !list.length}>
-      {#if busy}<span class="spinner light"></span> Scanning… {elapsed} s{:else}<Icon name="radar" /> Start scan{/if}
+    <button class="btn primary start" disabled={kept.busy || !list.length}>
+      {#if kept.busy}<span class="spinner light"></span> Scanning… {kept.elapsed} s{:else}<Icon name="radar" /> Start scan{/if}
     </button>
     <div class="hint">
       <Where tool="ports" />
-      {#if chosen && !busy}<span class="muted">· {chosen.time} per host</span>{/if}
-      {#if list.some((t) => t.includes("/")) && preset === "full"}<span class="warn">· A full scan of a whole network takes a long time. Use Quick first.</span>{/if}
+      {#if chosen && !kept.busy}<span class="muted">· {chosen.time} per host</span>{/if}
+      {#if list.some((t) => t.includes("/")) && kept.preset === "full"}<span class="warn">· A full scan of a whole network takes a long time. Use Quick first.</span>{/if}
     </div>
   </form>
 
@@ -256,7 +263,7 @@
         </div>
       {/each}
       <div class="toolbar-row">
-        <button class="btn" onclick={go} disabled={busy}>Scan again</button>
+        <button class="btn" onclick={go} disabled={kept.busy}>Scan again</button>
         <button class="btn" onclick={csv} disabled={!run.rows.length}>Export CSV</button>
       </div>
     </section>
@@ -266,7 +273,7 @@
     <h2>Recent scans</h2>
     <div class="card flush">
       {#each app.scans as s, i (s.started)}
-        <button class="recent" class:on={i === shownIndex} onclick={() => (shownIndex = i)}>
+        <button class="recent" class:on={i === kept.shownIndex} onclick={() => (kept.shownIndex = i)}>
           <span class="mono">{s.targets.join(", ")}</span><span class="muted">{s.preset} · {s.rows.length} open</span>
         </button>
       {/each}

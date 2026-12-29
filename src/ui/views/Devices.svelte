@@ -1,5 +1,6 @@
 <script lang="ts">
   import { app, type Device } from "../state.svelte";
+  import { session } from "../kept.svelte";
   import { uid } from "../../core/project";
   import { exportText } from "../platform";
   import { RISKY } from "../nav";
@@ -8,10 +9,12 @@
   import DeviceAvatar from "../components/DeviceAvatar.svelte";
   import { discoverState, findDevices, scanTarget } from "../netactions.svelte";
 
-  let range = $state(app.devices?.range ?? app.net?.cidr ?? "");
-  let filter = $state("");
+  const kept = session(app.projectId, "devices", () => ({
+    range: app.devices?.range ?? app.net?.cidr ?? "",
+    filter: "",
+  }));
   const all = $derived(app.devices?.list ?? []);
-  const shown = $derived(all.filter((d) => !filter || JSON.stringify(d).toLowerCase().includes(filter.toLowerCase())));
+  const shown = $derived(all.filter((d) => !kept.filter || JSON.stringify(d).toLowerCase().includes(kept.filter.toLowerCase())));
 
   function save(d: Device) {
     const p = app.project;
@@ -28,8 +31,8 @@
 <div class="page">
   <h1>Devices</h1>
   <p class="lead">Everything on a network, found by probing common ports and listening for mDNS/Bonjour and UPnP. No root needed.</p>
-  <form class="toolbar-row" onsubmit={(e) => { e.preventDefault(); findDevices(range); }}>
-    <input class="field grow" placeholder={app.net?.cidr ? `${app.net.cidr} (this network)` : "192.168.1.0/24"} bind:value={range} aria-label="Range" />
+  <form class="toolbar-row" onsubmit={(e) => { e.preventDefault(); findDevices(kept.range); }}>
+    <input class="field grow" placeholder={app.net?.cidr ? `${app.net.cidr} (this network)` : "192.168.1.0/24"} bind:value={kept.range} aria-label="Range" />
     <button class="btn primary" disabled={discoverState.busy}>{#if discoverState.busy}<span class="spinner light"></span> Scanning…{:else}Find devices{/if}</button>
     <Where tool="discover" />
   </form>
@@ -37,7 +40,7 @@
     <div class="toolbar-row">
       <strong>{all.length} devices</strong><span class="muted">of {app.devices.scanned} addresses in {app.devices.range}</span>
       <span class="grow"></span>
-      <input class="field" placeholder="Filter" bind:value={filter} aria-label="Filter devices" />
+      <input class="field" placeholder="Filter" bind:value={kept.filter} aria-label="Filter devices" />
       <button class="btn" onclick={csv}>Export CSV</button>
     </div>
     <section class="card flush">

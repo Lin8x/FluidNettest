@@ -1,5 +1,6 @@
 <script lang="ts">
   import { app } from "../state.svelte";
+  import { session } from "../kept.svelte";
   import { TOOLS, TOOL_GROUPS, toolById, type ToolInfo } from "../nav";
   import { currentPlatform } from "../mobile";
   import { sync } from "../../sync/client.svelte";
@@ -28,12 +29,14 @@
   import Channels from "../tools/Channels.svelte";
   import Ruler from "../tools/Ruler.svelte";
 
-  let q = $state("");
+  const kept = session("", "tools", () => ({
+    q: "",
+    cat: "all",
+  }));
   // The category chips: one row, so the list stays short on a phone.
-  let cat = $state("all");
   const open = $derived(toolById(app.tool));
-  const match = (t: ToolInfo) => !q || `${t.title} ${t.text} ${t.group} ${t.keys ?? ""}`.toLowerCase().includes(q.toLowerCase());
-  const shown = $derived(TOOLS.filter((t) => match(t) && (q || cat === "all" || t.group === cat)));
+  const match = (t: ToolInfo) => !kept.q || `${t.title} ${t.text} ${t.group} ${t.keys ?? ""}`.toLowerCase().includes(kept.q.toLowerCase());
+  const shown = $derived(TOOLS.filter((t) => match(t) && (kept.q || kept.cat === "all" || t.group === kept.cat)));
   const groups = $derived(TOOL_GROUPS.filter((g) => shown.some((t) => t.group === g && !t.open)));
   const workspaces = $derived(shown.filter((t) => t.open));
   /** Needs something this device doesn't have: an Agent, or a phone. */
@@ -81,12 +84,12 @@
     <h1>Tools</h1>
     <label class="search">
       <Icon name="search" size={16} />
-      <input placeholder="Search tools" bind:value={q} aria-label="Search tools" autocomplete="off" />
+      <input placeholder="Search tools" bind:value={kept.q} aria-label="Search tools" autocomplete="off" />
     </label>
-    {#if !q}
+    {#if !kept.q}
       <div class="cats" role="tablist" aria-label="Categories">
         {#each ["all", ...TOOL_GROUPS] as g (g)}
-          <button class="chip" class:on={cat === g} role="tab" aria-selected={cat === g} onclick={() => (cat = g)}>{g === "all" ? "All" : g}</button>
+          <button class="chip" class:on={kept.cat === g} role="tab" aria-selected={kept.cat === g} onclick={() => (kept.cat = g)}>{g === "all" ? "All" : g}</button>
         {/each}
       </div>
     {/if}
@@ -101,7 +104,7 @@
         {/each}
       </div>
     {/if}
-    {#if !q && cat === "all"}
+    {#if !kept.q && kept.cat === "all"}
       <button class="card tool scan-link" onclick={() => app.go("scan")}>
         <Tile name="radar" color={TOOL_COLOR.Reachability} />
         <span class="ttext"><strong>Port scan</strong><span class="muted">Open ports and services, with presets (the Scan tab)</span></span>
@@ -123,7 +126,7 @@
         </div>
       </section>
     {/each}
-    {#if !shown.length}<div class="empty">No tool matches “{q}”.</div>{/if}
+    {#if !shown.length}<div class="empty">No tool matches “{kept.q}”.</div>{/if}
   {/if}
 </div>
 

@@ -11,6 +11,7 @@ import { isTauri } from "./platform";
 import { seal, open as openSealed, available as vaultAvailable } from "../backup/vault";
 import { backups } from "./storage";
 import { logger } from "./log";
+import { forgetSessions } from "./kept.svelte";
 
 import type { View } from "./nav";
 export type { View } from "./nav";
@@ -58,6 +59,14 @@ export interface PortResult {
   ms: number;
   /** Left out by the engine when the port said nothing. */
   banner?: string;
+}
+
+/** What Find devices last found. */
+export interface Discovery {
+  range: string;
+  scanned: number;
+  time: number;
+  list: Device[];
 }
 
 export interface ScanRun {
@@ -137,8 +146,8 @@ class AppState {
   /** Kept for this session so switching screens doesn't lose results. */
   net = $state<NetworkInfo | null>(null);
   publicIp = $state<PublicIp | null>(null);
-  devices = $state<{ range: string; scanned: number; time: number; list: Device[] } | null>(null);
-  scans = $state<ScanRun[]>([]);
+  private devicesBy = $state<Record<string, Discovery>>({});
+  private scansBy = $state<Record<string, ScanRun[]>>({});
   projects = $state<ProjectFile[]>([]);
   currentId = $state("");
   history = $state<RunRecord[]>([]);
@@ -184,6 +193,25 @@ class AppState {
   get name() {
     return this.project.name;
   }
+  /** The open project's last Find devices, and its port scans, newest first. */
+  get devices(): Discovery | null {
+    return this.devicesBy[this.projectId] ?? null;
+  }
+  get scans(): ScanRun[] {
+    return this.scansBy[this.projectId] ?? [];
+  }
+  /** Results go to the project the run was started in, which may not be the open one anymore. */
+  setDevices(project: string, d: Discovery) {
+    this.devicesBy[project] = d;
+  }
+  addScan(project: string, run: ScanRun) {
+    this.scansBy[project] = [run, ...(this.scansBy[project] ?? [])].slice(0, 20);
+  }
+  private forgetRuns(project: string) {
+    delete this.devicesBy[project];
+    delete this.scansBy[project];
+    forgetSessions(project);
+  }
 
   /** Opens a screen; `tool` opens a tool, `target` prefills it. */
   go(view: View, opts: { tool?: string; target?: string; device?: string; settings?: string } = {}) {
@@ -203,7 +231,6 @@ class AppState {
   async openProject(id: string, view: View = "overview") {
     if (id !== this.currentId && !(await this.leaveTemp())) return;
     this.currentId = id;
-    this.devices = null;
     this.view = view;
     this.touch();
   }
@@ -221,7 +248,6 @@ class AppState {
     p.view = { id: uid(), temp: true };
     this.projects.push(p);
     this.currentId = this.idOf(p);
-    this.devices = null;
     this.view = "overview";
   }
 
@@ -245,6 +271,7 @@ class AppState {
         return true;
       }
     }
+    this.forgetRuns(this.idOf(p));
     this.projects = this.projects.filter((x) => x !== p);
     this.currentId = this.projects[0] ? this.idOf(this.projects[0]) : "";
     return true;
@@ -267,7 +294,6 @@ class AppState {
     if (kind === "home" && this.net?.cidr) p.scope = { include: [this.net.cidr], exclude: [] };
     this.projects.push(p);
     this.currentId = this.idOf(p);
-    this.devices = null;
     this.view = kind === "client" ? "engagement" : "overview";
     this.touch();
   }
@@ -297,12 +323,12 @@ class AppState {
     this.toast(`Made ${copy.name}`, "success");
   }
 
-  /** Merges devices found by a scan into the open project. */
-  addSeen(seen: Seen[]) {
-    const p = this.project;
+  /** Merges devices found by a scan into the project it was started in. */
+  addSeen(project: string, seen: Seen[]) {
+    const p = this.projects.find((x) => this.idOf(x) === project);
+    if (!p) return null; // deleted while the scan ran
     const r = mergeSeen(p.devices ?? [], seen);
-    p.devices = sortDevices(r.devices);
-    this.touch();
+    this.edit(project, (x) => (x.devices = sortDevices(r.devices)));
     if (r.moved.length) this.toast(`${r.moved.length} device${r.moved.length > 1 ? "s" : ""} got a new IP. Your names and notes moved with ${r.moved.length > 1 ? "them" : "it"}.`);
     return r;
   }
@@ -322,7 +348,17 @@ class AppState {
   }
 
   confirm(title: string, text: string, ok = "Continue", cancel?: string, danger = false): Promise<boolean> {
-    return new Promise((resolve) => (this.confirmBox = { title, text, ok, cancel, danger, resolve }));
+    return new Promise((resolve) => {
+      const box = { title, text, ok, cancel, danger, resolve };
+      // Something running in the background can ask while another question is open.
+      if (this.confirmBox) this.nextConfirms.push(box);
+      else this.confirmBox = box;
+    });
+  }
+  private nextConfirms: Confirm[] = [];
+  answer(v: boolean) {
+    this.confirmBox?.resolve(v);
+    this.confirmBox = this.nextConfirms.shift() ?? null;
   }
 
   askPassword(title: string, text: string): Promise<string | null> {
@@ -467,6 +503,7 @@ class AppState {
     if (!p) return;
     if (!(await this.confirm(`Delete ${p.name}?`, `Its devices, logins, findings and notes are removed from this device. A backup is kept in Settings > Backups.`, "Delete", undefined, true))) return;
     await backups.save(id, p.name, JSON.stringify($state.snapshot(p)), "Before deleting");
+    this.forgetRuns(id);
     this.projects = this.projects.filter((x) => x !== p);
     if (this.currentId === id) {
       this.currentId = this.projects[0] ? this.idOf(this.projects[0]) : "";
@@ -479,11 +516,14 @@ class AppState {
 
   /**
    * Runs a tool. Active tools (that send traffic to other machines) are checked against the open
-   * engagement's scope, and anything outside it needs an explicit confirmation.
+   * engagement's scope, and anything outside it needs an explicit confirmation. A run that goes on
+   * after its screen is gone passes the `project` it was started in.
    */
-  async run<T>(tool: string, args: Record<string, unknown>, targets: string[], summary: (r: T) => string = () => "Done"): Promise<T | null> {
+  async run<T>(tool: string, args: Record<string, unknown>, targets: string[], summary: (r: T) => string = () => "Done", project = this.projectId): Promise<T | null> {
+    const home = project === this.projectId ? this.project : this.projects.find((p) => this.idOf(p) === project);
+    if (!home) return null; // deleted while it ran
     if (ACTIVE_TOOLS.has(tool) && targets.length) {
-      const scope = this.project.scope;
+      const scope = home.scope;
       const outside = targets.filter((t) => !inScope(scope, t));
       if (outside.length) {
         const empty = !scope?.include.length;
@@ -492,12 +532,12 @@ class AppState {
         const ok = empty
           ? await this.confirm(
               "Is this yours to test?",
-              `Only scan networks and systems you own or have written permission to test. Saying yes adds ${this.net?.cidr && outside.every((t) => inScope({ include: [this.net!.cidr], exclude: [] }, t)) ? `your network (${this.net.cidr})` : list} to the scope of "${this.project.name}", so it won't ask again.`,
+              `Only scan networks and systems you own or have written permission to test. Saying yes adds ${this.net?.cidr && outside.every((t) => inScope({ include: [this.net!.cidr], exclude: [] }, t)) ? `your network (${this.net.cidr})` : list} to the scope of "${home.name}", so it won't ask again.`,
               "Yes, add to scope and run",
             )
           : await this.confirm(
               "Outside this project's scope",
-              `${list} ${outside.length === 1 ? "isn't" : "aren't"} in the scope of "${this.project.name}". Only test networks and systems you own or have written permission to test.`,
+              `${list} ${outside.length === 1 ? "isn't" : "aren't"} in the scope of "${home.name}". Only test networks and systems you own or have written permission to test.`,
               "I'm authorized, run it",
             );
         if (!ok) return null;
@@ -505,8 +545,8 @@ class AppState {
           // A target on this device's own network adds the whole network.
           const own = this.net?.cidr;
           const add = [...new Set(outside.map((t) => (own && inScope({ include: [own], exclude: [] }, t) ? own : t)))];
-          this.project.scope = { include: [...(scope?.include ?? []), ...add], exclude: scope?.exclude ?? [] };
-          this.touch();
+          const next = { include: [...(scope?.include ?? []), ...add], exclude: scope?.exclude ?? [] };
+          if (this.projects.includes(home)) this.edit(project, (p) => (p.scope = next));
         }
       }
     }

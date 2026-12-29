@@ -15,7 +15,7 @@ private func clean(_ s: String) -> String { s.trimmingCharacters(in: .whitespace
 // MARK: - Engine tools
 
 struct TraceTool: View {
-    @State private var host = ""
+    @Kept("trace.host") private var host = ""
     var body: some View {
         ToolForm("Traceroute", tool: "traceroute",
                  note: "Shows each router between this iPhone and the host, and how long each one takes to answer.",
@@ -63,10 +63,10 @@ struct LeakTool: View {
 }
 
 struct VulnTool: View {
-    @State private var host = ""
-    @State private var banner = ""
-    @State private var product = ""
-    @State private var version = ""
+    @Kept("vuln.host") private var host = ""
+    @Kept("vuln.banner") private var banner = ""
+    @Kept("vuln.product") private var product = ""
+    @Kept("vuln.version") private var version = ""
     var body: some View {
         List {
             Section {
@@ -138,7 +138,7 @@ private struct VulnRows: View {
 }
 
 struct DefCredsTool: View {
-    @State private var targets = ""
+    @Kept("defcreds.targets") private var targets = ""
     var body: some View {
         ToolForm("Default passwords", tool: "default_creds",
                  note: "Tries a short list of factory logins (admin/admin and the like) against web logins and SSH, slowly, and logs nothing in. Only for devices you're allowed to test.",
@@ -167,10 +167,10 @@ struct DefCredsTool: View {
 // MARK: - Password breach check
 
 struct BreachTool: View {
-    @State private var password = ""
-    @State private var busy = false
-    @State private var count: Int?
-    @State private var error: String?
+    @Kept("breach.password") private var password = ""
+    @Kept("breach.busy") private var busy = false
+    @Kept("breach.count") private var count: Int? = nil
+    @Kept("breach.error") private var error: String? = nil
 
     var body: some View {
         Form {
@@ -205,7 +205,11 @@ struct BreachTool: View {
         busy = true
         error = nil
         count = nil
-        defer { busy = false }
+        let time = FinishingTime("breach")
+        defer {
+            busy = false
+            time.end()
+        }
         let hex = Insecure.SHA1.hash(data: Data(password.utf8)).map { String(format: "%02X", $0) }.joined()
         let prefix = String(hex.prefix(5)), rest = String(hex.dropFirst(5))
         var req = URLRequest(url: URL(string: "https://api.pwnedpasswords.com/range/\(prefix)")!)
@@ -229,13 +233,13 @@ struct BreachTool: View {
 struct SpeedTool: View {
     @AppStorage("speed.server") private var server = ""
     @AppStorage("speed.token") private var token = ""
-    @State private var busy = false
-    @State private var step = ""
-    @State private var ping: Double?
-    @State private var jitter: Double?
-    @State private var down: Double?
-    @State private var up: Double?
-    @State private var error: String?
+    @Kept("speed.busy") private var busy = false
+    @Kept("speed.step") private var step = ""
+    @Kept("speed.ping") private var ping: Double? = nil
+    @Kept("speed.jitter") private var jitter: Double? = nil
+    @Kept("speed.down") private var down: Double? = nil
+    @Kept("speed.up") private var up: Double? = nil
+    @Kept("speed.error") private var error: String? = nil
 
     var body: some View {
         Form {
@@ -283,7 +287,11 @@ struct SpeedTool: View {
         busy = true
         error = nil
         ping = nil; jitter = nil; down = nil; up = nil
-        defer { busy = false }
+        let time = FinishingTime("speed")
+        defer {
+            busy = false
+            time.end()
+        }
         do {
             step = "Ping"
             var times: [Double] = []
@@ -329,6 +337,8 @@ struct BtDevice: Identifiable {
 
 @MainActor
 final class BtScanner: NSObject, ObservableObject, CBCentralManagerDelegate {
+    /// One scanner for the app, so a scan goes on while you look at another screen.
+    static let shared = BtScanner()
     @Published var devices: [UUID: BtDevice] = [:]
     @Published var scanning = false
     @Published var problem: String?
@@ -405,7 +415,7 @@ final class BtScanner: NSObject, ObservableObject, CBCentralManagerDelegate {
 }
 
 struct BluetoothTool: View {
-    @StateObject private var bt = BtScanner()
+    @ObservedObject private var bt = BtScanner.shared
     private var rows: [BtDevice] { bt.devices.values.sorted { $0.rssi > $1.rssi } }
 
     var body: some View {
@@ -423,7 +433,6 @@ struct BluetoothTool: View {
             Section("\(rows.count) devices") { ForEach(rows) { BtRow(d: $0) } }
         }
         .navigationTitle("Bluetooth scanner")
-        .onDisappear { bt.stop() }
     }
 }
 
@@ -452,7 +461,7 @@ struct RulerTool: View {
     @State private var distance: Double?
     @State private var points = 0
     @State private var resetToken = 0
-    @State private var saved: [Double] = []
+    @Kept("ruler.saved") private var saved: [Double] = []
 
     var body: some View {
         ZStack(alignment: .bottom) {

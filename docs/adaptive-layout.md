@@ -84,6 +84,7 @@ window size into:
 
 - Drag a desktop or browser window from full screen down to phone width and height and back.
   Every screen must look right at every step.
+- `node tests/e2e/keep.mjs` checks that runs, results and inputs survive a change of screen.
 - `node tests/e2e/layout.mjs` (after `npm run build`, also part of `./scripts/test.sh all`) opens
   the web build at narrow and tall, medium, wide, very wide, short and wide, and very short, and
   saves a screenshot of every screen to `release/layout/`. It fails if a shape gets the wrong

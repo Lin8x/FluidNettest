@@ -3,6 +3,7 @@
   // One device: your name and notes, known or unknown, identity (IP, MACs, hostnames and linked
   // addresses), its login, findings about it, quick actions, and Forget.
   import { app } from "../state.svelte";
+  import { session } from "../kept.svelte";
   import { addressesOf, checkLink, displayName, forget, loginOf } from "../../core/devices";
   import { isTauri } from "../platform";
   import { isIOS, isMobileApp } from "../mobile";
@@ -28,9 +29,11 @@
   const platform = isMobileApp ? (isIOS ? "iOS" : "Android") : "";
 
   let naming = $state<{ focus: "name" | "note"; known?: boolean } | null>(null);
-  let linking = $state(false);
-  let linkValue = $state("");
-  let linkNote = $state("");
+  const kept = session(app.projectId, `device ${app.deviceId}`, () => ({
+    linking: false,
+    linkValue: "",
+    linkNote: "",
+  }));
   let linkError = $state("");
 
   function setKnown(v: boolean) {
@@ -49,15 +52,15 @@
 
   function link() {
     if (!d) return;
-    const r = checkLink(p.devices ?? [], d, linkValue, linkNote);
+    const r = checkLink(p.devices ?? [], d, kept.linkValue, kept.linkNote);
     if (!r.ok) {
       linkError = r.error;
       return;
     }
     d.links = [...(d.links ?? []), r.link];
     app.touch();
-    linking = false;
-    linkValue = linkNote = linkError = "";
+    kept.linking = false;
+    kept.linkValue = kept.linkNote = linkError = "";
     app.toast(`Linked ${r.link.v}`, "success");
   }
 
@@ -167,7 +170,7 @@
 
     <div class="sec-head">
       <h2>Identity</h2>
-      <button class="btn sm plain" onclick={() => (linking = true)}><Icon name="plus" size={15} /> Link an address</button>
+      <button class="btn sm plain" onclick={() => (kept.linking = true)}><Icon name="plus" size={15} /> Link an address</button>
     </div>
     <div class="card flush">
       <div class="kvrow"><span class="k">IP now</span><span class="v mono">{d.ip}</span></div>
@@ -250,20 +253,20 @@
 
   {#if naming}<DeviceSheet id={d.id} focus={naming.focus} markKnown={naming.known} onclose={() => (naming = null)} />{/if}
 
-  {#if linking}
-    <div class="sheet-scrim" role="presentation" onclick={() => (linking = false)}>
+  {#if kept.linking}
+    <div class="sheet-scrim" role="presentation" onclick={() => (kept.linking = false)}>
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-      <form class="sheet card" aria-labelledby="ln-t" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === "Escape" && (linking = false)} onsubmit={(e) => { e.preventDefault(); link(); }}>
+      <form class="sheet card" aria-labelledby="ln-t" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === "Escape" && (kept.linking = false)} onsubmit={(e) => { e.preventDefault(); link(); }}>
         <h2 id="ln-t">Link an address to {displayName(d)}</h2>
         <span class="muted small">Another IP, a MAC (like its Wi‑Fi and Ethernet adapters) or a hostname. Scans that see any of them count as this device.</span>
         <label>Address
-          <input class="field mono" use:focusOnMount bind:value={linkValue} oninput={() => (linkError = "")} placeholder="192.168.1.57, 18:C0:4D:7A:3B:61 or nas.home.arpa" autocapitalize="off" spellcheck="false" />
+          <input class="field mono" use:focusOnMount bind:value={kept.linkValue} oninput={() => (linkError = "")} placeholder="192.168.1.57, 18:C0:4D:7A:3B:61 or nas.home.arpa" autocapitalize="off" spellcheck="false" />
         </label>
         <label>Note (optional)
-          <input class="field" bind:value={linkNote} placeholder="Its Ethernet adapter" />
+          <input class="field" bind:value={kept.linkNote} placeholder="Its Ethernet adapter" />
         </label>
         {#if linkError}<span class="error small" role="alert">{linkError}</span>{/if}
-        <div class="actions"><button type="button" class="btn" onclick={() => (linking = false)}>Cancel</button><button class="btn primary" disabled={!linkValue.trim()}>Link</button></div>
+        <div class="actions"><button type="button" class="btn" onclick={() => (kept.linking = false)}>Cancel</button><button class="btn primary" disabled={!kept.linkValue.trim()}>Link</button></div>
       </form>
     </div>
   {/if}

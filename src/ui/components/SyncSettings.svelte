@@ -8,18 +8,21 @@
   import TwoStepSettings from "./TwoStepSettings.svelte";
   import type { Conflict } from "../../sync/ops";
   import { app } from "../state.svelte";
+  import { session } from "../kept.svelte";
 
-  let url = $state(typeof location !== "undefined" && location.protocol.startsWith("http") ? location.origin : "");
-  let name = $state("");
+  const kept = session("", "sync-form", () => ({
+    url: typeof location !== "undefined" && location.protocol.startsWith("http") ? location.origin : "",
+    name: "",
+    deviceName: defaultDeviceName(),
+    info: null as ServerInfo | null,
+    how: "account" as "account" | "code",
+  }));
   let password = $state("");
   let passphrase = $state("");
   let unlockPhrase = $state("");
-  let deviceName = $state(defaultDeviceName());
-  let info = $state<ServerInfo | null>(null);
   let busy = $state(false);
   let message = $state<string | null>(null);
   let devices = $state<LinkedDevice[]>([]);
-  let how = $state<"account" | "code">("account");
   let pairCode = $state("");
   let twofa = $state(false);
   let code = $state("");
@@ -44,16 +47,16 @@
 
   function pickNearby(n: Nearby) {
     const a = n.addresses.find((x) => !x.includes(":")) ?? `[${n.addresses[0]}]`;
-    url = `http://${a}:${n.port}`;
+    kept.url = `http://${a}:${n.port}`;
     nearby = null;
-    info = null;
+    kept.info = null;
     void check();
   }
   const canScan = typeof window !== "undefined" && "BarcodeDetector" in window && !!navigator.mediaDevices?.getUserMedia;
 
   // Served by a FluidNettest server? Then offer it straight away.
   $effect(() => {
-    if (!sync.connected && url && !info) sync.probe(url).then((i) => (info = i)).catch(() => {});
+    if (!sync.connected && kept.url && !kept.info) sync.probe(kept.url).then((i) => (kept.info = i)).catch(() => {});
   });
 
   $effect(() => {
@@ -72,9 +75,9 @@
     message = null;
     busy = true;
     try {
-      info = await sync.probe(url);
+      kept.info = await sync.probe(kept.url);
     } catch (e) {
-      info = null;
+      kept.info = null;
       message = e instanceof Error ? e.message : String(e);
     } finally {
       busy = false;
@@ -85,12 +88,12 @@
     message = null;
     busy = true;
     try {
-      await sync.signIn(how, url, name, password, deviceName.trim() || defaultDeviceName(), passphrase, code.trim());
+      await sync.signIn(how, kept.url, kept.name, password, kept.deviceName.trim() || defaultDeviceName(), passphrase, code.trim());
       password = "";
       passphrase = "";
       code = "";
       twofa = false;
-      app.toast(info?.sync ? "Signed in. The open engagement now syncs end to end encrypted." : "Signed in. Tools can now run on your Agent.", "success");
+      app.toast(kept.info?.sync ? "Signed in. The open engagement now syncs end to end encrypted." : "Signed in. Tools can now run on your Agent.", "success");
     } catch (e) {
       if (e instanceof TwoFactorNeeded) twofa = true;
       message = e instanceof Error ? e.message : String(e);
@@ -103,7 +106,7 @@
     message = null;
     busy = true;
     try {
-      await sync.pair(url, pairCode, deviceName.trim() || defaultDeviceName(), passphrase);
+      await sync.pair(kept.url, pairCode, kept.deviceName.trim() || defaultDeviceName(), passphrase);
       pairCode = "";
       passphrase = "";
       app.toast("Linked. This device now syncs end to end encrypted.", "success");
@@ -181,8 +184,8 @@
   <div class="group">
     <div class="row">
       <label class="label" for="sync-url">Server</label>
-      <input id="sync-url" class="field" style="width:260px" placeholder="lab.example.com" bind:value={url} onchange={() => (info = null)} autocomplete="url" />
-      <button class="btn" disabled={busy || !url} onclick={check}>Check</button>
+      <input id="sync-url" class="field" style="width:260px" placeholder="lab.example.com" bind:value={kept.url} onchange={() => (kept.info = null)} autocomplete="url" />
+      <button class="btn" disabled={busy || !kept.url} onclick={check}>Check</button>
       {#if canFind}<button class="btn" disabled={looking} onclick={findNearby}>{looking ? "Looking…" : "Find nearby"}</button>{/if}
     </div>
     {#if nearby}
@@ -192,39 +195,39 @@
         <div class="row"><span class="muted small">No servers found on this network. Check that the server is on the same network, that Find nearby isn't turned off on it (FNT_DISCOVERY), and that your firewall allows UDP 5353 and its port. Or type the address.</span></div>
       {/each}
     {/if}
-    {#if /^http:\/\//i.test(url) && !/^http:\/\/(localhost|127\.|\[::1\])/i.test(url)}
+    {#if /^http:\/\//i.test(kept.url) && !/^http:\/\/(localhost|127\.|\[::1\])/i.test(kept.url)}
       <div class="row"><span class="warn small">Plain http:// on your network: anyone on it could see your sign-in. Use the server's https:// address if it has one (see the self-hosting guide).</span></div>
     {/if}
-    {#if info}
-      <div class="row"><span class="muted small">FluidNettest server {info.version}{info.sso ? " · single sign-on" : ""}{info.signup ? " · new accounts allowed" : ""}</span></div>
-      {#if info.sync}<div class="row"><span class="label">Link with</span><div class="seg" role="group" aria-label="Link with">{#each [["account", "Name and password"], ["code", "Use a pairing code"]] as [k, l] (k)}<button class:on={how === k} onclick={() => { how = k as "account" | "code"; message = null; }}>{l}</button>{/each}</div></div>{/if}
+    {#if kept.info}
+      <div class="row"><span class="muted small">FluidNettest server {kept.info.version}{kept.info.sso ? " · single sign-on" : ""}{kept.info.signup ? " · new accounts allowed" : ""}</span></div>
+      {#if kept.info.sync}<div class="row"><span class="label">Link with</span><div class="seg" role="group" aria-label="Link with">{#each [["account", "Name and password"], ["code", "Use a pairing code"]] as [k, l] (k)}<button class:on={kept.how === k} onclick={() => { kept.how = k as "account" | "code"; message = null; }}>{l}</button>{/each}</div></div>{/if}
     {/if}
-    {#if info && how === "code" && scanning}
-      <div class="row col-scan"><QrScanner onScan={(p) => { url = p.server; pairCode = p.code; scanning = false; info = null; void check(); how = "code"; }} onCancel={() => (scanning = false)} /></div>
-    {:else if info && how === "code"}
+    {#if kept.info && kept.how === "code" && scanning}
+      <div class="row col-scan"><QrScanner onScan={(p) => { kept.url = p.server; pairCode = p.code; scanning = false; kept.info = null; void check(); kept.how = "code"; }} onCancel={() => (scanning = false)} /></div>
+    {:else if kept.info && kept.how === "code"}
       {#if canScan}<div class="row"><span class="label"></span><button class="btn" onclick={() => (scanning = true)}><Icon name="grid" size={15} /> Scan QR code</button></div>{/if}
-      <div class="row"><label class="label" for="sync-pair">Pairing code</label><input id="sync-pair" class="field mono" style="width:160px;text-transform:uppercase" placeholder="XXXX-XXXX" bind:value={pairCode} oninput={() => { const p = parsePairLink(pairCode); if (p) { url = p.server; pairCode = p.code; } }} autocomplete="one-time-code" spellcheck="false" /></div>
+      <div class="row"><label class="label" for="sync-pair">Pairing code</label><input id="sync-pair" class="field mono" style="width:160px;text-transform:uppercase" placeholder="XXXX-XXXX" bind:value={pairCode} oninput={() => { const p = parsePairLink(pairCode); if (p) { kept.url = p.server; pairCode = p.code; } }} autocomplete="one-time-code" spellcheck="false" /></div>
       <div class="row"><span class="muted small">On a device that's already linked: Settings › Agent and sync › Link another device. A code works once, for 10 minutes.</span></div>
       <div class="row"><label class="label" for="sync-pp2">Sync passphrase</label><input id="sync-pp2" class="field" style="width:220px" type="password" bind:value={passphrase} autocomplete="current-password" /></div>
-      <div class="row"><label class="label" for="sync-dev2">This device</label><input id="sync-dev2" class="field" style="width:220px" bind:value={deviceName} /></div>
-    {:else if info}
-      <div class="row"><label class="label" for="sync-name">Name</label><input id="sync-name" class="field" style="width:220px" bind:value={name} autocomplete="username" /></div>
-      <div class="row"><label class="label" for="sync-pw">Password</label><input id="sync-pw" class="field" style="width:220px" type="password" bind:value={password} autocomplete={info.signup ? "new-password" : "current-password"} /></div>
-      {#if info.sync}<div class="row"><label class="label" for="sync-pp">Sync passphrase</label><input id="sync-pp" class="field" style="width:220px" type="password" bind:value={passphrase} autocomplete="new-password" /></div>
+      <div class="row"><label class="label" for="sync-dev2">This device</label><input id="sync-dev2" class="field" style="width:220px" bind:value={kept.deviceName} /></div>
+    {:else if kept.info}
+      <div class="row"><label class="label" for="sync-name">Name</label><input id="sync-name" class="field" style="width:220px" bind:value={kept.name} autocomplete="username" /></div>
+      <div class="row"><label class="label" for="sync-pw">Password</label><input id="sync-pw" class="field" style="width:220px" type="password" bind:value={password} autocomplete={kept.info.signup ? "new-password" : "current-password"} /></div>
+      {#if kept.info.sync}<div class="row"><label class="label" for="sync-pp">Sync passphrase</label><input id="sync-pp" class="field" style="width:220px" type="password" bind:value={passphrase} autocomplete="new-password" /></div>
       <div class="row"><span class="muted small">Use the same passphrase on every device. It never leaves this device and can't be recovered, so keep it in your password manager. At least 12 characters.</span></div>{/if}
-      <div class="row"><label class="label" for="sync-dev">This device</label><input id="sync-dev" class="field" style="width:220px" bind:value={deviceName} /></div>
+      <div class="row"><label class="label" for="sync-dev">This device</label><input id="sync-dev" class="field" style="width:220px" bind:value={kept.deviceName} /></div>
       {#if twofa}<div class="row"><label class="label" for="sync-code">Two-step code</label><input id="sync-code" class="field mono" style="width:160px" bind:value={code} autocomplete="one-time-code" inputmode="numeric" placeholder="123456" /><span class="muted small">From your authenticator app, or a recovery code</span></div>{/if}
     {/if}
   </div>
   {#if message}<p class="error" role="alert">{message}</p>{/if}
   <div class="foot">
-    {#if info?.sso}<button class="btn" disabled={busy || (!!info?.sync && passphrase.length < 12)} onclick={() => go("sso")}>Sign in with single sign-on</button>{/if}
+    {#if kept.info?.sso}<button class="btn" disabled={busy || (!!kept.info?.sync && passphrase.length < 12)} onclick={() => go("sso")}>Sign in with single sign-on</button>{/if}
     <span style="flex:1"></span>
-    {#if info?.signup}<button class="btn" disabled={busy || !name || password.length < 8 || (!!info?.sync && passphrase.length < 12)} onclick={() => go("signup")}>Create account</button>{/if}
-    {#if how === "code" && info}
+    {#if kept.info?.signup}<button class="btn" disabled={busy || !kept.name || password.length < 8 || (!!kept.info?.sync && passphrase.length < 12)} onclick={() => go("signup")}>Create account</button>{/if}
+    {#if kept.how === "code" && kept.info}
       <button class="btn primary" disabled={busy || pairCode.replace(/[^a-z0-9]/gi, "").length !== 8 || passphrase.length < 12} onclick={pair}>Link this device</button>
     {:else}
-      <button class="btn primary" disabled={busy || !info || !name || !password || (!!info?.sync && passphrase.length < 12) || (twofa && !code.trim())} onclick={() => go("login")}>Sign in</button>
+      <button class="btn primary" disabled={busy || !kept.info || !kept.name || !password || (!!kept.info?.sync && passphrase.length < 12) || (twofa && !code.trim())} onclick={() => go("login")}>Sign in</button>
     {/if}
   </div>
 {:else}

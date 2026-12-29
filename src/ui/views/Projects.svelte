@@ -2,6 +2,7 @@
   // The start screen: every project, built for 40+ of them (search, filter chips, sort, pins),
   // plus a quick test that isn't saved and new projects from a template.
   import { app, isTemp } from "../state.svelte";
+  import { session } from "../kept.svelte";
   import { FILTERS, KIND_ICON, KIND_LABEL, ago, listProjects, openFindings, projectForNetwork, type ProjectFilter, type ProjectSort } from "../../core/projects";
   import type { ProjectFile, ProjectKind } from "../../core/project";
   import { exportText, openProjectFile, mod } from "../platform";
@@ -9,20 +10,22 @@
   import Tile from "../components/Tile.svelte";
   import { PROJECT_COLOR } from "../icons";
 
-  let q = $state("");
-  let filter = $state<ProjectFilter>("all");
-  let sort = $state<ProjectSort>("recent");
-  let showAll = $state(false);
+  const kept = session("", "projects", () => ({
+    q: "",
+    filter: "all" as ProjectFilter,
+    sort: "recent" as ProjectSort,
+    showAll: false,
+  }));
   let creating = $state(false);
   let menu = $state<{ id: string; x: number; y: number } | null>(null);
 
   const saved = $derived(app.projects.filter((p) => !isTemp(p)));
   const active = $derived(saved.filter((p) => !p.archived));
-  const list = $derived(listProjects(saved, q, filter, sort));
-  const searching = $derived(q.trim().length > 0);
-  const pinned = $derived(!searching && filter === "all" ? list.filter((p) => p.pinned) : []);
+  const list = $derived(listProjects(saved, kept.q, kept.filter, kept.sort));
+  const searching = $derived(kept.q.trim().length > 0);
+  const pinned = $derived(!searching && kept.filter === "all" ? list.filter((p) => p.pinned) : []);
   const rest = $derived(list.filter((p) => !pinned.includes(p)));
-  const shown = $derived(showAll || searching ? rest : rest.slice(0, 12));
+  const shown = $derived(kept.showAll || searching ? rest : rest.slice(0, 12));
   const here = $derived(projectForNetwork(saved, app.net?.local_ip));
   const menuProject = $derived(menu ? saved.find((p) => app.idOf(p) === menu!.id) : undefined);
 
@@ -91,7 +94,7 @@
   <div class="inline">
     <div class="searchbox grow">
       <Icon name="search" size={16} />
-      <input type="search" bind:value={q} placeholder="Search name, client, IP or range" autocomplete="off" aria-label="Search projects" />
+      <input type="search" bind:value={kept.q} placeholder="Search name, client, IP or range" autocomplete="off" aria-label="Search projects" />
     </div>
     <button class="btn primary" onclick={() => app.quickTest()} title="An empty project that isn't saved"><Icon name="bolt" size={16} /> Quick test</button>
   </div>
@@ -120,13 +123,13 @@
 
     <div class="chips scroll-x" role="group" aria-label="Filter projects">
       {#each FILTERS as [k, label] (k)}
-        <button class="chip" class:on={filter === k && !searching} aria-pressed={filter === k} onclick={() => { filter = k; showAll = false; }}>{label}</button>
+        <button class="chip" class:on={kept.filter === k && !searching} aria-pressed={kept.filter === k} onclick={() => { kept.filter = k; kept.showAll = false; }}>{label}</button>
       {/each}
     </div>
 
     {#if !list.length}
       <div class="card empty">
-        {#if searching}Nothing matches “{q}”. Search also finds the project whose scope holds an IP, like 10.20.0.14.{:else if filter === "archived"}No archived projects.{:else}Nothing here yet.{/if}
+        {#if searching}Nothing matches “{kept.q}”. Search also finds the project whose scope holds an IP, like 10.20.0.14.{:else if kept.filter === "archived"}No archived projects.{:else}Nothing here yet.{/if}
       </div>
     {:else}
       {#if pinned.length}
@@ -136,7 +139,7 @@
       <div class="sec-head">
         <h2>{searching ? `${list.length} result${list.length === 1 ? "" : "s"}` : pinned.length ? "Everything else" : `${rest.length} project${rest.length === 1 ? "" : "s"}`}</h2>
         <span class="inline">
-          <select class="field sort" aria-label="Sort projects" bind:value={sort}>
+          <select class="field sort" aria-label="Sort projects" bind:value={kept.sort}>
             <option value="recent">Recent</option>
             <option value="name">A–Z</option>
             <option value="findings">Most findings</option>
@@ -147,7 +150,7 @@
       {#if rest.length}
         <div class="card flush">
           {#each shown as p (app.idOf(p))}{@render row(p)}{/each}
-          {#if rest.length > shown.length}<button class="more" onclick={() => (showAll = true)}>Show all {rest.length}</button>{/if}
+          {#if rest.length > shown.length}<button class="more" onclick={() => (kept.showAll = true)}>Show all {rest.length}</button>{/if}
         </div>
       {/if}
     {/if}

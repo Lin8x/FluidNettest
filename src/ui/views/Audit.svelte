@@ -1,5 +1,6 @@
 <script lang="ts">
   import { app, type Check } from "../state.svelte";
+  import { session } from "../kept.svelte";
   import { connOf, rememberFingerprint } from "../hosts";
   import { isTauri } from "../platform";
   import Checks from "../components/Checks.svelte";
@@ -13,29 +14,44 @@
   const isWindows = typeof navigator !== "undefined" && /Windows/.test(navigator.userAgent);
   const isMobile = typeof navigator !== "undefined" && /Android|iPhone|iPad/.test(navigator.userAgent);
   const canLocal = isTauri && !isWindows && !isMobile;
-  const h0 = app.handoff?.tool.startsWith("audit_") ? app.handoff : null;
-  let kind = $state<"server" | "docker">(h0?.tool === "audit_docker" ? "docker" : "server");
-  let hostId = $state(h0?.target ?? app.project.hosts[0]?.id ?? (canLocal ? "local" : ""));
-  let busy = $state(false);
-  let server = $state<ServerReport | null>(null);
-  let docker = $state<DockerReport | null>(null);
+  const kept = session(app.projectId, "audit", () => ({
+    kind: "server" as "server" | "docker",
+    hostId: app.project.hosts[0]?.id ?? (canLocal ? "local" : ""),
+    busy: false,
+    server: null as ServerReport | null,
+    docker: null as DockerReport | null,
+  }));
+  for (const k of ["server", "docker"] as const) {
+    const handed = app.take(`audit_${k}`);
+    if (!handed) continue;
+    kept.kind = k;
+    kept.hostId = handed;
+    if (!kept.busy) kept.server = kept.docker = null;
+  }
 
   async function go() {
-    busy = true;
-    server = docker = null;
-    const h = app.project.hosts.find((x) => x.id === hostId);
-    const target = hostId === "local" ? { via: "local" } : h ? { via: "ssh", ...(await connOf(h)) } : null;
-    if (!target) { busy = false; return; }
+    kept.busy = true;
+    kept.server = kept.docker = null;
+    const h = app.project.hosts.find((x) => x.id === kept.hostId);
+    const kind = kept.kind;
+    const project = app.projectId;
+    try {
+    const target = kept.hostId === "local" ? { via: "local" } : h ? { via: "ssh", ...(await connOf(h)) } : null;
+    if (!target) return;
     const targets = h ? [h.address] : [];
     if (kind === "server") {
-      server = await app.run<ServerReport>("audit_server", target, targets, (r) => `Grade ${r.grade}, ${r.checks.filter((c) => !["pass", "info"].includes(c.severity)).length} issues`);
-      if (server && h) rememberFingerprint(h, server.fingerprint);
+      kept.server = await app.run<ServerReport>("audit_server", target, targets, (r) => `Grade ${r.grade}, ${r.checks.filter((c) => !["pass", "info"].includes(c.severity)).length} issues`, project);
+      if (kept.server && h) rememberFingerprint(h, kept.server.fingerprint);
     } else {
-      docker = await app.run<DockerReport>("audit_docker", target, targets, (r) => `${r.containers.length} containers, grade ${r.grade}`);
+      kept.docker = await app.run<DockerReport>("audit_docker", target, targets, (r) => `${r.containers.length} containers, grade ${r.grade}`, project);
     }
-    busy = false;
+    } catch (e) {
+      app.toast(e instanceof Error ? e.message : String(e), "error");
+    } finally {
+      kept.busy = false;
+    }
   }
-  const label = $derived(hostId === "local" ? "This computer" : (app.project.hosts.find((x) => x.id === hostId)?.name ?? ""));
+  const label = $derived(kept.hostId === "local" ? "This computer" : (app.project.hosts.find((x) => x.id === kept.hostId)?.name ?? ""));
 </script>
 
 <div class="page">
@@ -43,40 +59,40 @@
   <p class="lead">A read-only review of a Linux server or its Docker containers over SSH. Nothing is installed or changed on the server. Connect as root for the most complete results.</p>
   <form class="toolbar-row" onsubmit={(e) => { e.preventDefault(); go(); }}>
     <div class="segmented">
-      <button type="button" class:on={kind === "server"} onclick={() => (kind = "server")}>Server</button>
-      <button type="button" class:on={kind === "docker"} onclick={() => (kind = "docker")}>Docker</button>
+      <button type="button" class:on={kept.kind === "server"} onclick={() => (kept.kind = "server")}>Server</button>
+      <button type="button" class:on={kept.kind === "docker"} onclick={() => (kept.kind = "docker")}>Docker</button>
     </div>
-    <select class="field grow" bind:value={hostId} aria-label="Host">
+    <select class="field grow" bind:value={kept.hostId} aria-label="Host">
       {#if canLocal}<option value="local">This computer</option>{/if}
       {#each app.project.hosts as h (h.id)}<option value={h.id}>{h.name} ({h.user}@{h.address})</option>{/each}
     </select>
-    <button class="btn primary" disabled={busy || !hostId}>{#if busy}<span class="spinner"></span> Auditing…{:else}Run audit{/if}</button>
+    <button class="btn primary" disabled={kept.busy || !kept.hostId}>{#if kept.busy}<span class="spinner"></span> Auditing…{:else}Run audit{/if}</button>
     <Where tool="audit_server" />
   </form>
   {#if !app.project.hosts.length && !canLocal}<div class="empty">Add a host in Hosts first.</div>{/if}
 
-  {#if server}
+  {#if kept.server}
     <div class="card toolbar-row">
-      <span class="grade {server.grade}">{server.grade}</span>
-      <div><strong>{server.os}</strong> · {server.kernel}<div class="muted">Up {server.uptime_days} days · {server.updates} updates ({server.security_updates} security){server.root ? "" : " · not root: some checks skipped"}</div></div>
+      <span class="grade {kept.server.grade}">{kept.server.grade}</span>
+      <div><strong>{kept.server.os}</strong> · {kept.server.kernel}<div class="muted">Up {kept.server.uptime_days} days · {kept.server.updates} updates ({kept.server.security_updates} security){kept.server.root ? "" : " · not root: some checks skipped"}</div></div>
     </div>
-    <Checks checks={server.checks} target={label} tool="audit_server" evidence={JSON.stringify({ os: server.os, kernel: server.kernel, listeners: server.listeners, failed: server.failed }, null, 1)} />
+    <Checks checks={kept.server.checks} target={label} tool="audit_server" evidence={JSON.stringify({ os: kept.server.os, kernel: kept.server.kernel, listeners: kept.server.listeners, failed: kept.server.failed }, null, 1)} />
     <h2>Listening services</h2>
     <table class="list">
       <thead><tr><th>Port</th><th>Protocol</th><th>Address</th><th>Process</th><th>Reachable</th></tr></thead>
-      <tbody>{#each server.listeners as l}<tr><td class="mono">{l.port}</td><td>{l.proto}</td><td class="mono">{l.address}</td><td>{l.process}</td><td>{l.exposed ? "From the network" : "This host only"}</td></tr>{/each}</tbody>
+      <tbody>{#each kept.server.listeners as l}<tr><td class="mono">{l.port}</td><td>{l.proto}</td><td class="mono">{l.address}</td><td>{l.process}</td><td>{l.exposed ? "From the network" : "This host only"}</td></tr>{/each}</tbody>
     </table>
-    {#if server.disks.length}<h2>Disks</h2><div class="toolbar-row">{#each server.disks as [m, p]}<span class="tag">{m} {p}%</span>{/each}</div>{/if}
-    <details><summary>Running services ({server.services.length})</summary><pre class="out">{server.services.join("\n")}</pre></details>
+    {#if kept.server.disks.length}<h2>Disks</h2><div class="toolbar-row">{#each kept.server.disks as [m, p]}<span class="tag">{m} {p}%</span>{/each}</div>{/if}
+    <details><summary>Running services ({kept.server.services.length})</summary><pre class="out">{kept.server.services.join("\n")}</pre></details>
   {/if}
 
-  {#if docker}
+  {#if kept.docker}
     <div class="card toolbar-row">
-      <span class="grade {docker.grade}">{docker.grade}</span>
-      <div><strong>Docker {docker.version}</strong><div class="muted">{docker.containers.length} containers · {docker.images} images</div></div>
+      <span class="grade {kept.docker.grade}">{kept.docker.grade}</span>
+      <div><strong>Docker {kept.docker.version}</strong><div class="muted">{kept.docker.containers.length} containers · {kept.docker.images} images</div></div>
     </div>
-    {#if docker.checks.length}<Checks checks={docker.checks} target={label} tool="audit_docker" />{/if}
-    {#each docker.containers as c (c.name)}
+    {#if kept.docker.checks.length}<Checks checks={kept.docker.checks} target={label} tool="audit_docker" />{/if}
+    {#each kept.docker.containers as c (c.name)}
       <div class="card">
         <div class="toolbar-row"><strong>{c.name}</strong><span class="muted mono">{c.image}</span><span class="tag">{c.state}</span>{#if c.compose_project}<span class="tag">{c.compose_project}</span>{/if}</div>
         {#if c.ports.length}<div class="muted mono" style="font-size:12px;margin:4px 0">{c.ports.join(", ")}</div>{/if}

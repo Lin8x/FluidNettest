@@ -1,27 +1,30 @@
 <script lang="ts">
   import { app } from "../state.svelte";
+  import { session } from "../kept.svelte";
   import { uid, SEVERITIES, type FindingRec, type FindingStatus } from "../../core/project";
   import { METRICS, parseVector, rating, score, vectorOf } from "../../core/cvss";
   import Icon from "../components/Icon.svelte";
 
-  let filter = $state<"open" | "all" | FindingStatus>("open");
-  let q = $state("");
-  let selected = $state<string | null>(null);
+  const kept = session(app.projectId, "findings", () => ({
+    filter: "open" as "open" | "all" | FindingStatus,
+    q: "",
+    selected: null as string | null,
+  }));
   const order = ["critical", "high", "medium", "low", "info"];
   const list = $derived(
     app.project.findings
-      .filter((f) => (filter === "all" ? true : f.status === filter))
-      .filter((f) => !q || `${f.title} ${f.target} ${f.detail}`.toLowerCase().includes(q.toLowerCase()))
+      .filter((f) => (kept.filter === "all" ? true : f.status === kept.filter))
+      .filter((f) => !kept.q || `${f.title} ${f.target} ${f.detail}`.toLowerCase().includes(kept.q.toLowerCase()))
       .sort((a, b) => order.indexOf(a.severity) - order.indexOf(b.severity) || b.updated - a.updated),
   );
-  const f = $derived(app.project.findings.find((x) => x.id === selected) ?? null);
+  const f = $derived(app.project.findings.find((x) => x.id === kept.selected) ?? null);
   const cv = $derived(f?.cvss ? parseVector(f.cvss) : null);
 
   function add() {
     const now = Date.now();
     const n: FindingRec = { id: uid(), title: "New finding", severity: "medium", status: "open", target: "", detail: "", fix: "", source: "manual", evidence: [], created: now, updated: now };
     app.project.findings = [n, ...app.project.findings];
-    selected = n.id;
+    kept.selected = n.id;
     app.touch();
   }
   function changed() {
@@ -39,7 +42,7 @@
   async function remove() {
     if (!f || !(await app.confirm(`Delete "${f.title}"?`, "This can't be undone, except by restoring a backup.", "Delete"))) return;
     app.project.findings = app.project.findings.filter((x) => x.id !== f!.id);
-    selected = null;
+    kept.selected = null;
     app.touch();
   }
 </script>
@@ -48,14 +51,14 @@
   <div class="toolbar-row"><h1>Findings</h1><span class="grow"></span><button class="btn primary" onclick={add}><Icon name="plus" size={15} /> New finding</button></div>
   <div class="toolbar-row">
     <div class="segmented">
-      {#each [["open", "Open"], ["fixed", "Fixed"], ["accepted", "Accepted"], ["false-positive", "False positive"], ["all", "All"]] as [v, l]}<button class:on={filter === v} onclick={() => (filter = v as typeof filter)}>{l}</button>{/each}
+      {#each [["open", "Open"], ["fixed", "Fixed"], ["accepted", "Accepted"], ["false-positive", "False positive"], ["all", "All"]] as [v, l]}<button class:on={kept.filter === v} onclick={() => (kept.filter = v as typeof kept.filter)}>{l}</button>{/each}
     </div>
-    <input class="field grow" placeholder="Search findings" bind:value={q} aria-label="Search findings" />
+    <input class="field grow" placeholder="Search findings" bind:value={kept.q} aria-label="Search findings" />
   </div>
   <div class="split">
     <div class="items">
       {#each list as x (x.id)}
-        <button class="item" class:sel={x.id === selected} onclick={() => (selected = x.id)}>
+        <button class="item" class:sel={x.id === kept.selected} onclick={() => (kept.selected = x.id)}>
           <span class="badge sev-{x.severity}">{x.severity}</span>
           <span class="t"><strong>{x.title}</strong><span class="muted">{x.target}</span></span>
         </button>

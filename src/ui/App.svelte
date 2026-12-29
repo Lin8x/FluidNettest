@@ -222,13 +222,19 @@
     }
   }
 
+  // Each tab remembers the screen you had open in it. Tapping the tab you're on goes to its start.
+  const places = new Map<string, { view: View; tool: string | null; device: string | null }>();
+  $effect(() => {
+    if (inProject(app.view)) places.set(`${app.projectId}/${section}`, { view: app.view, tool: app.tool, device: app.deviceId });
+  });
   function go(v: View) {
-    app.go(v);
+    const was = section === SECTION_OF[v] ? undefined : places.get(`${app.projectId}/${SECTION_OF[v]}`);
+    if (was) app.go(was.view, { tool: was.tool ?? undefined, device: was.device ?? undefined });
+    else app.go(v);
   }
 
   function answerConfirm(v: boolean) {
-    app.confirmBox?.resolve(v);
-    app.confirmBox = null;
+    app.answer(v);
   }
   function answerPrompt(v: string | null) {
     app.promptBox?.resolve(v);
@@ -288,7 +294,7 @@
     </header>
     <main class="content scroll" bind:this={scroller}>
       <!-- One screen's bug shows an error here instead of freezing the whole app. -->
-      {#key app.view}
+      {#key `${app.view} ${app.projectId} ${app.view === "device" ? app.deviceId : ""}`}
       <svelte:boundary onerror={(e) => logger.error("screen failed", { view: app.view, message: String(e) })}>
       {#if !app.loaded}
         <p class="muted pad">{t("app.opening")}</p>

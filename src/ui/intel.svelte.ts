@@ -15,6 +15,8 @@ export interface Step {
 }
 export interface Run {
   id: string;
+  /** The project it was started in. */
+  project: string;
   playbook: string;
   title: string;
   steps: Step[];
@@ -55,17 +57,30 @@ class IntelUi {
     return I.ensureIntel(app.project);
   }
 
+  /** Where a playbook works: the project it was started in, even when you open another one. */
+  private get projectId(): string {
+    return this.run && !this.run.done ? this.run.project : app.projectId;
+  }
+  private home: ProjectFile | null = null;
+  private get at(): ProjectFile {
+    const id = this.projectId;
+    const found = app.projects.find((p) => app.idOf(p) === id);
+    // Deleted meanwhile: finish on the copy that is gone, never in another project.
+    if (found || !this.home || id === app.projectId) this.home = found ?? app.project;
+    return I.ensureIntel(this.home);
+  }
+
   open(id: string | null) {
     this.sel = id;
   }
 
   /** Checks the gate, logs a refusal, and turns an outside-scope target into a lead. */
   private allowed(r: I.Request, collector: string, step: Step): boolean {
-    const d = I.gate(this.p, r);
+    const d = I.gate(this.at, r);
     if (!d.allowed) {
       step.state = "skip";
       step.note = d.reason;
-      I.log(this.p, collector, r.target || r.person || "", d.reason, false);
+      I.log(this.at, collector, r.target || r.person || "", d.reason, false);
     }
     return d.allowed;
   }
@@ -76,17 +91,17 @@ class IntelUi {
     return this.run!.steps[this.run!.steps.length - 1];
   }
 
-  private async source(collector: string, name: string, url: string, mode: I.Mode, answer: unknown) {
-    return I.addSource(this.p, { name, url, collector, mode, grade: I.gradeFor(collector), copy: typeof answer === "string" ? answer : JSON.stringify(answer, null, 1) });
+  private async source(collector: string, name: string, url: string, mode: I.Mode, answer: unknown, p = this.at) {
+    return I.addSource(p, { name, url, collector, mode, grade: I.gradeFor(collector), copy: typeof answer === "string" ? answer : JSON.stringify(answer, null, 1) });
   }
 
   async start(playbook: (typeof PLAYBOOKS)[number]["id"]) {
     if (this.run && !this.run.done) return;
     const pb = PLAYBOOKS.find((x) => x.id === playbook)!;
-    this.run = { id: uid(), playbook, title: pb.title, steps: [], done: false };
-    const root = I.rootDomain(this.p);
+    this.run = { id: uid(), project: app.projectId, playbook, title: pb.title, steps: [], done: false };
+    const root = I.rootDomain(this.at);
     try {
-      if (!this.p.intelRoe) {
+      if (!this.at.intelRoe) {
         const s = this.step("Rules of engagement");
         s.state = "skip";
         s.note = "Set the rules of engagement for Intel first.";
@@ -98,22 +113,22 @@ class IntelUi {
       else if (playbook === "people") await this.people(root);
       else await this.exposure(root);
     } finally {
+      I.log(this.at, `Playbook: ${pb.title}`, root, `${this.run.steps.filter((s) => s.state === "done").length} ran, ${this.run.steps.filter((s) => s.state === "skip").length} skipped`);
+      app.edit(this.run.project, () => {});
       this.run.done = true;
-      I.log(this.p, `Playbook: ${pb.title}`, root, `${this.run.steps.filter((s) => s.state === "done").length} ran, ${this.run.steps.filter((s) => s.state === "skip").length} skipped`);
-      app.touch();
     }
   }
 
   private async footprint(root: string) {
-    const org = I.orgEntity(this.p, await this.source("Project", "The project's client and scope", "", "manual", { client: this.p.client || this.p.name, scope: this.p.scope }));
+    const org = I.orgEntity(this.at, await this.source("Project", "The project's client and scope", "", "manual", { client: this.at.client || this.at.name, scope: this.at.scope }));
     // DNS
     let s = this.step(`DNS records for ${root}`);
     if (this.allowed({ mode: "passive", category: "infrastructure", target: root }, "DNS", s)) {
-      const r = await app.run<{ type: string; records: { type: string; data: string }[] }[]>("dns", { name: root, types: ["A", "AAAA", "MX", "TXT", "NS", "CAA"] }, [root], (x) => `${x.reduce((n, a) => n + a.records.length, 0)} records`);
+      const r = await app.run<{ type: string; records: { type: string; data: string }[] }[]>("dns", { name: root, types: ["A", "AAAA", "MX", "TXT", "NS", "CAA"] }, [root], (x) => `${x.reduce((n, a) => n + a.records.length, 0)} records`, this.projectId);
       if (r) {
         const src = await this.source("DNS", `DNS records for ${root}`, `dns://${root}`, "passive", r);
-        const d = I.upsert(this.p, "domain", root, src, [], { sub: "Main domain" });
-        I.link(this.p, org, d, "owns", src, { verified: false });
+        const d = I.upsert(this.at, "domain", root, src, [], { sub: "Main domain" });
+        I.link(this.at, org, d, "owns", src, { verified: false });
         const recs = r.flatMap((a) => a.records);
         for (const rec of recs) {
           if (rec.type === "MX") d.facts.push({ key: "MX", value: rec.data, source: src.id });
@@ -121,12 +136,12 @@ class IntelUi {
             d.facts.push({ key: "TXT", value: rec.data.slice(0, 300), source: src.id });
             if (/v=DMARC1|v=spf1/i.test(rec.data)) continue;
             const vendor = /^"?([a-z0-9-]+)-(?:site-)?verif(?:y|ication)=/i.exec(rec.data)?.[1];
-            if (vendor) I.link(this.p, d, I.upsert(this.p, "org", vendor, src, [["Seen as", `Verification record on ${root}`]], { verified: false, sub: "Service the domain verified for" }), "verified for", src, { verified: false });
+            if (vendor) I.link(this.at, d, I.upsert(this.at, "org", vendor, src, [["Seen as", `Verification record on ${root}`]], { verified: false, sub: "Service the domain verified for" }), "verified for", src, { verified: false });
           }
           if (rec.type === "A" || rec.type === "AAAA") await this.address(rec.data, root, d, src);
         }
-        if (recs.some((x) => x.type === "MX" && /outlook|protection\.outlook/i.test(x.data))) I.link(this.p, d, I.upsert(this.p, "tech", "Microsoft 365", src, [["Seen as", "MX record"]]), "mail", src);
-        if (recs.some((x) => x.type === "MX" && /google|googlemail/i.test(x.data))) I.link(this.p, d, I.upsert(this.p, "tech", "Google Workspace", src, [["Seen as", "MX record"]]), "mail", src);
+        if (recs.some((x) => x.type === "MX" && /outlook|protection\.outlook/i.test(x.data))) I.link(this.at, d, I.upsert(this.at, "tech", "Microsoft 365", src, [["Seen as", "MX record"]]), "mail", src);
+        if (recs.some((x) => x.type === "MX" && /google|googlemail/i.test(x.data))) I.link(this.at, d, I.upsert(this.at, "tech", "Google Workspace", src, [["Seen as", "MX record"]]), "mail", src);
         s.state = "done";
         s.note = `${recs.length} records`;
       } else this.fail(s);
@@ -135,10 +150,10 @@ class IntelUi {
     s = this.step("Certificate transparency");
     let names: string[] = [];
     if (this.allowed({ mode: "passive", category: "infrastructure", target: root }, "Certificate transparency", s)) {
-      const r = await app.run<I.CtResult>("intel_ct", { q: root }, [], (x) => `${x.names.length} names`);
+      const r = await app.run<I.CtResult>("intel_ct", { q: root }, [], (x) => `${x.names.length} names`, this.projectId);
       if (r) {
         const src = await this.source("Certificate transparency", `Certificate logs for ${root}`, `crt.sh %.${root}`, "passive", r);
-        I.addCt(this.p, r, src);
+        I.addCt(this.at, r, src);
         names = r.names.filter((n) => n !== root);
         s.state = "done";
         s.note = `${r.names.length} names, ${r.related.length} other domains on the same certificates`;
@@ -152,10 +167,10 @@ class IntelUi {
     // RDAP
     s = this.step(`RDAP for ${root}`);
     if (this.allowed({ mode: "passive", category: "infrastructure", target: root }, "RDAP", s)) {
-      const r = await app.run<{ entities: [string, string][]; events: [string, string][]; handle: string }>("rdap", { q: root }, [], () => "Registration data");
+      const r = await app.run<{ entities: [string, string][]; events: [string, string][]; handle: string }>("rdap", { q: root }, [], () => "Registration data", this.projectId);
       if (r) {
         const src = await this.source("RDAP", `RDAP record for ${root}`, `rdap: domain/${root}`, "passive", r);
-        const d = I.upsert(this.p, "domain", root, src);
+        const d = I.upsert(this.at, "domain", root, src);
         for (const [role, name] of r.entities ?? []) if (name) d.facts.push({ key: `Contact (${role})`, value: name, source: src.id });
         for (const [ev, at] of r.events ?? []) if (/registration/i.test(ev) && at) d.first = at.slice(0, 7) < d.first ? at.slice(0, 7) : d.first;
         s.state = "done";
@@ -166,13 +181,13 @@ class IntelUi {
     for (const n of names.slice(0, 15)) {
       s = this.step(`Addresses of ${n}`);
       if (!this.allowed({ mode: "passive", category: "infrastructure", target: n }, "DNS", s)) continue;
-      const r = await app.run<{ records: { type: string; data: string }[] }[]>("dns", { name: n, types: ["A", "AAAA"] }, [n], () => "Addresses");
+      const r = await app.run<{ records: { type: string; data: string }[] }[]>("dns", { name: n, types: ["A", "AAAA"] }, [n], () => "Addresses", this.projectId);
       if (!r) {
         this.fail(s);
         continue;
       }
       const src = await this.source("DNS", `Addresses of ${n}`, `dns://${n}`, "passive", r);
-      const d = I.upsert(this.p, "domain", n, src);
+      const d = I.upsert(this.at, "domain", n, src);
       const ips = r.flatMap((a) => a.records).filter((x) => x.type === "A" || x.type === "AAAA");
       for (const ip of ips) await this.address(ip.data, n, d, src);
       s.state = "done";
@@ -181,13 +196,13 @@ class IntelUi {
   }
 
   private async address(ip: string, via: string, from: I.IntelEntity, src: I.IntelSource) {
-    const e = I.upsert(this.p, "ip", ip, src, [["Name", via]], { via });
-    e.scope = I.scopeOf(this.p, e);
-    I.link(this.p, from, e, "resolves to", src);
+    const e = I.upsert(this.at, "ip", ip, src, [["Name", via]], { via });
+    e.scope = I.scopeOf(this.at, e);
+    I.link(this.at, from, e, "resolves to", src);
     if (e.facts.some((f) => f.key === "Network")) return;
     const s = this.step(`Network of ${ip}`);
     if (!this.allowed({ mode: "passive", category: "infrastructure", target: ip, via }, "RDAP", s)) return;
-    const r = await app.run<{ name: string; range: string; country: string }>("rdap", { q: ip }, [], () => "Network owner");
+    const r = await app.run<{ name: string; range: string; country: string }>("rdap", { q: ip }, [], () => "Network owner", this.projectId);
     if (!r) return this.fail(s);
     const rs = await this.source("RDAP", `RDAP for ${ip}`, `rdap: ip/${ip}`, "passive", r);
     e.facts.push({ key: "Network", value: [r.range, r.name, r.country].filter(Boolean).join(" · "), source: rs.id });
@@ -201,15 +216,15 @@ class IntelUi {
   }
 
   private async people(root: string) {
-    const site = I.findEntity(this.p, "domain", `www.${root}`) ? `www.${root}` : (this.p.intelEntities ?? []).find((e) => e.type === "domain" && e.scope === "in" && /^www\./.test(e.label))?.label ?? root;
+    const site = I.findEntity(this.at, "domain", `www.${root}`) ? `www.${root}` : (this.at.intelEntities ?? []).find((e) => e.type === "domain" && e.scope === "in" && /^www\./.test(e.label))?.label ?? root;
     let s = this.step(`Website crawl: ${site}`);
     let docs: string[] = [];
     if (this.allowed({ mode: "active", category: "organization", target: site }, "Website crawl", s)) {
       const url = `https://${site}/`;
-      const r = await app.run<I.PageFacts[]>("intel_crawl", { url, pages: 20 }, [url], (x) => `${x.length} pages`);
+      const r = await app.run<I.PageFacts[]>("intel_crawl", { url, pages: 20 }, [url], (x) => `${x.length} pages`, this.projectId);
       if (r) {
         const src = await this.source("Website crawl", `Pages of ${site}`, url, "active", r.map((x) => ({ ...x, pages: x.pages.length })));
-        I.addCrawl(this.p, r, src);
+        I.addCrawl(this.at, r, src);
         docs = [...new Set(r.flatMap((x) => x.documents))];
         s.state = "done";
         s.note = `${r.length} pages, ${new Set(r.flatMap((x) => x.emails)).size} addresses, ${docs.length} files`;
@@ -219,18 +234,18 @@ class IntelUi {
       const name = d.split("/").pop() || d;
       s = this.step(`Metadata of ${name}`);
       if (!this.allowed({ mode: "active", category: "organization", target: d }, "Document metadata", s)) continue;
-      const r = await app.run<I.DocMeta>("intel_doc_meta", { url: d }, [d], (x) => x.author || "No author");
+      const r = await app.run<I.DocMeta>("intel_doc_meta", { url: d }, [d], (x) => x.author || "No author", this.projectId);
       if (!r) {
         this.fail(s);
         continue;
       }
       const src = await this.source("Document metadata", `Metadata of ${name}`, d, "active", r);
-      I.addDocMeta(this.p, name, r, src);
+      I.addDocMeta(this.at, name, r, src);
       s.state = "done";
       s.note = [r.author, r.last_modified_by, r.creator].filter(Boolean).join(" · ") || "Nothing in it";
     }
     await this.pattern();
-    for (const e of (this.p.intelEntities ?? []).filter((x) => x.type === "person" && x.scope === "pout")) {
+    for (const e of (this.at.intelEntities ?? []).filter((x) => x.type === "person" && x.scope === "pout")) {
       s = this.step(e.label);
       s.state = "skip";
       s.note = "Not covered by the people rules: name and role only.";
@@ -241,9 +256,9 @@ class IntelUi {
   async pattern() {
     const s = this.step("Email pattern");
     if (!this.allowed({ mode: "passive", category: "staffWork" }, "Email pattern", s)) return;
-    const ents = this.p.intelEntities ?? [];
+    const ents = this.at.intelEntities ?? [];
     const known: { name: string; email: string }[] = [];
-    for (const l of this.p.intelLinks ?? []) {
+    for (const l of this.at.intelLinks ?? []) {
       const a = ents.find((e) => e.id === l.a), b = ents.find((e) => e.id === l.b);
       const [person, mail] = a?.type === "person" && b?.type === "email" ? [a, b] : b?.type === "person" && a?.type === "email" ? [b, a] : [null, null];
       if (person && mail && person.label.includes(" ")) known.push({ name: person.label, email: mail.label });
@@ -254,13 +269,13 @@ class IntelUi {
       s.note = "Link at least one person to their work address first.";
       return;
     }
-    const r = await app.run<{ pattern: { pattern: string; matches: number; of: number; domain: string }; addresses: { name: string; email: string }[] }>("intel_email_pattern", { known, names: people.map((e) => e.label) }, [], (x) => x.pattern.pattern);
+    const r = await app.run<{ pattern: { pattern: string; matches: number; of: number; domain: string }; addresses: { name: string; email: string }[] }>("intel_email_pattern", { known, names: people.map((e) => e.label) }, [], (x) => x.pattern.pattern, this.projectId);
     if (!r) return this.fail(s);
     const src = await this.source("Email pattern", `Address pattern ${r.pattern.pattern}@${r.pattern.domain}`, "", "passive", r);
     for (const a of r.addresses) {
       const person = ents.find((e) => e.type === "person" && e.label === a.name)!;
-      const mail = I.upsert(this.p, "email", a.email, src, [["Inferred from", `Pattern ${r.pattern.pattern}, ${r.pattern.matches} of ${r.pattern.of} known addresses`]], { verified: false, sub: "From the email pattern" });
-      I.link(this.p, person, mail, "probably uses", src, { verified: false });
+      const mail = I.upsert(this.at, "email", a.email, src, [["Inferred from", `Pattern ${r.pattern.pattern}, ${r.pattern.matches} of ${r.pattern.of} known addresses`]], { verified: false, sub: "From the email pattern" });
+      I.link(this.at, person, mail, "probably uses", src, { verified: false });
     }
     s.state = "done";
     s.note = `${r.pattern.pattern}@${r.pattern.domain} (${r.pattern.matches} of ${r.pattern.of}), ${r.addresses.length} addresses inferred`;
@@ -275,10 +290,10 @@ class IntelUi {
       s.note = "Add a Have I Been Pwned API key (the domain must be verified to it).";
       return;
     }
-    const r = await app.run<{ email: string; breaches: string[] }[]>("intel_breach", { q: root, key }, [], (x) => `${x.length} addresses`);
+    const r = await app.run<{ email: string; breaches: string[] }[]>("intel_breach", { q: root, key }, [], (x) => `${x.length} addresses`, this.projectId);
     if (!r) return this.fail(s);
     const src = await this.source("Breach exposure", `Breached addresses at ${root}`, `haveibeenpwned breacheddomain/${root}`, "passive", r);
-    I.addBreaches(this.p, r, src);
+    I.addBreaches(this.at, r, src);
     s.state = "done";
     s.note = `${r.length} address${r.length === 1 ? "" : "es"} in known breaches`;
   }
@@ -290,15 +305,16 @@ class IntelUi {
 
   /** Reads a file someone picked (a document) for its metadata. */
   async fileMeta(file: File) {
-    const r0 = I.gate(this.p, { mode: "manual", category: "organization" });
+    const p = this.p;
+    const r0 = I.gate(p, { mode: "manual", category: "organization" });
     if (!r0.allowed) return app.toast(r0.reason, "error");
     const buf = new Uint8Array(await file.arrayBuffer());
     let bin = "";
     for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
     const r = await app.run<I.DocMeta>("intel_doc_meta", { data: btoa(bin) }, [], (x) => x.author || "No author");
     if (!r) return;
-    const src = await this.source("Document metadata", `Metadata of ${file.name} (file you picked)`, file.name, "manual", r);
-    const e = I.addDocMeta(this.p, file.name, r, src);
+    const src = await this.source("Document metadata", `Metadata of ${file.name} (file you picked)`, file.name, "manual", r, p);
+    const e = I.addDocMeta(p, file.name, r, src);
     this.sel = e.id;
     app.touch();
     app.toast(`Read ${file.name}`, "success");
@@ -306,24 +322,25 @@ class IntelUi {
 
   /** Saves something a person found themselves. */
   async capture(o: { about: string; newType?: I.EntityType; newLabel?: string; url: string; text: string; key: string; grade: string; verified: boolean; fileName?: string; fileText?: string }) {
-    let e = (this.p.intelEntities ?? []).find((x) => x.id === o.about);
+    const p = this.p;
+    let e = (p.intelEntities ?? []).find((x) => x.id === o.about);
     const type = e?.type ?? o.newType ?? "note";
     const person = type === "person" ? (e?.label ?? o.newLabel) : undefined;
     const cat = I.TYPE_INFO[type].category;
-    const d = I.gate(this.p, { mode: "manual", category: cat, person });
+    const d = I.gate(p, { mode: "manual", category: cat, person });
     if (!d.allowed) {
-      I.log(this.p, "Manual capture", e?.label ?? o.newLabel ?? "", d.reason, false);
+      I.log(p, "Manual capture", e?.label ?? o.newLabel ?? "", d.reason, false);
       app.toast(d.reason, "error");
       return false;
     }
     const copy = [o.url, o.text, o.fileName ? `File: ${o.fileName}` : "", o.fileText ?? ""].filter(Boolean).join("\n\n");
-    const src = await I.addSource(this.p, { name: o.url || "Noted by you", url: o.url, collector: "Manual capture", mode: "manual", grade: o.grade, copy });
-    if (!e) e = I.upsert(this.p, type, o.newLabel || "Untitled", src, [], { verified: o.verified });
+    const src = await I.addSource(p, { name: o.url || "Noted by you", url: o.url, collector: "Manual capture", mode: "manual", grade: o.grade, copy });
+    if (!e) e = I.upsert(p, type, o.newLabel || "Untitled", src, [], { verified: o.verified });
     if (o.text) e.facts.push({ key: o.key || "Note", value: o.text.slice(0, 500), source: src.id });
     e.grade = I.bestGrade(e.grade, o.grade);
     e.confidence = Math.max(e.confidence, I.confidenceOf(e.grade));
     if (o.verified) e.verified = true;
-    I.log(this.p, "Manual capture", e.label, `saved, SHA-256 ${src.sha256.slice(0, 8)}…`);
+    I.log(p, "Manual capture", e.label, `saved, SHA-256 ${src.sha256.slice(0, 8)}…`);
     this.sel = e.id;
     app.touch();
     app.toast(`Saved · SHA-256 ${src.sha256.slice(0, 8)}…`, "success");

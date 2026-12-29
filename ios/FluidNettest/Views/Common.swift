@@ -1,8 +1,73 @@
 import SwiftUI
+import UIKit
 
-/// Runs one tool and keeps its result for the screen.
+/// What was typed into a tool and what it found, kept while you're somewhere else in the app.
+/// In memory only.
+final class KeptValues: ObservableObject {
+    static let shared = KeptValues()
+    @Published fileprivate var values: [String: Any] = [:]
+
+    /// Another engagement was opened: nothing from the one before may show up in it.
+    @MainActor
+    static func forget() {
+        shared.values = [:]
+        Runner.kept = [:]
+    }
+}
+
+/// Like `@State`, but the value is still there when you come back to the screen.
+@propertyWrapper
+struct Kept<Value>: DynamicProperty {
+    @ObservedObject private var store = KeptValues.shared
+    private let key: String
+    private let initial: Value
+
+    init(wrappedValue: Value, _ key: String) {
+        self.key = key
+        initial = wrappedValue
+    }
+
+    var wrappedValue: Value {
+        get { store.values[key] as? Value ?? initial }
+        nonmutating set { store.values.updateValue(newValue, forKey: key) }
+    }
+
+    var projectedValue: Binding<Value> {
+        Binding(get: { wrappedValue }, set: { wrappedValue = $0 })
+    }
+}
+
+/// Asks iOS for time to finish when the app goes to the background. iOS gives about half a minute.
+@MainActor
+final class FinishingTime {
+    private var id = UIBackgroundTaskIdentifier.invalid
+
+    init(_ name: String) {
+        id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in
+            MainActor.assumeIsolated { self?.end() }
+        }
+    }
+
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
+    }
+}
+
+/// Runs one tool and keeps its result. The run goes on when you leave the screen.
 @MainActor
 final class Runner: ObservableObject {
+    fileprivate static var kept: [String: Runner] = [:]
+
+    /// The runner of one tool, the same one every time its screen opens.
+    static func of(_ id: String) -> Runner {
+        if let r = kept[id] { return r }
+        let r = Runner()
+        kept[id] = r
+        return r
+    }
+
     @Published var busy = false
     @Published var result: J?
     @Published var error: String?
@@ -10,7 +75,11 @@ final class Runner: ObservableObject {
     func run(_ tool: String, _ args: J, target: String, store: Store, summary: (J) -> String) async {
         busy = true
         error = nil
-        defer { busy = false }
+        let time = FinishingTime(tool)
+        defer {
+            busy = false
+            time.end()
+        }
         do {
             let r = try await Engine.run(tool, args)
             let d = (r as? J) ?? ["value": r]
@@ -37,7 +106,7 @@ struct ToolForm<Inputs: View, Output: View>: View {
     let output: (J) -> Output
 
     @EnvironmentObject private var store: Store
-    @StateObject private var runner = Runner()
+    @ObservedObject private var runner: Runner
     @State private var confirmScope = false
 
     init(_ title: String, tool: String, note: String, canRun: Bool = true, args: @escaping () -> J, targets: @escaping () -> [String],
@@ -51,6 +120,7 @@ struct ToolForm<Inputs: View, Output: View>: View {
         self.summary = summary
         self.inputs = inputs
         self.output = output
+        runner = Runner.of(title)
     }
 
     var body: some View {

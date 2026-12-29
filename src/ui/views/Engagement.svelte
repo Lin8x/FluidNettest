@@ -1,23 +1,28 @@
 <script lang="ts">
   import { app } from "../state.svelte";
+  import { session } from "../kept.svelte";
   import { rules, uid } from "../../core/project";
   import { counts, csv, html, markdown } from "../../core/report";
   import { exportText, openProjectFile, saveProjectFile } from "../platform";
   import Icon from "../components/Icon.svelte";
 
   const p = $derived(app.project);
-  let include = $state("");
-  let exclude = $state("");
-  let lastId = "";
+  const kept = session(app.projectId, "engagement", () => ({
+    include: "",
+    exclude: "",
+    from: "",
+  }));
   $effect(() => {
-    if (app.projectId !== lastId) {
-      lastId = app.projectId;
-      include = (p.scope?.include ?? []).join("\n");
-      exclude = (p.scope?.exclude ?? []).join("\n");
+    // What you typed stays until the scope itself changes (a scan can add to it).
+    const now = JSON.stringify(p.scope ?? {});
+    if (now !== kept.from) {
+      kept.from = now;
+      kept.include = (p.scope?.include ?? []).join("\n");
+      kept.exclude = (p.scope?.exclude ?? []).join("\n");
     }
   });
   function saveScope() {
-    p.scope = { include: rules(include), exclude: rules(exclude) };
+    p.scope = { include: rules(kept.include), exclude: rules(kept.exclude) };
     app.touch();
   }
   async function authorize() {
@@ -50,8 +55,8 @@
   <h2>Scope</h2>
   <p class="muted">Networks and names you're authorized to test, one per line: <span class="mono">192.168.1.0/24</span>, <span class="mono">10.0.0.5</span>, <span class="mono">*.example.com</span>. Active checks outside the scope ask before they run.</p>
   <div class="toolbar-row" style="align-items:stretch">
-    <label class="grow">In scope<textarea class="field mono" rows="5" bind:value={include} onblur={saveScope}></textarea></label>
-    <label class="grow">Excluded<textarea class="field mono" rows="5" bind:value={exclude} onblur={saveScope}></textarea></label>
+    <label class="grow">In scope<textarea class="field mono" rows="5" bind:value={kept.include} onblur={saveScope}></textarea></label>
+    <label class="grow">Excluded<textarea class="field mono" rows="5" bind:value={kept.exclude} onblur={saveScope}></textarea></label>
   </div>
   <div class="card toolbar-row">
     {#if p.authorization}

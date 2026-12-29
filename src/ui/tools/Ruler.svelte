@@ -3,6 +3,7 @@
   // paper, a door), mark its ends, then measure anything on the same flat surface. The iPhone app
   // measures live with the camera (ARKit) instead.
   import { app } from "../state.svelte";
+  import { session } from "../kept.svelte";
   import { newId, type MeasureRec } from "../../core/wifi";
   import Icon from "../components/Icon.svelte";
 
@@ -18,18 +19,20 @@
   type Mode = "distance" | "path" | "area" | "height";
   interface Shape { id: string; mode: Mode; pts: { x: number; y: number }[]; done: boolean }
 
-  let img = $state<{ url: string; w: number; h: number } | null>(null);
-  let refKind = $state("card");
-  let custom = $state(1);
-  let ref = $state<{ x: number; y: number }[]>([]);
-  let mode = $state<Mode>("distance");
-  let shapes = $state<Shape[]>([]);
+  const kept = session(app.projectId, "ruler", () => ({
+    img: null as { url: string; w: number; h: number } | null,
+    refKind: "card",
+    custom: 1,
+    ref: [] as { x: number; y: number }[],
+    mode: "distance" as Mode,
+    shapes: [] as Shape[],
+  }));
   let svg = $state<SVGSVGElement>();
 
-  const refLen = $derived(refKind === "custom" ? Number(custom) || 0 : REFS.find((r) => r[0] === refKind)![2]);
-  const pxPerM = $derived(ref.length === 2 && refLen > 0 ? Math.hypot(ref[1].x - ref[0].x, ref[1].y - ref[0].y) / refLen : 0);
-  const step = $derived(!img ? "photo" : ref.length < 2 ? "ref" : "measure");
-  const r = $derived(img ? Math.max(img.w, img.h) / 140 : 4);
+  const refLen = $derived(kept.refKind === "custom" ? Number(kept.custom) || 0 : REFS.find((r) => r[0] === kept.refKind)![2]);
+  const pxPerM = $derived(kept.ref.length === 2 && refLen > 0 ? Math.hypot(kept.ref[1].x - kept.ref[0].x, kept.ref[1].y - kept.ref[0].y) / refLen : 0);
+  const step = $derived(!kept.img ? "photo" : kept.ref.length < 2 ? "ref" : "measure");
+  const r = $derived(kept.img ? Math.max(kept.img.w, kept.img.h) / 140 : 4);
   const saved = $derived(app.project.measurements ?? []);
 
   async function pick(e: Event) {
@@ -38,9 +41,9 @@
     const url = URL.createObjectURL(f);
     const i = new Image();
     i.onload = () => {
-      img = { url, w: i.naturalWidth, h: i.naturalHeight };
-      ref = [];
-      shapes = [];
+      kept.img = { url, w: i.naturalWidth, h: i.naturalHeight };
+      kept.ref = [];
+      kept.shapes = [];
     };
     i.onerror = () => app.toast("That file isn't an image this device can open.", "error");
     i.src = url;
@@ -55,24 +58,24 @@
     const p = at(e);
     if (!p) return;
     if (step === "ref") {
-      ref = ref.length >= 2 ? [p] : [...ref, p];
+      kept.ref = kept.ref.length >= 2 ? [p] : [...kept.ref, p];
       return;
     }
-    const cur = shapes[shapes.length - 1];
+    const cur = kept.shapes[kept.shapes.length - 1];
     if (!cur || cur.done) {
-      shapes = [...shapes, { id: newId(), mode, pts: [p], done: false }];
+      kept.shapes = [...kept.shapes, { id: newId(), mode: kept.mode, pts: [p], done: false }];
       return;
     }
     cur.pts.push(p);
     if ((cur.mode === "distance" || cur.mode === "height") && cur.pts.length === 2) cur.done = true;
-    shapes = [...shapes];
+    kept.shapes = [...kept.shapes];
   }
   function finish() {
-    const cur = shapes[shapes.length - 1];
+    const cur = kept.shapes[kept.shapes.length - 1];
     if (!cur || cur.done) return;
-    if (cur.pts.length < (cur.mode === "area" ? 3 : 2)) shapes = shapes.slice(0, -1);
+    if (cur.pts.length < (cur.mode === "area" ? 3 : 2)) kept.shapes = kept.shapes.slice(0, -1);
     else cur.done = true;
-    shapes = [...shapes];
+    kept.shapes = [...kept.shapes];
   }
   const len = (pts: { x: number; y: number }[], closed = false) => {
     let s = 0;
@@ -104,30 +107,30 @@
 <p class="muted">Measure distances, heights, paths and room areas from a photo. Put something of known size in the shot, on the same wall or floor as what you measure, and take the photo straight on. On iPhone, the app measures live with the camera instead.</p>
 
 <div class="toolbar-row">
-  <label class="btn primary"><Icon name="camera" size={16} /> {img ? "Another photo" : "Take or pick a photo"}<input type="file" accept="image/*" capture="environment" hidden onchange={pick} /></label>
-  {#if img}
-    <select class="field" bind:value={refKind} aria-label="Reference" onchange={() => (ref = [])}>{#each REFS as [id, label] (id)}<option value={id}>{label}</option>{/each}</select>
-    {#if refKind === "custom"}<label class="muted">Length (m) <input class="field" type="number" min="0.01" step="0.01" style="width:90px" bind:value={custom} /></label>{/if}
+  <label class="btn primary"><Icon name="camera" size={16} /> {kept.img ? "Another photo" : "Take or pick a photo"}<input type="file" accept="image/*" capture="environment" hidden onchange={pick} /></label>
+  {#if kept.img}
+    <select class="field" bind:value={kept.refKind} aria-label="Reference" onchange={() => (kept.ref = [])}>{#each REFS as [id, label] (id)}<option value={id}>{label}</option>{/each}</select>
+    {#if kept.refKind === "custom"}<label class="muted">Length (m) <input class="field" type="number" min="0.01" step="0.01" style="width:90px" bind:value={kept.custom} /></label>{/if}
   {/if}
 </div>
-{#if img}
+{#if kept.img}
   {#if step === "measure"}
     <div class="toolbar-row">
       <div class="segmented" role="tablist" aria-label="Measure">
         {#each [["distance", "ruler", "Distance"], ["height", "height", "Height"], ["path", "path", "Path"], ["area", "area", "Room"]] as [id, icon, label] (id)}
-          <button role="tab" aria-selected={mode === id} class:on={mode === id} onclick={() => { finish(); mode = id as Mode; }}><Icon name={icon} size={14} /> {label}</button>
+          <button role="tab" aria-selected={kept.mode === id} class:on={kept.mode === id} onclick={() => { finish(); kept.mode = id as Mode; }}><Icon name={icon} size={14} /> {label}</button>
         {/each}
       </div>
-      {#if shapes.length && !shapes[shapes.length - 1].done}<button class="btn sm" onclick={finish}>Done</button>{/if}
-      <button class="btn sm" onclick={() => (ref = [])}>Mark the reference again</button>
+      {#if kept.shapes.length && !kept.shapes[kept.shapes.length - 1].done}<button class="btn sm" onclick={finish}>Done</button>{/if}
+      <button class="btn sm" onclick={() => (kept.ref = [])}>Mark the reference again</button>
     </div>
   {/if}
-  <p class="hint">{step === "ref" ? `Tap both ends of the ${REFS.find((x) => x[0] === refKind)![1].split(",")[0].toLowerCase()}.` : mode === "path" || mode === "area" ? "Tap each corner, then Done." : "Tap both ends."}</p>
+  <p class="hint">{step === "ref" ? `Tap both ends of the ${REFS.find((x) => x[0] === kept.refKind)![1].split(",")[0].toLowerCase()}.` : kept.mode === "path" || kept.mode === "area" ? "Tap each corner, then Done." : "Tap both ends."}</p>
   <div class="photo">
-    <svg bind:this={svg} viewBox="0 0 {img.w} {img.h}" onpointerup={tap} role="application" aria-label="Photo to measure">
-      <image href={img.url} x="0" y="0" width={img.w} height={img.h} />
-      {#if ref.length}<polyline points={ref.map((p) => `${p.x},${p.y}`).join(" ")} class="ref" stroke-width={r * 0.6} />{#each ref as p, i (i)}<circle cx={p.x} cy={p.y} r={r} class="refpt" />{/each}{/if}
-      {#each shapes as s (s.id)}
+    <svg bind:this={svg} viewBox="0 0 {kept.img.w} {kept.img.h}" onpointerup={tap} role="application" aria-label="Photo to measure">
+      <image href={kept.img.url} x="0" y="0" width={kept.img.w} height={kept.img.h} />
+      {#if kept.ref.length}<polyline points={kept.ref.map((p) => `${p.x},${p.y}`).join(" ")} class="ref" stroke-width={r * 0.6} />{#each kept.ref as p, i (i)}<circle cx={p.x} cy={p.y} r={r} class="refpt" />{/each}{/if}
+      {#each kept.shapes as s (s.id)}
         {#if s.mode === "area" && s.pts.length > 2}<polygon points={s.pts.map((p) => `${p.x},${p.y}`).join(" ")} class="area" stroke-width={r * 0.5} />{:else}<polyline points={s.pts.map((p) => `${p.x},${p.y}`).join(" ")} class="line" stroke-width={r * 0.5} />{/if}
         {#each s.pts as p, i (i)}<circle cx={p.x} cy={p.y} r={r * 0.8} class="pt" />{/each}
         {#if s.pts.length > 1 && pxPerM}
@@ -137,10 +140,10 @@
       {/each}
     </svg>
   </div>
-  {#if shapes.some((s) => s.done)}
+  {#if kept.shapes.some((s) => s.done)}
     <div class="card flush">
-      {#each shapes.filter((s) => s.done) as s (s.id)}
-        <div class="list-row"><Icon name={s.mode === "area" ? "area" : s.mode === "path" ? "path" : s.mode === "height" ? "height" : "ruler"} size={16} /><span class="grow">{show(s)}</span><button class="btn sm" onclick={() => save(s)}>Save</button><button class="btn sm" aria-label="Remove" onclick={() => (shapes = shapes.filter((x) => x.id !== s.id))}><Icon name="close" size={14} /></button></div>
+      {#each kept.shapes.filter((s) => s.done) as s (s.id)}
+        <div class="list-row"><Icon name={s.mode === "area" ? "area" : s.mode === "path" ? "path" : s.mode === "height" ? "height" : "ruler"} size={16} /><span class="grow">{show(s)}</span><button class="btn sm" onclick={() => save(s)}>Save</button><button class="btn sm" aria-label="Remove" onclick={() => (kept.shapes = kept.shapes.filter((x) => x.id !== s.id))}><Icon name="close" size={14} /></button></div>
       {/each}
     </div>
     <p class="muted small">Accuracy is a few percent when the reference and what you measure are on the same flat surface, facing the camera.</p>

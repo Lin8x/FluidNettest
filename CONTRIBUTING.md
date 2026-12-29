@@ -24,6 +24,8 @@ Before opening a pull request, run `npm run fnt -- check` and add a line to
   encrypted workspace and the updater.
 - **UI (`src/ui`)**: Svelte 5. `state.svelte.ts` owns the engagements, navigation and running
   tools (with the scope check); views are in `views/`, tool screens in `tools/`.
+  Screens are taken down when you switch away, so inputs, progress and results go in a
+  `session()` from `kept.svelte.ts` instead of `$state` (on iPhone: `@Kept` instead of `@State`).
 - **Core (`src/core`)**: the engagement file format, CVSS, reports, and where a tool runs
   (native, Agent or browser).
 - **Sync and backups (`src/sync`, `src/backup`)**: end-to-end encrypted sync and backups.

@@ -4,6 +4,7 @@
   // list, alerts that each open their page and offer an action, and recent activity.
   import { onMount } from "svelte";
   import { app } from "../state.svelte";
+  import { session } from "../kept.svelte";
   import { where } from "../../core/api";
   import { sync } from "../../sync/client.svelte";
   import { counts } from "../../core/report";
@@ -25,13 +26,15 @@
   const c = $derived(counts(p.findings));
   const openCount = $derived(c.critical + c.high + c.medium + c.low);
   const scope = $derived(p.scope?.include ?? []);
-  let filter = $state("");
-  let adding = $state(false);
-  let addr = $state("");
+  const kept = session(app.projectId, "overview", () => ({
+    filter: "",
+    adding: false,
+    addr: "",
+  }));
   let naming = $state<{ id: string; known?: boolean } | null>(null);
 
   const shown = $derived(
-    devices.filter((d) => !filter || [d.ip, d.label, d.hostname, d.vendor, d.kind, d.mac, d.note].join(" ").toLowerCase().includes(filter.toLowerCase())),
+    devices.filter((d) => !kept.filter || [d.ip, d.label, d.hostname, d.vendor, d.kind, d.mac, d.note].join(" ").toLowerCase().includes(kept.filter.toLowerCase())),
   );
   const risky = (d: DeviceRec) => (d.ports ?? []).filter((x) => RISKY[x]);
 
@@ -91,15 +94,15 @@
   }
 
   function add() {
-    const a = addr.trim();
+    const a = kept.addr.trim();
     if (!a) return;
     const r = addDevice(p.devices ?? [], a);
     if (!r.existed) {
       p.devices = r.devices;
       app.touch();
     }
-    adding = false;
-    addr = "";
+    kept.adding = false;
+    kept.addr = "";
     openDevice(r.device.id);
   }
 
@@ -185,8 +188,8 @@
   <div class="sec-head">
     <h2>Devices and logins {#if devices.length}<span class="muted">{devices.length}</span>{/if}</h2>
     <span class="inline">
-      {#if devices.length > 8}<input class="field filter" placeholder="Filter" bind:value={filter} aria-label="Filter devices" />{/if}
-      <button class="btn sm plain" onclick={() => (adding = true)}><Icon name="plus" size={15} /> Add</button>
+      {#if devices.length > 8}<input class="field filter" placeholder="Filter" bind:value={kept.filter} aria-label="Filter devices" />{/if}
+      <button class="btn sm plain" onclick={() => (kept.adding = true)}><Icon name="plus" size={15} /> Add</button>
     </span>
   </div>
   {#if devices.length}
@@ -254,16 +257,16 @@
   {/if}
 </div>
 
-{#if adding}
-  <div class="sheet-scrim" role="presentation" onclick={() => (adding = false)}>
+{#if kept.adding}
+  <div class="sheet-scrim" role="presentation" onclick={() => (kept.adding = false)}>
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <form class="sheet card" aria-labelledby="ad-t" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === "Escape" && (adding = false)} onsubmit={(e) => { e.preventDefault(); add(); }}>
+    <form class="sheet card" aria-labelledby="ad-t" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === "Escape" && (kept.adding = false)} onsubmit={(e) => { e.preventDefault(); add(); }}>
       <h2 id="ad-t">Add a device</h2>
       <label>IP address or hostname
-        <input class="field" use:focusOnMount bind:value={addr} placeholder="192.168.1.20 or vps.example.net" autocapitalize="off" spellcheck="false" />
+        <input class="field" use:focusOnMount bind:value={kept.addr} placeholder="192.168.1.20 or vps.example.net" autocapitalize="off" spellcheck="false" />
       </label>
       <span class="muted small">For a server or a device a scan can't see. You can name it and add a login on the next screen.</span>
-      <div class="actions"><button type="button" class="btn" onclick={() => (adding = false)}>Cancel</button><button class="btn primary" disabled={!addr.trim()}>Add</button></div>
+      <div class="actions"><button type="button" class="btn" onclick={() => (kept.adding = false)}>Cancel</button><button class="btn primary" disabled={!kept.addr.trim()}>Add</button></div>
     </form>
   </div>
 {/if}
