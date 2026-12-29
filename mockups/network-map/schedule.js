@@ -3,8 +3,8 @@
 
 /** id, name, icon, what it does, which tools' results it renews. */
 const JOBS = [
-  ["Network", [["devices", "Find devices", "network", "New, changed and missing devices", ["devices"]], ["scan", "Port scan", "radar", "What each device leaves open", ["scan"]], ["wifi", "Wi‑Fi survey", "wifi", "Networks, access points and channels", ["wifi"]], ["trace", "Traceroute", "route", "The path out to the internet", ["trace"]], ["traffic", "Unusual traffic", "packet", "Captures and checks traffic", ["capture"]]]],
-  ["Problems", [["recheck", "Check findings again", "warning", "Tests open findings, and asks you to confirm the ones that look fixed", []], ["cve", "Vulnerability check", "bug", "Compares versions with newly known weaknesses", ["cve"]], ["web", "Websites and certificates", "lock", "Security settings and expiry dates", ["web", "tls"]], ["domain", "Domain and email", "envelope", "DNS records and email protection", ["domain", "dns"]], ["signin", "Default passwords and server audit", "terminal", "Signs in to devices", ["defcreds", "audit"]]]],
+  ["Network", [["devices", "Find devices", "network", "New, changed and missing devices", ["devices"]], ["scan", "Port scan", "radar", "What each device leaves open", ["scan"]], ["wifi", "Wi‑Fi survey", "wifi", "Networks, access points and channels", ["wifi"]], ["trace", "Traceroute", "route", "The path out to the internet", ["trace"]], ["ping", "Ping", "bolt", "Which devices and sites are up, and how fast", []], ["chan", "Channel advisor", "wifi", "Crowded Wi‑Fi channels and what to change", []], ["bt", "Bluetooth scanner", "bluetooth", "Nearby devices and unknown trackers", []], ["speed", "Speed test", "speed", "Speed between this device and your Agent", []], ["traffic", "Unusual traffic", "packet", "Captures and checks traffic", ["capture"]]]],
+  ["Problems", [["recheck", "Check findings again", "warning", "Tests open findings, and asks you to confirm the ones that look fixed", []], ["cve", "Vulnerability check", "bug", "Compares versions with newly known weaknesses", ["cve"]], ["web", "Websites and certificates", "lock", "Security settings and expiry dates", ["web", "tls"]], ["domain", "Domain and email", "envelope", "DNS records and email protection", ["domain", "dns"]], ["leak", "VPN and DNS leak test", "shield", "Whether traffic gets around the VPN", []], ["signin", "Default passwords and server audit", "terminal", "Signs in to devices", ["defcreds", "audit"]]]],
   ["Public information", [["social", "Social and online accounts", "account", "New pages, profiles and look-alikes", ["social"]], ["people", "Staff and roles", "person", "Team pages, work email and documents", ["collect", "docs"]], ["footprint", "Domain footprint", "globe", "New names, certificates and registrations", ["recon", "rdap"]], ["exposure", "Known breaches", "shield", "Work addresses in new breaches", ["breach"]]]],
   ["Report", [["report", "Make a new report", "doc", "Saves a fresh PDF in this project", []]]],
 ];
@@ -12,6 +12,8 @@ const ALLJOBS = JOBS.flatMap(([, js]) => js);
 /** These never start just because everything else does. */
 const SOLO = { signin: "Not included in Everything, because it signs in to devices", report: "Not included in Everything" };
 const BASE = { mode: "daily", at: "02:00", days: [1, 2, 3, 4, 5], mins: 10, where: "agent", tell: "all" };
+/** These look at what is around a device or between it and the Agent, so they always run on the device itself. */
+const NEAR = ["wifi", "chan", "bt", "speed", "leak"];
 const DAYN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 const sch = (id) => D.sch?.[id] || (id === "traffic" && D.sched ? { ...D.sched, use: D.sched.on ? "own" : "" } : {});
@@ -25,6 +27,7 @@ function useOf(id) {
 }
 function rule(id) {
   const c = useOf(id) === "all" ? { ...BASE, ...sch("*") } : { ...BASE, ...(id === "traffic" ? { mode: "hourly", at: "09:00" } : {}), ...(id === "report" ? { mode: "monthly", at: "08:00" } : {}), ...sch(id) };
+  if (NEAR.includes(id)) c.where = "here";
   return c;
 }
 function schedText(c, id) {
@@ -51,7 +54,7 @@ function schedFields(id) {
   return `<div class="sgrid">${sel("mode", "How often", [...(tr ? [["always", "All the time"]] : []), ["hourly", "Every hour"], ["daily", "Every day"], ["weekly", "On chosen days"], ["monthly", "Every month"]])}
       ${["daily", "weekly", "monthly"].includes(c.mode) ? `<label><span class="lbl">Start at</span><input class="field" type="time" data-ts="at" data-job="${id}" id="ts-${id}-at" value="${c.at}"></label>` : ""}
       ${tr && c.mode !== "always" ? sel("mins", "Capture for", [[5, "5 minutes"], [10, "10 minutes"], [30, "30 minutes"], [60, "1 hour"]].filter(([v]) => c.mode !== "hourly" || v < 60)) : ""}
-      ${sel("where", "Run on", [["agent", "Your Agent"], ["here", "This device"]])}
+      ${NEAR.includes(id) ? "" : sel("where", "Run on", [["agent", "Your Agent"], ["here", "This device"]])}
       ${sel("tell", "Tell me about", id === "report" ? [["all", "Every new report"], ["none", "Nothing"]] : [["all", tr ? "Every new sign" : "All changes"], ["high", tr ? "Serious ones only" : "New problems only"], ["none", "Nothing"]])}</div>
     ${c.mode === "weekly" ? `<div class="chips" role="group" aria-label="Days">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<button class="chip ${c.days.includes(d) ? "on" : ""}" aria-pressed="${c.days.includes(d)}" data-act="schDay" data-id="${id}" data-v="${d}">${DAYN[d].slice(0, 3)}</button>`).join("")}</div>` : ""}
     <p class="muted small">${c.where === "agent" ? "Your Agent keeps going while this device is off." : "Runs while FluidNettest is open. A run missed while it was closed starts when you open it again."}${tr ? " It keeps only the packets behind a sign." : ""}</p>`;
@@ -70,10 +73,11 @@ function schedPage() {
   const on = running(), next = on.map(([id, l]) => [nextRun(rule(id)), l]).sort((a, b) => a[0][0] - b[0][0])[0];
   const row = ([id, l, i, d]) => { const u = useOf(id), open = S.schOpen === id;
     return `<div class="jrow" id="job-${id}"><div class="jhead"><button class="jmain" aria-expanded="${open}" data-act="schOpen" data-id="${id}"><span class="ticon">${ic(i)}</span><span class="txt"><strong>${l}</strong><span class="sub">${jobSub(id) || d}</span></span>${ic(open ? "chevronDown" : "chevronRight")}</button><input class="switch" type="checkbox" aria-label="${l} on a schedule" data-ts="on" data-job="${id}" id="ts-${id}-on" ${u !== "off" ? "checked" : ""}></div>
-      ${open ? `<div class="jbody"><p class="muted small">${d}.${SOLO[id] ? ` ${SOLO[id]}.` : ""}</p>${jobBody(id)}<div class="row-btns"><button class="btn sm" data-act="schNow" data-id="${id}">${ic("play")} Run now</button></div></div>` : ""}</div>`; };
+      ${open ? `<div class="jbody"><p class="muted small">${d}.${SOLO[id] ? ` ${SOLO[id]}.` : ""}</p>${useOf(id) === "all" && NEAR.includes(id) ? `<p class="muted small">Runs on this device, while FluidNettest is open.</p>` : ""}${jobBody(id)}<div class="row-btns"><button class="btn sm" data-act="schNow" data-id="${id}">${ic("play")} Run now</button></div></div>` : ""}</div>`; };
   return fullPage("Schedules", `<div class="titles"><h1>${on.length ? `${on.length} running by ${on.length > 1 ? "themselves" : "itself"}` : "Nothing is scheduled"}</h1><span class="muted">${next ? `${next[0][1] === "Running now" ? "Running now" : next[0][1]}: ${next[1]}` : "Turn on everything at once, or only what you want."}</span></div>
     <div class="card sched">${schedSwitch("*", "Keep everything up to date", allOn() ? jobSub("*") : "One schedule for every tool below")}${allOn() ? schedFields("*") : ""}</div>
     ${JOBS.map(([g, js]) => `<div class="jgrp"><h2>${g}</h2><div class="card flush">${js.map(row).join("")}</div></div>`).join("")}
+    <p class="muted small">Not here: tools you use by hand, such as the ruler, NFC reader, calculator, HTTP request and Wake-on-LAN.</p>
     <div class="card note info">${ic("info")}<div><strong>What happens after each run</strong><div class="muted small">New results go to Everything, the Map, the Timeline and Findings. What you changed or placed yourself stays. Runs only happen on this client's network, follow your Collect rules, and stop on 31 Jan 2027, when the client's permission ends.</div></div></div>`);
 }
 /** Saves part of a job's rule as one undo step. */
