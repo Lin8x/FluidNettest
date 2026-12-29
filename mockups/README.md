@@ -16,6 +16,7 @@ stale, trust the real app instead, then update the mockup or mark it superseded.
 | [intel](intel/) | Intel: OSINT and intelligence workspace (graph, entities, collectors gated by scope and rules of engagement, timeline, analysis) | approved | 2026-12-18 | [Open](https://claude.ai/artifact/CV6RFNT1AmDkiiJjkUWbwQ) |
 | [wifi](wifi/) | Wi‑Fi tab: nearby networks with recognized routers, survey heatmaps, predictive planning, issues and reports; AR ruler in Tools | approved | 2026-12-22 | [Open](https://claude.ai/artifact/NF9RJUrTBbH9FjFL6iBqCo) |
 | [app-icon](app-icon/) | App icon concepts to pick from, the App icon setting, colored section tiles, device avatars and empty states; the Scope radar is the icon | approved | 2026-12-24 (Draft 3) | [Open](https://claude.ai/artifact/A38azXP4A7FCxw7MKAikWL) |
+| [network-map](network-map/) | Everything (what every tool found, one record per item) and Map (network diagram made from it, editable), both in Intel; Overview card | draft | | [Open](https://claude.ai/artifact/5y7EiG9U9qhuJ6itXzhgTB) |
 
 ## How it works
 

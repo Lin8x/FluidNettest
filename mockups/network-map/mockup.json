@@ -1,0 +1,26 @@
+{
+  "name": "network-map",
+  "title": "Everything and Map: one page with what every tool found, and a network map made from it",
+  "artifact": "https://claude.ai/artifact/5y7EiG9U9qhuJ6itXzhgTB",
+  "status": "draft",
+  "approved": null,
+  "app_version": "0.8.0",
+  "commit": null,
+  "sources": [],
+  "screens": [
+    "Intel, Everything (replaces Entities): one record per device, website, person and document, joined from every tool; Worth knowing; search, filters, found by, group by type or room; details with every fact and its source",
+    "Intel, Map (replaces Graph): network diagram drawn from the same records; edit mode with add, connect, drag, undo, tidy up; find, layers, group by type or room, update, export",
+    "Overview: Network map card",
+    "Loading, empty and error states; phone outline layout of the map"
+  ],
+  "superseded_by": null,
+  "notes": [
+    "Draft 1 (29 Dec 2026): Dan asked for all tools' information on one easy page, plus an auto-generated network diagram that can be edited, can include other things, and works together with the other intel. Dan left the spot open; it goes in the Intel tab so there are still five tabs",
+    "Same pattern as asset inventory products such as runZero: records from every source are merged into one asset, and the network map is a second view of the same records",
+    "Every line says how it is known: measured by a tool, assumed, or set by you. Scans can't see which switch or access point a device hangs off, so those lines start as assumed and can be corrected",
+    "Edits always win: an update adds what's new and never moves or reconnects what someone set. An item added by hand with an address is matched by later scans instead of being added twice",
+    "Storage: facts and map edits live in the project file. Saved runs (src/ui/runs.svelte.ts, from the scan history work) are read, not copied; the run id is only a 'came from' link, because runs drop off after 200 and stay on one device",
+    "Rules of engagement still gate what Collect may gather about people; results of the normal tools show without them",
+    "For desktop on Windows and Linux, Android and web. iPhone and macOS are paused (Dan, 29 Dec 2026)"
+  ]
+}
