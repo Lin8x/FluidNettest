@@ -99,7 +99,7 @@ const SEED = () => ({
     { id: "l7", a: "pdf", b: "mara", label: "Written by", how: "guess", why: "The author name “mellison” looks like Mara Ellison's email name.", tool: "docs" },
     { id: "l8", a: "mara", b: "fd1", label: "Probably uses", how: "guess", why: "Mara seems to have made a document on this computer.", tool: "docs" },
   ],
-  pos: { wide: {}, tall: {} },
+  pos: {},
   hidden: [],
   dismissed: [],
 });

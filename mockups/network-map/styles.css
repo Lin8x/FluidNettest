@@ -582,11 +582,10 @@ button.list-row:hover { background: var(--fill); }
 .searchbox.sm { min-height: 30px; padding: 0 9px; width: 150px; border-radius: 8px; }
 .searchbox.sm input { font-size: 13px; width: 100%; }
 .searchbox.sm svg.i { width: 14px; height: 14px; }
-.editing .mtool { background: color-mix(in srgb, var(--purple) 9%, var(--canvas)); }
-.mcanvas { flex: 1; position: relative; min-height: 0; overflow: hidden; background: radial-gradient(circle at 1px 1px, var(--separator) 1px, transparent 1.2px) 0 0 / 22px 22px, var(--canvas); }
+.mcanvas { flex: 1; position: relative; min-height: 0; overflow: hidden; background: var(--canvas); }
 #map { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
 #map:active { cursor: grabbing; }
-.nd, .ln, .tag, .gbox text { cursor: pointer; }
+.ln, .tag { cursor: pointer; }
 .nd:focus { outline: none; }
 .nd text { font: 600 12px var(--font); fill: var(--label); text-anchor: middle; paint-order: stroke; stroke: var(--elevated); stroke-width: 3px; stroke-linejoin: round; }
 .nd text.s { font-weight: 400; font-size: 11px; fill: var(--secondary); }
@@ -595,7 +594,8 @@ button.list-row:hover { background: var(--fill); }
 .nd.on .ring, .nd:focus-visible .ring, .nd.drop .ring { stroke: var(--accent); }
 .nd.drop .ring { stroke-width: 6; }
 .nd.dragging { opacity: .85; pointer-events: none; }
-.editing .nd { cursor: move; }
+.nd, .gbox { cursor: move; }
+.ln { cursor: pointer; }
 .nd .bad circle { fill: #b85c00; stroke: var(--elevated); stroke-width: 2; }
 .nd .bad.high circle { fill: #d92c20; } .nd .bad.critical circle { fill: #b0122e; }
 .nd .bad text, .nd .new text { fill: #fff; stroke: none; font-size: 11px; font-weight: 700; }
@@ -605,9 +605,9 @@ button.list-row:hover { background: var(--fill); }
 .nd.note rect { fill: #fff3b8; stroke: #e5c94f; }
 .nd.note.on rect { stroke: var(--accent); stroke-width: 2.5; }
 .nd.note text { fill: #3a3000; stroke: none; font-weight: 500; }
-.gbox rect { fill: var(--elevated); stroke: var(--separator); }
+.gbox rect.bg { fill: var(--elevated); stroke: var(--separator); }
 .gbox text { font: 600 12px var(--font); fill: var(--secondary); }
-.gbox.on rect { stroke: var(--accent); stroke-width: 2; }
+.gbox.on rect.bg { stroke: var(--accent); stroke-width: 2; }
 .ln path { fill: none; stroke: var(--gray); stroke-width: 2; stroke-linejoin: round; }
 .ln.guess path { stroke-dasharray: 6 5; }
 .ln.own path { stroke: var(--purple); }
@@ -651,3 +651,21 @@ button.list-row:hover { background: var(--fill); }
 .under:last-child { border-bottom: 0; }
 .under .list-row { border-bottom: 0; }
 :root[data-theme="dark"] .seg-tabs button.on { background: #636366; }
+.gbox .grip { fill: transparent; }
+.gbox:hover .grip, .moving .gbox .grip { fill: var(--fill); }
+#map.moving, #map.moving * { cursor: grabbing; }
+#dots circle { fill: var(--tertiary); opacity: .55; }
+.dots { pointer-events: none; }
+.hd .hit { fill: transparent; stroke: none; }
+.hd circle:not(.hit) { fill: var(--accent); stroke: var(--elevated); stroke-width: 2; }
+.hd path { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.hd.pull { cursor: crosshair; } .hd.end { cursor: grab; } .hd.bin { cursor: pointer; }
+.hd.end circle:not(.hit) { fill: var(--elevated); stroke: var(--accent); stroke-width: 3; }
+.hd.bin circle:not(.hit) { fill: #d92c20; }
+#wire { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 5 5; pointer-events: none; }
+.ln:hover path:not(.hit) { stroke-width: 3.5; }
+.btn.tog.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.offn { font-size: 11px; font-weight: 700; }
+.mpop { position: absolute; top: 8px; right: 12px; width: 280px; max-height: calc(100% - 16px); overflow-y: auto; padding: 4px 2px; box-shadow: var(--shadow); z-index: 3; }
+.mpop .opt { min-height: 44px; padding: 4px 12px; font-size: 14px; } .mpop .btn { margin: 6px 12px 10px; }
+.d-head .icon-btn + .icon-btn { margin-left: -8px; }

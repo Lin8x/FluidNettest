@@ -9,7 +9,7 @@
   "sources": [],
   "screens": [
     "Intel, Everything (replaces Entities): one record per device, website, person and document, joined from every tool; Worth knowing; search, filters, found by, group by type or room; details with every fact and its source",
-    "Intel, Map (replaces Graph): network diagram drawn from the same records; edit mode with add, connect, drag, undo, tidy up; find, layers, group by type or room, update, export",
+    "Intel, Map (replaces Graph): network diagram drawn from the same records; drag items and groups at any time, snap to grid, draw, move and delete connections, add, undo, tidy up; Show menu, find, update, export",
     "Overview: Network map card",
     "Loading, empty and error states; phone outline layout of the map"
   ],
@@ -23,6 +23,10 @@
     "Rules of engagement still gate what Collect may gather about people; results of the normal tools show without them",
     "Draft 2 (29 Dec 2026): Dan asked for a hierarchy of people and for a way to change a line between assumed and measured. People are an org chart (Reports to; drag a person onto their manager; people-only view by turning off Network and Websites) and are indented by manager in Everything. Every connection has How sure is this? (Assumed or Confirmed), on one line or a whole group, plus Go back to what the tools found",
     "Two separate things: how sure (solid is confirmed, dashed is assumed) and who set it (purple is you). Measured is now called Confirmed so it also fits people and your own knowledge. A line you set is never shown as confirmed by a tool",
+    "Draft 3 (29 Dec 2026): Dan found the Edit button and mode confusing and couldn't move things. There is no Edit mode: items and groups can always be dragged (with a finger, groups move by their title bar), snapping to an 18 px grid that can be turned off (Grid on/off, G, or hold Alt)",
+    "Draft 3: connections are edited on the map. Tap an item and pull from a + to connect it (an empty spot adds a new item there); tap a line to drag either end to another item or delete it with its bin or Delete. The same choices are in the details panel for keyboard use. Undo covers all of it",
+    "Draft 3: from the first thing moved, everything else holds its place; new devices go to a free spot near what they hang off. Tidy up goes back to the automatic layout. Arrangements are kept separately for the wide and narrow map and for each grouping",
+    "Draft 3: what's on the map (network, websites, people, problems, all connections, grouping, hidden items) moved into one Show menu",
     "For desktop on Windows and Linux, Android and web. iPhone and macOS are paused (Dan, 29 Dec 2026)"
   ]
 }

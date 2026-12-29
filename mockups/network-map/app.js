@@ -23,7 +23,7 @@ const TABS = [["overview", "layers", "Overview"], ["scan", "radar", "Scan"], ["t
 const SUBS = [["all", "list", "Everything"], ["map", "network", "Map"], ["collect", "radar", "Collect"], ["timeline", "clock", "Timeline"], ["analysis", "bulb", "Analysis"]];
 const S = {
   theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light", size: "wide", fw: 1280, fh: 800, force: "live", net: true,
-  tab: "intel", sub: "map", sel: null, edit: false, connect: null, web: true, people: true, problems: true, allLinks: false,
+  tab: "intel", sub: "map", sel: null, grid: true, pop: false, rename: false, web: true, people: true, problems: true, allLinks: false,
   group: "kind", q: "", mq: "", filter: "all", by: "", sort: "kind", sheet: null, toasts: [], view: null, updating: false, updated: "20:31", mkOpen: false, lastSize: "",
 };
 let D = SEED();
@@ -51,7 +51,7 @@ function change(fn, text) {
 }
 function undo() { if (!past.length) return; future.push(JSON.stringify(D)); D = JSON.parse(past.pop()); tidySel(); render(); }
 function redo() { if (!future.length) return; past.push(JSON.stringify(D)); D = JSON.parse(future.pop()); tidySel(); render(); }
-const tidySel = () => { if (S.sel && !node(S.sel) && !linkOf(S.sel) && !S.sel.startsWith("g:")) S.sel = null; };
+const tidySel = () => { M = computeMap(S.view?.tall ?? phone()); if (S.sel && !node(S.sel) && !conn(S.sel) && !M.boxes.some((b) => b.key === S.sel)) S.sel = null; };
 function toast(text, withUndo = false) {
   const t = { text, undo: withUndo };
   S.toasts = [t];
@@ -60,7 +60,9 @@ function toast(text, withUndo = false) {
 }
 
 /* ------------------------------------------------------------------ Map layout */
-const CW = 108, CH = 96, PAD = 12, HEAD = 28;
+// Everything sits on an 18 px grid, so what the app places and what you place line up.
+const GRID = 18, CW = 108, CH = 90, PAD = 18, HEAD = 26;
+const snap = (v, off = false) => (S.grid && !off ? Math.round(v / GRID) * GRID : Math.round(v));
 const shown = (n) => !D.hidden.includes(n.id) && (layerOf(n) === "web" ? S.web : layerOf(n) === "people" ? S.people : layerOf(n) === "net" ? S.net : true);
 /** The nearest thing above it that's on the map. */
 function parentOf(n) {
@@ -69,118 +71,212 @@ function parentOf(n) {
   return p && shown(p) ? p : null;
 }
 const groupTitle = (n) => (S.group === "room" ? n.room || "No room yet" : KINDS[n.kind][4] || "Other");
+const boxKey = (n, via = parentOf(n)?.id) => `g:${via || "-"}|${groupTitle(n)}`;
+/** Your own arrangement, once you've moved something: items (n) and groups (b). One per shape and grouping. */
+const arrKey = (tall) => `${tall ? "tall" : "wide"}-${S.group}`;
+const arr = () => D.pos[arrKey(S.view?.tall ?? phone())];
+const rectOf = (n, p) => (n.kind === "note" ? { x: p.x - 66, y: p.y - 22, w: 132, h: 44 } : { x: p.x - 26, y: p.y - 26, w: 52, h: 26 + (n.ip || n.sub ? 59 : 46), cx: p.x, cy: p.y });
+const hits = (a, b, gap = 10) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
+
+/** A right-angled line from a parent to what's under it, whichever way round they were put. */
+function route(P, C, outline) {
+  const px = P.cx ?? P.x + P.w / 2, py = P.cy ?? P.y + P.h / 2, mid = C.cx ?? C.x + C.w / 2, cx = C.cx === undefined && Math.abs(mid - px) <= GRID ? px : mid, cy = C.cy ?? C.y + Math.min(30, C.h / 2);
+  const pb = P.y + P.h, cb = C.y + C.h;
+  const out = (pts) => {
+    let best = 0, m = pts[0];
+    for (let i = 1; i < pts.length; i++) { const len = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (len > best) { best = len; m = [(pts[i][0] + pts[i - 1][0]) / 2, (pts[i][1] + pts[i - 1][1]) / 2]; } }
+    return { d: "M" + pts.map((p) => p.join(" ")).join("L"), s: pts[0], e: pts.at(-1), m };
+  };
+  if (outline && C.x > px + 8 && cy > pb + 4) return out([[px, pb], [px, cy], [C.x, cy]]);
+  if (C.y >= pb + 8) { if (Math.abs(px - cx) < 2) return out([[px, pb], [px, C.y]]); const my = Math.max(pb + 4, Math.min(py + 78, C.y - 6)); return out([[px, pb], [px, my], [cx, my], [cx, C.y]]); }
+  if (C.x > P.x + P.w + 4 || C.x + C.w < P.x - 4) {
+    const right = C.x > P.x, sx = right ? P.x + P.w : P.x, ex = right ? C.x : C.x + C.w;
+    if (py > C.y + 6 && py < cb - 6) return out([[sx, py], [ex, py]]);
+    return out([[sx, py], [(sx + ex) / 2, py], [(sx + ex) / 2, cy], [ex, cy]]);
+  }
+  if (cb <= P.y - 4) { const my = (cb + P.y) / 2; return out([[px, P.y], [px, my], [cx, my], [cx, cb]]); }
+  return out([[px, py], [cx, cy]]);
+}
 
 function computeMap(tall) {
   const pos = {}, boxes = [], lines = [];
-  const placed = D.pos[tall ? "tall" : "wide"];
+  const saved = D.pos[arrKey(tall)], own = saved?.n || {};
   const vis = D.nodes.filter(shown);
-  const net = vis.filter((n) => layerOf(n) === "net"), docs = vis.filter((n) => n.kind === "doc" && !placed[n.id]);
+  // Taken out of its group and put somewhere by hand.
+  const loose = (n) => own[n.id] && !INFRA.includes(n.kind);
+  const net = vis.filter((n) => layerOf(n) === "net");
   const box = (key, label, items, x, y, cols, parent) => {
-    const c = Math.min(cols, items.length), w = Math.max(c * CW, 128) + PAD * 2, h = HEAD + Math.ceil(items.length / c) * CH + 8;
+    const c = Math.min(cols, items.length), w = Math.max(c * CW, 126) + PAD * 2, h = HEAD + Math.ceil(items.length / c) * CH + 10;
     const b = { key, label, x, y, w, h, parent, ids: items.map((n) => n.id) };
     boxes.push(b);
     const inset = (w - c * CW) / 2;
     items.forEach((n, i) => (pos[n.id] = { x: x + inset + (i % c) * CW + CW / 2, y: y + HEAD + Math.floor(i / c) * CH + 28 }));
     return b;
   };
+  const grouped = (items) => { const g = new Map(); for (const n of items) { const t = groupTitle(n); g.set(t, [...(g.get(t) || []), n]); } return [...g]; };
   const kids = (p) => {
-    const ch = net.filter((n) => parentOf(n)?.id === p.id && !placed[n.id]);
-    const groups = new Map();
-    for (const n of ch.filter((x) => !INFRA.includes(x.kind))) { const t = groupTitle(n); groups.set(t, [...(groups.get(t) || []), n]); }
-    return { infra: ch.filter((x) => INFRA.includes(x.kind)), groups: [...groups] };
+    const ch = net.filter((n) => parentOf(n)?.id === p.id);
+    return { infra: ch.filter((x) => INFRA.includes(x.kind)), groups: grouped(ch.filter((x) => !INFRA.includes(x.kind) && !loose(x))) };
   };
   // Wide: a tree from the internet down, each parent centered over its children.
-  const GAP = 22;
+  const GAP = 18;
   const measure = (p) => {
     const k = kids(p);
     const parts = [
-      ...k.groups.map(([t, items]) => ({ w: Math.max(Math.min(2, items.length) * CW, 128) + PAD * 2, put: (x, y) => { const b = box(`g:${p.id}|${t}`, t, items, x, y - 34, 2, p.id); return b.x + b.w / 2; } })),
+      ...k.groups.map(([t, items]) => ({ w: Math.max(Math.min(2, items.length) * CW, 126) + PAD * 2, put: (x, y) => { const b = box(`g:${p.id}|${t}`, t, items, x, y - 36, 2, p.id); return b.x + b.w / 2; } })),
       ...k.infra.map((c) => { const m = measure(c); return { w: m.w, put: (x, y) => m.put(x, y) }; }),
     ];
-    const total = parts.reduce((a, c) => a + c.w, 0) + GAP * Math.max(0, parts.length - 1);
-    const w = Math.max(CW + 12, total);
+    const total = parts.reduce((a, c) => a + c.w, 0) + GAP * Math.max(0, parts.length - 1), w = Math.max(CW + 18, total);
     return { w, put(x, y) {
       let cx = x + (w - total) / 2;
-      const mids = parts.map((c) => { const m = c.put(cx, y + 136); cx += c.w + GAP; return m; });
+      const mids = parts.map((c) => { const m = c.put(cx, y + 144); cx += c.w + GAP; return m; });
       const mid = mids.length ? (mids[0] + mids.at(-1)) / 2 : x + w / 2;
       pos[p.id] = { x: mid, y };
       return mid;
     } };
   };
-  const roots = net.filter((n) => !parentOf(n) && !placed[n.id]);
-  const main = roots.filter((n) => INFRA.includes(n.kind)), loose = roots.filter((n) => !INFRA.includes(n.kind));
-  const web = vis.filter((n) => layerOf(n) === "web" && !placed[n.id]), people = vis.filter((n) => n.kind === "person" && !placed[n.id]);
+  const main = net.filter((n) => !parentOf(n) && INFRA.includes(n.kind)), free = grouped(net.filter((n) => !parentOf(n) && !INFRA.includes(n.kind) && !loose(n)));
+  const web = vis.filter((n) => layerOf(n) === "web" && !loose(n)), docs = vis.filter((n) => n.kind === "doc" && !loose(n)), people = vis.filter((n) => n.kind === "person" && !loose(n));
   // People are drawn as an org chart: whoever others report to sits above them.
   const orgBox = (x, y) => {
-    const RH = 114, under = (p) => people.filter((n) => parentOf(n)?.id === p.id), top = people.filter((n) => !people.includes(parentOf(n)));
-    const wide = (p) => Math.max(1, under(p).reduce((a, n) => a + wide(n), 0)), deep = (p) => 1 + Math.max(0, ...under(p).map(deep));
-    const cols = top.reduce((a, n) => a + wide(n), 0), w = Math.max(cols * CW, 128) + PAD * 2, h = HEAD + Math.max(...top.map(deep)) * RH - 8;
-    const put = (n, left, lvl) => { const c = wide(n); pos[n.id] = { x: left + (c * CW) / 2, y: y + HEAD + 28 + lvl * RH }; let l = left; for (const k of under(n)) { put(k, l, lvl + 1); l += wide(k) * CW; } };
+    const RH = 108, below = (p) => people.filter((n) => parentOf(n)?.id === p.id), top = people.filter((n) => !people.includes(parentOf(n)));
+    const span = (p) => Math.max(1, below(p).reduce((a, n) => a + span(n), 0)), deep = (p) => 1 + Math.max(0, ...below(p).map(deep));
+    const cols = top.reduce((a, n) => a + span(n), 0), w = Math.max(cols * CW, 126) + PAD * 2, h = HEAD + Math.max(...top.map(deep)) * RH - 8;
+    const put = (n, left, lvl) => { pos[n.id] = { x: left + (span(n) * CW) / 2, y: y + HEAD + 28 + lvl * RH }; let l = left; for (const k of below(n)) { put(k, l, lvl + 1); l += span(k) * CW; } };
     let l = x + (w - cols * CW) / 2;
-    for (const n of top) { put(n, l, 0); l += wide(n) * CW; }
+    for (const n of top) { put(n, l, 0); l += span(n) * CW; }
     const b = { key: "g:people", label: "People", x, y, w, h, parent: null, ids: people.map((n) => n.id) };
     boxes.push(b);
     return b;
   };
   if (!tall) {
     let x = 0;
-    for (const r of main) { const m = measure(r); const at = pos.inet?.x; m.put(at === undefined ? 0 : x, 0); x += m.w + 40; }
-    const cx = pos.inet?.x ?? 0;
-    const side = (items) => Math.max(Math.min(3, items.length) * CW, 128) + PAD * 2;
-    if (web.length) box("g:web", "Websites and services", web, cx - 120 - side(web), -46, 3, "inet");
-    let rx = cx + 120;
-    if (people.length) rx += orgBox(rx, -46).w + 22;
-    if (docs.length) box("g:docs", "Documents", docs, rx, -46, 1, null);
-    if (loose.length) box("g:loose", "Not connected yet", loose, 0, 640, 4, null);
+    for (const r of main) { const m = measure(r); m.put(x, 0); x += m.w + 36; }
+    const cx = snap(pos.inet?.x ?? pos[main[0]?.id]?.x ?? 0);
+    const side = (items) => Math.max(Math.min(3, items.length) * CW, 126) + PAD * 2;
+    if (web.length) box("g:web", "Websites and services", web, cx - 126 - side(web), -54, 3, "inet");
+    let rx = cx + 126;
+    if (people.length) rx += orgBox(rx, -54).w + 18;
+    if (docs.length) box("g:docs", "Documents", docs, rx, -54, 1, null);
+    let fx = 0; const fy = 18 * Math.ceil(Math.max(0, ...boxes.map((b) => b.y + b.h), ...Object.values(pos).map((p) => p.y + 60)) / 18) + 36;
+    for (const [t, items] of free) fx += box(`g:-|${t}`, t, items, fx, fy, 2, null).w + GAP;
   } else {
     // Narrow: the same tree as an outline, so names stay readable on a phone.
     let y = 0;
     const walk = (p, x) => {
       pos[p.id] = { x, y };
-      y += 74;
-      const k = kids(p);
-      const chain = p.id === "inet" || p.id === "isp";
-      for (const [t, items] of k.groups) { y += 8; const b = box(`g:${p.id}|${t}`, t, items, x + 34, y, 2, p.id); y += b.h + 8; }
-      for (const c of k.infra) { y += 34; walk(c, chain ? x : x + 66); }
+      y += 72;
+      const k = kids(p), chain = p.id === "inet" || p.id === "isp";
+      for (const [t, items] of k.groups) { const b = box(`g:${p.id}|${t}`, t, items, x + 36, y + 18, 2, p.id); y += b.h + 18; }
+      for (const c of k.infra) { y += 36; walk(c, chain ? x : x + 72); }
     };
-    for (const r of main) { walk(r, 40); y += 40; }
-    if (loose.length) y += box("g:loose", "Not connected yet", loose, 0, y, 3, null).h + 24;
+    for (const r of main) { walk(r, 36); y += 36; }
+    for (const [t, items] of free) y += box(`g:-|${t}`, t, items, 0, y, 2, null).h + 18;
     if (web.length) y += box("g:web", "Websites and services", web, 0, y, 3, null).h + 18;
     if (people.length) y += orgBox(0, y).h + 18;
     if (docs.length) box("g:docs", "Documents", docs, 0, y, 3, null);
   }
-  // Things you moved by hand stay where you put them.
-  for (const [id, p] of Object.entries(placed)) if (node(id) && shown(node(id))) pos[id] = p;
-  vis.filter((n) => !pos[n.id]).forEach((n, i) => (pos[n.id] = { x: 40 + i * 90, y: tall ? -150 : -160 }));
-
+  const moveBox = (b, x, y) => { for (const id of b.ids) { pos[id].x += x - b.x; pos[id].y += y - b.y; } b.x = x; b.y = y; };
   const inBox = new Map(boxes.flatMap((b) => b.ids.map((id) => [id, b])));
-  // Lines start under the name, so they never cross it.
-  const under = (n) => (node(n).ip || node(n).sub ? 59 : 46);
-  const elbow = (p, bx, by) => { const a = pos[p], y0 = a.y + under(p); return tall ? `M${a.x} ${y0}V${by}H${bx}` : `M${a.x} ${y0}V${a.y + 80}H${bx}V${by}`; };
+  if (!saved) {
+    for (const b of boxes) moveBox(b, snap(b.x), snap(b.y));
+    for (const n of net) if (!inBox.has(n.id)) pos[n.id] = { x: snap(pos[n.id].x), y: snap(pos[n.id].y) };
+  } else {
+    // Your arrangement: things stay where they are. Anything new goes to a free spot near what it hangs off.
+    const taken = [];
+    for (const b of boxes) if (saved.b[b.key]) { moveBox(b, saved.b[b.key].x, saved.b[b.key].y); taken.push(b); }
+    for (const n of vis) if (own[n.id]) { pos[n.id] = { ...own[n.id] }; taken.push(rectOf(n, pos[n.id])); }
+    const spot = (r, at, set) => {
+      const x0 = at ? at.x - r.w / 2 : r.x, y0 = at ? at.y + 100 : r.y;
+      for (let ring = 0; ring < 40; ring++) for (const dx of ring ? [0, 1, -1, 2, -2, 3, -3] : [0]) { const t = { ...r, x: snap(x0 + dx * 72), y: snap(y0 + ring * GRID * 2) }; if (!taken.some((o) => hits(t, o))) { set(t.x, t.y); taken.push(t); return; } }
+    };
+    for (const n of net) if (!inBox.has(n.id) && !own[n.id]) { const r = rectOf(n, pos[n.id]); spot(r, pos[parentOf(n)?.id], (x, y) => (pos[n.id] = { x: snap(x + 26), y: snap(y + 26) })); }
+    for (const b of boxes) if (!saved.b[b.key]) spot(b, b.parent && b.key !== "g:web" ? pos[b.parent] : null, (x, y) => moveBox(b, x, y));
+  }
+  vis.filter((n) => !pos[n.id]).forEach((n, i) => (pos[n.id] = { x: 36 + i * 90, y: -162 }));
+
   for (const b of boxes) {
     if (!b.parent || !pos[b.parent]) continue;
-    const a = pos[b.parent], ns = b.ids.map(node);
-    const how = b.key === "g:web" || ns.every((n) => n.how === "sure") ? "sure" : "guess", own = b.key !== "g:web" && ns.every((n) => n.own);
-    const d = b.key === "g:web" ? `M${a.x - 24} ${a.y}H${b.x + b.w}` : tall ? elbow(b.parent, b.x, b.y + 30) : elbow(b.parent, b.x + b.w / 2, b.y);
-    lines.push({ sel: b.key, d, how, own, a: b.parent, ids: b.ids });
+    const ns = b.ids.map(node), isWeb = b.key === "g:web";
+    lines.push({ sel: isWeb ? b.key : `l:${b.key}`, how: isWeb || ns.every((n) => n.how === "sure") ? "sure" : "guess", own: !isWeb && ns.every((n) => n.own), a: b.parent, ids: b.ids, ...route(rectOf(node(b.parent), pos[b.parent]), b, tall) });
   }
-  for (const n of net) {
+  for (const n of vis.filter((x) => (layerOf(x) === "net" && !inBox.has(x.id)) || x.kind === "person")) {
     const p = parentOf(n);
-    if (!p || inBox.has(n.id)) continue;
-    const a = pos[p.id], b = pos[n.id];
-    const free = placed[n.id] || placed[p.id];
-    const d = free ? `M${a.x} ${a.y}L${b.x} ${b.y}` : tall && a.x !== b.x ? elbow(p.id, b.x - 24, b.y) : elbow(p.id, b.x, b.y - 24);
-    lines.push({ sel: `t:${n.id}`, d, how: n.how, own: n.own, a: p.id, ids: [n.id] });
+    if (p && pos[p.id]) lines.push({ sel: `t:${n.id}`, how: n.how, own: n.own, a: p.id, ids: [n.id], ...route(rectOf(p, pos[p.id]), rectOf(n, pos[n.id]), tall && n.kind !== "person") });
   }
-  for (const n of vis.filter((x) => x.kind === "person")) {
-    const p = parentOf(n);
-    if (!p) continue;
-    const a = pos[p.id], b = pos[n.id], y0 = a.y + under(p.id);
-    lines.push({ sel: `t:${n.id}`, how: n.how, own: n.own, a: p.id, ids: [n.id], d: placed[n.id] || placed[p.id] ? `M${a.x} ${a.y}L${b.x} ${b.y}` : `M${a.x} ${y0}V${y0 + 14}H${b.x}V${b.y - 24}` });
-  }
-  const pts = [...Object.values(pos).flatMap((p) => [[p.x - 56, p.y - 32], [p.x + 56, p.y + 62]]), ...boxes.flatMap((b) => [[b.x, b.y], [b.x + b.w, b.y + b.h]])];
+  const pts = [...Object.values(pos).flatMap((p) => [[p.x - 54, p.y - 32], [p.x + 54, p.y + 62]]), ...boxes.flatMap((b) => [[b.x, b.y], [b.x + b.w, b.y + b.h]])];
   const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
-  return { pos, boxes, lines, x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+  return { pos, boxes, lines, inBox, x0: Math.min(0, ...xs), y0: Math.min(...ys, 0), x1: Math.max(...xs, 200), y1: Math.max(...ys, 100) };
+}
+/** From the first thing you move, the rest holds still instead of rearranging itself around it. */
+function freeze() {
+  const k = arrKey(S.view?.tall ?? phone());
+  if (D.pos[k]) return D.pos[k];
+  const a = { n: {}, b: {} };
+  for (const b of M.boxes) a.b[b.key] = { x: b.x, y: b.y };
+  for (const n of D.nodes) if (M.pos[n.id] && !M.inBox.has(n.id)) a.n[n.id] = { ...M.pos[n.id] };
+  return (D.pos[k] = a);
+}
+
+/* ------------------------------------------------------------------ Connections: lines in the tree (via) and free lines (links) work the same */
+function conn(sel) {
+  if (!sel) return null;
+  const l = linkOf(sel);
+  if (l) return { link: l, xs: [l], a: l.a, b: l.b };
+  if (sel.startsWith("t:")) { const n = node(sel.slice(2)); return n?.via ? { xs: [n], a: parentOf(n)?.id || n.via, b: n.id } : null; }
+  if (sel.startsWith("l:")) { const b = M?.boxes.find((x) => x.key === sel.slice(2)); return b?.parent ? { xs: b.ids.map(node), a: b.parent, box: b } : null; }
+  return null;
+}
+const RANK = { internet: 0, isp: 1, firewall: 2, router: 3, switch: 4, ap: 5 };
+const isBelow = (id, top) => { for (let p = node(id), i = 0; p && i < 30; p = node(p.via), i++) if (p.id === top) return true; return false; };
+/** Can `child` hang off `p` in the tree (a device on network equipment, a person under a person)? */
+const fits = (child, p) => child.id !== p.id && !isBelow(p.id, child.id) && (child.kind === "person" ? p.kind === "person" : layerOf(child) === "net" && INFRA.includes(p.kind));
+function setVia(ids, via, how = "sure") {
+  // A whole group that changes parent stays where it is.
+  const a = arr(), whole = a ? M.boxes.filter((b) => a.b[b.key] && b.ids.every((x) => ids.includes(x))) : [];
+  for (const id of ids) { const n = node(id); if (!n || (via && isBelow(via, id))) continue; keepAuto(n); n.via = via || undefined; n.how = how; }
+  for (const b of whole) if (layerOf(node(b.ids[0])) === "net") a.b[boxKey(node(b.ids[0]))] ??= { ...a.b[b.key] };
+}
+/** Cuts a line. What was on its lower end stays put on the map. */
+function cut(c) {
+  if (c.link) { D.links = D.links.filter((l) => l !== c.link); return; }
+  const a = freeze();
+  if (!c.box && c.xs[0].kind !== "person") a.n[c.b] = { ...M.pos[c.b] };
+  setVia(c.xs.map((x) => x.id), null);
+}
+/** Joins two items the way that makes sense for them: into the tree if one can hang off the other, else with a free line. */
+function join(a, b) {
+  const A = node(a), B = node(b);
+  let child = null, top = null;
+  if (A.kind === "person" && B.kind === "person") [child, top] = [A, B];
+  else if (INFRA.includes(A.kind) && INFRA.includes(B.kind)) [child, top] = (RANK[A.kind] === RANK[B.kind] ? !B.via && A.via : RANK[A.kind] < RANK[B.kind]) ? [B, A] : [A, B];
+  else if (INFRA.includes(B.kind)) [child, top] = [A, B];
+  else if (INFRA.includes(A.kind)) [child, top] = [B, A];
+  if (child && fits(child, top)) {
+    const was = child.via && child.via !== top.id;
+    setVia([child.id], top.id);
+    S.sel = child.id;
+    return `${title(child)} ${was ? "now " : ""}${child.kind === "person" ? "reports to" : "connects through"} ${title(top)}`;
+  }
+  const l = { id: "u" + Date.now() + D.links.length, a, b, label: "Connected", how: "sure", own: true };
+  D.links.push(l);
+  S.sel = l.id;
+  return `${title(A)} connected to ${title(B)}`;
+}
+/** Moves one end of a line to another item: "s" is the upper or first end, "e" the other. */
+function moveEnd(c, end, id) {
+  if (c.link) {
+    if ((end === "s" ? c.b : c.a) === id) return null;
+    keepAuto(c.link); c.link[end === "s" ? "a" : "b"] = id; delete c.link.why;
+    return `Line moved to ${title(node(id))}`;
+  }
+  if (end === "e") { if (id === c.a || id === c.b) return null; const top = c.a; cut(c); return join(id, top); }
+  const p = node(id), xs = c.xs.filter((x) => x.id !== id);
+  if (!xs.length || id === c.a) return null;
+  if (xs.every((x) => fits(x, p))) { setVia(xs.map((x) => x.id), id); return `${c.box ? c.box.label : title(xs[0])} now ${xs[0].kind === "person" ? "reports to" : "connects through"} ${title(p)}`; }
+  cut(c);
+  for (const x of xs) join(x.id, id);
+  return `Connected to ${title(p)}`;
 }
 
 /* ------------------------------------------------------------------ Map drawing */
@@ -193,12 +289,12 @@ function avatarSvg(n, x, y, r = 24) {
 }
 /** What the selection touches, so everything else can step back. */
 function focusSet() {
-  if (S.connect) return null;
+  if (drag?.wire || drag?.end) return null;
   if (S.mq.trim()) { const q = S.mq.toLowerCase(); return new Set(D.nodes.filter((n) => searchText(n).includes(q)).map((n) => n.id)); }
   const s = S.sel;
   if (!s) return null;
-  const l = linkOf(s);
-  if (l) return new Set([l.a, l.b]);
+  const c = conn(s);
+  if (c) return new Set([c.a, ...(c.box ? c.box.ids : [c.b])]);
   if (s.startsWith("g:")) { const b = M.boxes.find((x) => x.key === s); return b ? new Set([...b.ids, b.parent].filter(Boolean)) : null; }
   const out = new Set([s]);
   for (const k of D.links) if (k.a === s || k.b === s) out.add(k.a).add(k.b);
@@ -214,21 +310,20 @@ function mapSvgInner(tall, still = false) {
   const F = still ? null : focusSet();
   const dim = (ids) => (F && !ids.every((i) => F.has(i)) ? " dim" : "");
   let o = `<defs>${Object.entries(KINDS).map(([k, v]) => `<linearGradient id="g-${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${v[3][0]}"/><stop offset="1" stop-color="${v[3][1]}"/></linearGradient>`).join("")}</defs>`;
-  for (const b of M.boxes) o += `<g class="gbox${S.sel === b.key ? " on" : ""}${F && !b.ids.some((i) => F.has(i)) ? " dim" : ""}" data-g="${esc(b.key)}"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="16"/><text x="${b.x + 14}" y="${b.y + 19}">${esc(b.label)}</text></g>`;
+  if (S.grid && !still) o += `<defs><pattern id="dots" width="${GRID}" height="${GRID}" patternUnits="userSpaceOnUse" x="${-GRID / 2}" y="${-GRID / 2}"><circle cx="${GRID / 2}" cy="${GRID / 2}" r="1.1"/></pattern></defs><rect class="dots" x="-6003" y="-6003" width="12006" height="12006" fill="url(#dots)"/>`;
+  for (const b of M.boxes) o += `<g class="gbox${S.sel === b.key ? " on" : ""}${F && !b.ids.some((i) => F.has(i)) ? " dim" : ""}" data-g="${esc(b.key)}"><rect class="bg" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="16"/><rect class="grip" data-grip="1" x="${b.x}" y="${b.y}" width="${b.w}" height="28" rx="14"/><text x="${b.x + 14}" y="${b.y + 19}">${esc(b.label)}</text></g>`;
   for (const l of M.lines) o += `<g class="ln ${l.how}${l.own ? " own" : ""}${S.sel === l.sel ? " on" : ""}${F && !(F.has(l.a) && l.ids.some((i) => F.has(i))) ? " dim" : ""}" data-l="${esc(l.sel)}"><path class="hit" d="${l.d}"/><path d="${l.d}"/></g>`;
   const cross = still ? [] : D.links.filter((l) => M.pos[l.a] && M.pos[l.b] && (S.allLinks || S.sel === l.id || S.sel === l.a || S.sel === l.b));
   const tags = [];
   for (const l of cross) {
-    const a = M.pos[l.a], b = M.pos[l.b], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-    const bow = Math.min(60, Math.hypot(a.x - b.x, a.y - b.y) / 5), qx = mx + (Math.abs(a.x - b.x) < 20 ? bow : 0), qy = my - (Math.abs(a.y - b.y) < 20 ? bow : 0);
-    const d = `M${a.x} ${a.y}Q${qx} ${qy} ${b.x} ${b.y}`;
+    const { d, m: [tx, ty] } = curve(l);
     o += `<g class="ln cross ${l.how}${l.own ? " own" : ""}${S.sel === l.id ? " on" : ""}" data-l="${l.id}"><path class="hit" d="${d}"/><path d="${d}"/></g>`;
-    if (!S.allLinks || S.sel === l.id || S.sel === l.a || S.sel === l.b) { const w = l.label.length * 6.4 + 16, tx = (a.x + 2 * qx + b.x) / 4, ty = (a.y + 2 * qy + b.y) / 4; tags.push(`<g class="tag" data-l="${l.id}"><rect x="${tx - w / 2}" y="${ty - 11}" width="${w}" height="22" rx="11"/><text x="${tx}" y="${ty + 4}">${esc(l.label)}</text></g>`); }
+    if (!S.allLinks || S.sel === l.id || S.sel === l.a || S.sel === l.b) { const w = l.label.length * 6.4 + 16; tags.push(`<g class="tag" data-l="${l.id}"><rect x="${tx - w / 2}" y="${ty - 11}" width="${w}" height="22" rx="11"/><text x="${tx}" y="${ty + 4}">${esc(l.label)}</text></g>`); }
   }
   for (const n of D.nodes) {
     const p = M.pos[n.id];
     if (!p) continue;
-    const w = S.problems && worst(n), on = S.sel === n.id || S.connect === n.id;
+    const w = S.problems && worst(n), on = S.sel === n.id;
     if (n.kind === "note") {
       const lines = (n.name || "Note").match(/.{1,20}(\s|$)|\S{1,20}/g) || ["Note"];
       o += `<g class="nd note${on ? " on" : ""}${dim([n.id])}" data-n="${n.id}" tabindex="0" role="button" aria-label="Note: ${esc(n.name)}"><rect x="${p.x - 66}" y="${p.y - 22}" width="132" height="${lines.length * 16 + 18}" rx="8"/>${lines.map((t, i) => `<text x="${p.x}" y="${p.y - 2 + i * 16}">${esc(t.trim())}</text>`).join("")}</g>`;
@@ -239,10 +334,32 @@ function mapSvgInner(tall, still = false) {
       <circle class="ring" cx="${p.x}" cy="${p.y}" r="28"/>${avatarSvg(n, p.x, p.y)}
       <text x="${p.x}" y="${p.y + 39}">${esc(clip(title(n).length > 17 ? n.name : title(n)))}</text><text class="s" x="${p.x}" y="${p.y + 53}">${esc(clip(sub, 18))}</text>
       ${w ? `<g class="bad ${w}"><circle cx="${p.x + 19}" cy="${p.y - 18}" r="9.5"/><text x="${p.x + 19}" y="${p.y - 14}">${n.problems.length}</text></g>` : ""}
-      ${mine(n) || D.pos[tall ? "tall" : "wide"][n.id] ? `<g class="mine"><circle cx="${p.x - 19}" cy="${p.y - 18}" r="8.5"/><path transform="translate(${p.x - 24.5} ${p.y - 23.5}) scale(.46)" d="${ICONS.edit}"/></g>` : ""}
+      ${mine(n) ? `<g class="mine"><circle cx="${p.x - 19}" cy="${p.y - 18}" r="8.5"/><path transform="translate(${p.x - 24.5} ${p.y - 23.5}) scale(.46)" d="${ICONS.edit}"/></g>` : ""}
       ${n.isNew ? `<g class="new"><rect x="${p.x - 16}" y="${p.y - 36}" width="32" height="15" rx="7.5"/><text x="${p.x}" y="${p.y - 25}">New</text></g>` : ""}</g>`;
   }
-  return o + tags.join("");
+  return o + tags.join("") + (still ? "" : handles());
+}
+/** A free line, from the edge of one picture to the edge of the other. */
+function curve(l) {
+  const a = M.pos[l.a], b = M.pos[l.b], len = Math.hypot(a.x - b.x, a.y - b.y) || 1, bow = Math.min(60, len / 5);
+  const qx = (a.x + b.x) / 2 + (Math.abs(a.x - b.x) < 20 ? bow : 0), qy = (a.y + b.y) / 2 - (Math.abs(a.y - b.y) < 20 ? bow : 0);
+  const edge = (p) => { const k = Math.min(.45, 28 / (Math.hypot(qx - p.x, qy - p.y) || 1)); return [p.x + (qx - p.x) * k, p.y + (qy - p.y) * k]; };
+  const s = edge(a), e = edge(b);
+  return { d: `M${s.join(" ")}Q${qx} ${qy} ${e.join(" ")}`, s, e, m: [(s[0] + 2 * qx + e[0]) / 4, (s[1] + 2 * qy + e[1]) / 4] };
+}
+const lineAt = (sel) => (linkOf(sel) ? (M.pos[linkOf(sel).a] && M.pos[linkOf(sel).b] ? curve(linkOf(sel)) : null) : M.lines.find((l) => l.sel === sel));
+/** On the selected item: dots to pull a new line from. On the selected line: its two ends, and a bin. */
+function handles() {
+  const n = node(S.sel), c = conn(S.sel);
+  if (n && M.pos[n.id] && n.kind !== "note") {
+    const p = M.pos[n.id];
+    return [[0, -36], [37, 0], [-37, 0]].map(([x, y]) => `<g class="hd pull" data-pull="${n.id}"><circle class="hit" cx="${p.x + x}" cy="${p.y + y}" r="15"/><circle cx="${p.x + x}" cy="${p.y + y}" r="7.5"/><path d="M${p.x + x - 3.5} ${p.y + y}h7M${p.x + x} ${p.y + y - 3.5}v7"/></g>`).join("");
+  }
+  const l = c && lineAt(S.sel);
+  if (!l) return "";
+  const dot = ([x, y], k) => `<g class="hd end" data-end="${k}"><circle class="hit" cx="${x}" cy="${y}" r="16"/><circle cx="${x}" cy="${y}" r="7.5"/></g>`;
+  const by = l.m[1] + (c.link ? 27 : 0);
+  return dot(l.s, "s") + (c.box ? "" : dot(l.e, "e")) + `<g class="hd bin" data-bin="1" role="button" aria-label="Delete this line"><title>Delete this line</title><circle class="hit" cx="${l.m[0]}" cy="${by}" r="18"/><circle cx="${l.m[0]}" cy="${by}" r="13"/><path transform="translate(${l.m[0] - 8.4} ${by - 8.4}) scale(.7)" d="${ICONS.trash}"/></g>`;
 }
 const tallMap = () => { const el = document.getElementById("map"); return (el?.clientWidth || frame()[0]) < 560; };
 function applyView() {
@@ -278,8 +395,8 @@ function zoomBy(f, cx, cy) {
 }
 /** Moves the map just enough to show the selected item. */
 function reveal(id) {
-  const el = document.getElementById("map"), l = linkOf(id);
-  const p = l ? M?.pos[l.a] : M?.pos[id];
+  const el = document.getElementById("map"), l = M && conn(id) && lineAt(id);
+  const p = l ? { x: l.m[0], y: l.m[1] } : M?.pos[id];
   if (!el || !p) return;
   const v = S.view, x = p.x * v.k + v.x, y = p.y * v.k + v.y, w = el.clientWidth, h = el.clientHeight * (document.querySelector(".msheet") ? .45 : 1);
   if (x < 60) v.x += 60 - x; else if (x > w - 60) v.x -= x - (w - 60);
@@ -297,9 +414,9 @@ function surePicker(xs, why) {
   return `<div class="surebox"><span class="lbl" id="surel">How sure is this?</span><div class="seg-tabs" role="group" aria-labelledby="surel">${[["guess", "Assumed"], ["sure", "Confirmed"]].map(([v, l]) => `<button class="${how === v ? "on" : ""}" aria-pressed="${how === v}" data-act="how" data-v="${v}">${l}</button>`).join("")}</div>
     <span class="small muted">${own ? "You set this, so new scans won't change it." : why}</span>${xs.some((x) => x.auto) ? `<button class="link small" data-act="auto">Go back to what the tools found</button>` : ""}</div>`;
 }
-const keepAuto = (x) => { if (!x.own) { x.auto = { via: x.via, how: x.how, label: x.label }; x.own = true; } };
+const keepAuto = (x) => { if (!x.own) { x.auto = { via: x.via, how: x.how, label: x.label, a: x.a, b: x.b, why: x.why }; x.own = true; } };
 /** The connections the open panel is about: a line, one item, or everything in a group. */
-const selected = () => (linkOf(S.sel) ? [linkOf(S.sel)] : S.sel?.startsWith("g:") ? M.boxes.find((b) => b.key === S.sel).ids.map(node) : [node(S.sel)]).filter((x) => x && (x.via || x.a));
+const selected = () => (conn(S.sel) ? conn(S.sel).xs : S.sel?.startsWith("g:") ? M.boxes.find((b) => b.key === S.sel).ids.map(node) : [node(S.sel)]).filter(Boolean);
 /** Facts from every tool, one line per fact, with who said it. The newest answer wins; others stay listed. */
 function factsOf(n) {
   const m = new Map();
@@ -307,18 +424,17 @@ function factsOf(n) {
   return [...m];
 }
 function detail() {
-  const l = linkOf(S.sel), n = node(S.sel);
-  if (l) {
-    const a = node(l.a), b = node(l.b);
-    return `<div class="d-head"><span class="ticon">${ic("link")}</span><div class="grow"><strong>${esc(l.label)}</strong>${howChip(l)}</div>${closeBtn()}</div>
-      <div class="ends"><button class="btn sm" data-act="sel" data-id="${a.id}">${esc(title(a))}</button>${ic("chevronDown")}<button class="btn sm" data-act="sel" data-id="${b.id}">${esc(title(b))}</button></div>
-      ${l.why ? `<div class="card note info">${ic(TOOLS[l.tool]?.[1] || "info")}<div>${esc(l.why)}</div></div>` : ""}
-      ${surePicker([l], l.how === "sure" ? "A tool confirmed this." : "Worked out from other facts, not proven.")}
-      ${l.own && !l.auto ? `<label class="lbl" for="llabel">What the line means</label><input class="field" id="llabel" data-bind="llabel" value="${esc(l.label)}">` : ""}
-      <button class="btn danger" data-act="delLink">${ic("trash")} Remove this line</button>`;
+  computeIfNeeded();
+  const c = conn(S.sel), n = node(S.sel);
+  if (c) {
+    const l = c.link, person = !l && c.xs[0].kind === "person", low = l ? "" : c.box ? c.box.label : title(node(c.b));
+    const pick = (id, label, cur) => `<label class="lbl" for="${id}">${label}</label><select class="field" id="${id}" data-bind="${id}">${D.nodes.filter((x) => x.kind !== "note").map((x) => `<option value="${x.id}" ${x.id === cur ? "selected" : ""}>${esc(title(x))}</option>`).join("")}</select>`;
+    return `<div class="d-head"><span class="ticon">${ic("link")}</span><div class="grow"><strong>${l ? esc(l.label) : `${esc(low)} ${person ? "reports to" : "to"} ${esc(title(node(c.a)))}`}</strong>${howChip({ how: c.xs.every((x) => x.how === "sure") ? "sure" : "guess", own: c.xs.every((x) => x.own) })}</div>${closeBtn()}</div>
+      ${l?.why ? `<div class="card note info">${ic(TOOLS[l.tool]?.[1] || "info")}<div>${esc(l.why)}</div></div>` : ""}
+      ${l ? pick("la", "From", l.a) + pick("lb", "To", l.b) + `<label class="lbl" for="llabel">What the line means</label><input class="field" id="llabel" data-bind="llabel" value="${esc(l.label)}">${surePicker([l], l.how === "sure" ? "A tool confirmed this." : "Worked out from other facts, not proven.")}` : viaPicker(c.xs, c.xs.length > 1)}
+      <button class="btn danger" data-act="cut">${ic("trash")} Delete this line</button><span class="small muted">You can also drag either end of the line to another item.</span>`;
   }
   if (S.sel?.startsWith("g:")) {
-    computeIfNeeded();
     const b = M?.boxes.find((x) => x.key === S.sel);
     if (!b) return "";
     const ns = b.ids.map(node), net = b.parent && b.key !== "g:web";
@@ -330,8 +446,8 @@ function detail() {
   const net = layerOf(n) === "net", rel = D.links.filter((k) => k.a === n.id || k.b === n.id);
   const kids = D.nodes.filter((x) => x.via === n.id);
   const runs = n.from.filter((f) => f[0] !== "you");
-  let o = `<div class="d-head">${avatar(n, 46)}<div class="grow"><strong>${esc(title(n))}</strong><span class="muted small">${kindName(n)}${n.sub ? ` · ${esc(n.sub)}` : ""}${mine(n) ? " · added by you" : ""}</span></div>${closeBtn()}</div>`;
-  if (mine(n) || S.edit) {
+  let o = `<div class="d-head">${avatar(n, 46)}<div class="grow"><strong>${esc(title(n))}</strong><span class="muted small">${kindName(n)}${n.sub ? ` · ${esc(n.sub)}` : ""}${mine(n) ? " · added by you" : ""}</span></div>${mine(n) || n.id === "inet" ? "" : `<button class="icon-btn" aria-label="Rename or change type" title="Rename or change type" aria-pressed="${S.rename}" data-act="rename">${ic("edit")}</button>`}${closeBtn()}</div>`;
+  if (mine(n) || S.rename) {
     o += `<label class="lbl" for="nname">${n.kind === "note" ? "Text" : "Name"}</label><input class="field" id="nname" data-bind="nname" value="${esc(n.name)}" placeholder="${kindName(n)}">`;
     if (n.kind === "person") o += `<label class="lbl" for="nrole">Role</label><input class="field" id="nrole" data-bind="nrole" value="${esc(n.sub)}" placeholder="Not set">`;
     if (net) o += `<label class="lbl" for="nkind">Type</label><select class="field" id="nkind" data-bind="nkind">${Object.keys(KINDS).filter((k) => !LAYER[k] && k !== "internet").map((k) => `<option value="${k}" ${k === n.kind ? "selected" : ""}>${KINDS[k][0]}</option>`).join("")}</select>`;
@@ -344,19 +460,19 @@ function detail() {
   if (F.length) o += `<h3>What we know</h3><div class="card flush facts">${F.map(([k, v]) => `<div class="fact"><span class="k">${esc(k)}</span><div class="v"><span>${esc(v[0].v)}</span>${v.slice(1).filter((x) => x.v !== v[0].v).map((x) => `<span class="old">${esc(x.v)} · ${TOOLS[x.t][0]}, older</span>`).join("")}<span class="who">${[...new Set(v.map((x) => TOOLS[x.t][0]))].join(", ")}</span></div></div>`).join("")}</div>`;
   if (rel.length || kids.length) o += `<h3>Connected with</h3><div class="card flush">${rel.map((k) => { const x = node(k.a === n.id ? k.b : k.a); return `<button class="list-row slim" data-act="sel" data-id="${k.id}">${avatar(x, 30)}<span class="txt"><strong>${esc(title(x))}</strong><span class="sub">${k.a === n.id ? esc(k.label) : esc(k.label) + " (from there)"} · ${howText[k.how].toLowerCase()}${k.own ? " by you" : ""}</span></span>${ic("chevronRight")}</button>`; }).join("")}${kids.length ? `<div class="fact"><span class="k">${n.kind === "person" ? "Manages" : "Behind it"}</span><div class="v">${n.kind === "person" ? "" : `${kids.length} item${kids.length === 1 ? "" : "s"}: `}${esc(kids.slice(0, 4).map((x) => x.name || kindName(x)).join(", "))}${kids.length > 4 ? "…" : ""}</div></div>` : ""}</div>`;
   if (runs.length) o += `<h3>Where this came from</h3><div class="card flush">${runs.map((f) => `<button class="list-row slim" data-act="run" data-t="${f[0]}" data-w="${f[1]}"><span class="ticon sm">${ic(TOOLS[f[0]][1])}</span><span class="txt"><strong>${TOOLS[f[0]][0]}</strong><span class="sub">${f[1]}</span></span>${ic("chevronRight")}</button>`).join("")}</div>`;
+  if (n.kind !== "note") o += `<label class="lbl" for="njoin">Connect to</label><select class="field" id="njoin" data-bind="njoin"><option value="">Choose an item, or drag from a + on the map</option>${D.nodes.filter((x) => x.id !== n.id && x.kind !== "note").map((x) => `<option value="${x.id}">${esc(title(x))}</option>`).join("")}</select>`;
   o += `<div class="row-btns">${S.sub === "all" ? `<button class="btn" data-act="onMap" data-id="${n.id}">${ic("network")} Show on map</button>` : ""}${n.ip && net ? `<button class="btn" data-act="stub" data-t="Starts a port scan of ${esc(n.ip)}">${ic("radar")} Scan</button>` : ""}${net && !INFRA.includes(n.kind) ? `<button class="btn" data-act="stub" data-t="Opens the full device page">Open device</button>` : ""}
     ${mine(n) ? `<button class="btn danger" data-act="delNode">${ic("trash")} Delete</button>` : n.id !== "inet" && S.sub === "map" ? `<button class="btn" data-act="hide">${ic("eye")} Hide from map</button>` : ""}</div>`;
   return o;
 }
 const closeBtn = () => `<button class="icon-btn" aria-label="Close details" data-act="sel" data-id="">${ic("close")}</button>`;
 function computeIfNeeded() { if (!M) M = computeMap(phone()); }
-const isBelow = (id, top) => { for (let p = node(id), i = 0; p && i < 30; p = node(p.via), i++) if (p.id === top) return true; return false; };
 function viaPicker(ns, many) {
   const via = ns.every((n) => n.via === ns[0].via) ? ns[0].via : "", how = ns.every((n) => n.how === "sure") ? "sure" : "guess";
   const person = ns[0].kind === "person";
   const opts = D.nodes.filter((x) => (person ? x.kind === "person" : INFRA.includes(x.kind)) && !ns.some((n) => isBelow(x.id, n.id)));
   const why = how === "sure" ? ns[0].why || (ns[0].id === "me" ? "Seen by the Wi‑Fi survey." : "Seen in the path to the internet.") : person ? "Guessed from job titles. Correct it if you know better." : "It answers on the same network, but a scan can't see the exact path.";
-  return `<label class="lbl" for="nvia">${person ? "Reports to" : "Connects through"}${many ? " (all of them)" : ""}</label><select class="field" id="nvia" data-bind="nvia"><option value="">${person ? "Nobody" : "Nothing yet"}</option>${opts.map((x) => `<option value="${x.id}" ${x.id === via ? "selected" : ""}>${esc(x.name || kindName(x))}</option>`).join("")}</select>${via ? surePicker(ns, why) : ""}`;
+  return `<label class="lbl" for="nvia">${person ? "Reports to" : "Connects through"}${many ? " (all of them)" : ""}</label><select class="field" id="nvia" data-bind="nvia"><option value="">${person ? "Nobody" : "Nothing yet"}</option>${opts.map((x) => `<option value="${x.id}" ${x.id === via ? "selected" : ""}>${esc(x.name || kindName(x))}</option>`).join("")}</select>${via || ns.some((n) => n.auto) ? surePicker(ns, why) : ""}`;
 }
 
 /* ------------------------------------------------------------------ Everything */
@@ -395,19 +511,22 @@ function scrAll() {
 
 /* ------------------------------------------------------------------ Map screen */
 function scrMap() {
-  const small = phone() || cls().height !== "regular" || cls().nav === "rail" || (S.sel && sidePane()), tgl = (k, l) => `<button class="chip ${S[k] ? "on" : ""}" aria-pressed="${S[k]}" data-act="toggle" data-k="${k}">${S[k] ? ic("check") : ""}${l}</button>`;
+  const small = phone() || cls().height !== "regular" || cls().nav === "rail" || (S.sel && sidePane());
   const guess = D.nodes.filter((n) => n.via === "rt" && n.how === "guess" && !n.own && !INFRA.includes(n.kind) && n.kind !== "phone").length;
-  const tip = S.net && !S.connect && !S.edit && !S.sel && guess >= 4 && !D.dismissed.includes("sw") && !D.nodes.some((n) => n.kind === "switch");
-  return `<div class="mapwrap ${S.edit ? "editing" : ""}">
-    <div class="mtool">${S.edit
-      ? `<div class="mt-s"><button class="btn sm" data-act="addSheet">${ic("plus")} Add</button><button class="btn sm ${S.connect !== null ? "primary" : ""}" data-act="connect" aria-pressed="${S.connect !== null}">${ic("link")} Connect</button><button class="btn sm" data-act="undo" ${past.length ? "" : "disabled"} aria-label="Undo" title="Undo (Ctrl+Z)">${ic("undo")}</button><button class="btn sm" data-act="redo" ${future.length ? "" : "disabled"} aria-label="Redo" title="Redo (Ctrl+Shift+Z)">${ic("redo")}</button><button class="btn sm" data-act="tidy">${ic("sparkle")} Tidy up</button></div><button class="btn sm primary" data-act="edit">Done</button>`
-      : `<div class="mt-s"><label class="searchbox sm">${ic("search")}<input id="mq" data-bind="mq" value="${esc(S.mq)}" placeholder="Find on map" aria-label="Find on map"></label>
-        <div class="chips">${tgl("net", "Network")}${tgl("web", "Websites")}${tgl("people", "People")}${tgl("problems", "Problems")}${tgl("allLinks", "All links")}</div>
-        <select class="sort" id="group" data-bind="group" aria-label="Group by"><option value="kind" ${S.group === "kind" ? "selected" : ""}>By type</option><option value="room" ${S.group === "room" ? "selected" : ""}>By room</option></select>
-        ${D.hidden.length ? `<button class="btn sm" data-act="unhide">Show ${D.hidden.length} hidden</button>` : ""}<span class="grow"></span>
-        <button class="btn sm" data-act="update" ${S.updating ? "disabled" : ""} title="Last updated ${S.updated}">${S.updating ? `<span class="spinner"></span>` : ic("refresh")}${small ? "" : S.updating ? " Updating" : " Update"}</button><button class="btn sm" data-act="share" aria-label="Export">${ic("share")}${small ? "" : " Export"}</button></div><button class="btn sm primary" data-act="edit">${ic("edit")} Edit</button>`}</div>
+  const tip = S.net && !arr() && !S.sel && !S.pop && guess >= 4 && !D.dismissed.includes("sw") && !D.nodes.some((n) => n.kind === "switch");
+  const off = ["net", "web", "people"].filter((k) => !S[k]).length + (D.hidden.length ? 1 : 0);
+  const sw = (k, l, d) => `<label class="opt"><span class="txt"><strong>${l}</strong>${d ? `<span class="sub">${d}</span>` : ""}</span><input class="switch" type="checkbox" data-sw="${k}" id="sw-${k}" ${S[k] ? "checked" : ""}></label>`;
+  const b = (act, icon, label, x = "") => `<button class="btn sm" data-act="${act}" aria-label="${label}" title="${label}" ${x}>${ic(icon)}</button>`;
+  return `<div class="mapwrap">
+    <div class="mtool"><div class="mt-s"><button class="btn sm primary" data-act="addSheet">${ic("plus")} Add</button>${b("undo", "undo", "Undo (Ctrl+Z)", past.length ? "" : "disabled")}${b("redo", "redo", "Redo (Ctrl+Shift+Z)", future.length ? "" : "disabled")}
+        <button class="btn sm tog ${S.grid ? "on" : ""}" aria-pressed="${S.grid}" data-act="grid" title="Snap to grid (G). Hold Alt to place freely once.">${ic("grid")} Grid ${S.grid ? "on" : "off"}</button>
+        <button class="btn sm" data-act="tidy" title="Line everything up again" ${Object.keys(D.pos).length ? "" : "disabled"}>${ic("sparkle")}${small ? " Tidy" : " Tidy up"}</button>
+        <span class="grow"></span>
+        <label class="searchbox sm">${ic("search")}<input id="mq" data-bind="mq" value="${esc(S.mq)}" placeholder="Find on map" aria-label="Find on map"></label>
+        ${small ? b("update", S.updating ? "clock" : "refresh", `Update. Last updated ${S.updated}`, S.updating ? "disabled" : "") : `<button class="btn sm" data-act="update" ${S.updating ? "disabled" : ""} title="Last updated ${S.updated}">${S.updating ? `<span class="spinner"></span> Updating` : ic("refresh") + " Update"}</button>`}${b("share", "share", "Export")}</div>
+        <button class="btn sm tog ${S.pop ? "on" : ""}" aria-expanded="${S.pop}" data-act="pop">${ic("layers")} Show${off ? ` <span class="offn">${off} off</span>` : ""}</button></div>
     <div class="mcanvas"><svg id="map" role="group" aria-label="Network map"><g id="world"></g></svg>
-      ${S.connect !== null ? `<div class="mhint">${S.connect ? `Now tap what <strong>${esc(title(node(S.connect)))}</strong> connects to` : "Tap the first item"}<button class="link" data-act="connect">Cancel</button></div>` : S.edit && !S.sel ? `<div class="mhint">Drag things where you want them. Drop a device on a switch or access point to connect it there, or a person on their manager.</div>` : ""}
+      ${S.pop ? `<div class="mpop card" role="group" aria-label="What to show">${sw("net", "Network")}${sw("web", "Websites")}${sw("people", "People")}${sw("problems", "Problems")}${sw("allLinks", "All connections", "Not only those of the selected item")}<label class="opt"><span class="txt"><strong>Group devices</strong></span><select class="sort" id="group" data-bind="group"><option value="kind" ${S.group === "kind" ? "selected" : ""}>By type</option><option value="room" ${S.group === "room" ? "selected" : ""}>By room</option></select></label>${D.hidden.length ? `<button class="btn sm" data-act="unhide">${ic("eye")} Show ${D.hidden.length} hidden item${D.hidden.length > 1 ? "s" : ""}</button>` : ""}</div>` : ""}
       ${tip ? `<div class="mtip card"><div class="ins-t">${ic("ethernet")}<strong>Is there a switch here?</strong></div><p>Scans can't see simple switches. ${guess} devices may be plugged into one.</p><div class="row-btns"><button class="btn sm primary" data-act="addSwitch">Add a switch</button><button class="btn sm" data-act="dismiss" data-id="sw">No</button></div></div>` : ""}
       <div class="mzoom"><button aria-label="Zoom out" data-act="zoom" data-f="0.8">${ic("minus")}</button><button id="zoomv" data-act="fit" title="Fit everything (F)">100%</button><button aria-label="Zoom in" data-act="zoom" data-f="1.25">${ic("plus")}</button></div>
       <div class="mkey"><span class="how sure">Confirmed</span><span class="how guess">Assumed</span><span class="how sure own">Set by you</span></div>
@@ -450,18 +569,18 @@ function sheetHtml() {
   const s = S.sheet;
   if (!s) return "";
   const wrap = (t, b) => `<div class="scrim" data-act="closeSheet"><div class="sheet" role="dialog" aria-label="${t}"><div class="grab"></div><div class="d-head"><h2 class="grow">${t}</h2><button class="icon-btn" aria-label="Close" data-act="closeSheet">${ic("close")}</button></div>${b}</div></div>`;
-  if (s.k === "add") return wrap("Add to the map", `<p>For things scans can't see, or that aren't there yet.</p><div class="addgrid">${ADDABLE.map((k) => `<button data-act="add" data-v="${k}">${avatar({ kind: k }, 44)}<span>${KINDS[k][0]}</span></button>`).join("")}</div>`);
+  if (s.k === "add") return wrap("Add to the map", `<p>${s.from ? `It will be connected to <strong>${esc(title(node(s.from)))}</strong>.` : "For things scans can't see, or that aren't there yet."}</p><div class="addgrid">${ADDABLE.filter((k) => !s.from || k !== "note").map((k) => `<button data-act="add" data-v="${k}">${avatar({ kind: k }, 44)}<span>${KINDS[k][0]}</span></button>`).join("")}</div>`);
   if (s.k === "run") return wrap(TOOLS[s.t][0], `<p>${s.w}</p><p>Opens the saved run in History with its full results. If that run has been cleared from History, the facts stay here.</p><div class="actions"><button class="btn" data-act="closeSheet">Done</button></div>`);
   return wrap("Export", `<div class="card flush inner">${[["image", "Picture (PNG)", "For a report or a chat"], ["pencil", "Editable diagram (draw.io)", "Opens in diagrams.net and Lucidchart"], ["path", "Drawing (SVG)", "Sharp at any size"], ["list", "Everything as a table (CSV)", "One row per item, with its sources"]].map(([i, t, d]) => `<button class="list-row" data-act="export" data-t="${t}"><span class="ticon">${ic(i)}</span><span class="txt"><strong>${t}</strong><span class="sub">${d}</span></span></button>`).join("")}</div>
     <label class="opt"><span class="txt"><strong>Put the map in the project's report</strong><span class="sub">As it looks now</span></span><input class="switch" type="checkbox" checked></label><label class="opt"><span class="txt"><strong>Hide addresses and people's names</strong><span class="sub">For sharing outside the team</span></span><input class="switch" type="checkbox"></label>`);
 }
 function barHtml() {
   const seg = (k, cur, o) => `<div class="seg" role="group">${o.map(([v, l]) => `<button class="${cur === v ? "on" : ""}" data-act="mk" data-k="${k}" data-v="${v}">${l}</button>`).join("")}</div>`;
-  const tag = `<strong>FluidNettest</strong><span class="mk-tag">Mockup · draft 2</span>`;
+  const tag = `<strong>FluidNettest</strong><span class="mk-tag">Mockup · draft 3</span>`;
   if (!wide() && !S.mkOpen) return `<div class="mk-bar">${tag}<button class="btn sm" style="margin-left:auto" data-act="mkToggle">Options</button></div>`;
   return `<div class="mk-bar">${tag}${wide() ? `<span class="mk-group">Screen ${seg("size", S.size, SIZES)}</span>` : `<button class="btn sm" style="margin-left:auto" data-act="mkToggle">Done</button>`}<span class="mk-group">State ${seg("force", S.force, [["live", "Live"], ["loading", "Loading"], ["empty", "Empty"], ["error", "Error"]])}</span><span class="mk-group">Theme ${seg("theme", S.theme, [["light", "Light"], ["dark", "Dark"]])}</span><button class="btn sm" data-act="mk" data-k="reset">Reset</button></div>`;
 }
-const helpHtml = () => `<aside class="mk-help"><h3>New in draft 2</h3><ol><li><b>People</b> are an org chart. Tap <b>Lena Ortiz</b> to change the <b>Reports to</b> line.</li><li>Turn off <b>Network</b> and <b>Websites</b> to see only people.</li><li>Tap any line or item and use <b>How sure is this?</b> to switch between Assumed and Confirmed. Purple means you set it.</li><li><b>Go back to what the tools found</b> undoes your change to that line.</li></ol><h3 style="margin-top:12px">More to try</h3><ol><li>Tap <b>portal</b>. Its links show it runs on files-01.</li><li>Press <b>Edit</b> and drag a device onto <b>Treatment AP</b>, or a person onto their manager.</li><li><b>Add</b> a person, a switch or a note.</li><li>Press <b>Done</b>, then <b>Update</b>. Your changes stay.</li></ol></aside>`;
+const helpHtml = () => `<aside class="mk-help"><h3>New in draft 3</h3><ol><li><b>Drag anything</b>, any time. There's no Edit mode. Drag a group by its box.</li><li><b>Grid on / off</b> turns snapping off. Hold Alt to place one thing freely.</li><li><b>Connect:</b> tap an item, then drag from a blue <b>+</b> to another item. Drop on an empty spot to add something new there.</li><li><b>Move a line:</b> tap it, then drag one of its round ends to another item.</li><li><b>Delete a line:</b> tap it, then the bin on it, or press Delete.</li><li><b>Undo</b> takes back any of this. <b>Tidy up</b> lines everything up again.</li></ol><h3 style="margin-top:12px">Also here</h3><ol><li><b>Show</b> picks what's on the map, such as people only.</li><li>Tap a line for <b>How sure is this?</b></li><li><b>Update</b> adds a new tablet. Your layout stays.</li></ol></aside>`;
 
 function scale() { return Math.min(1, Math.max(320, innerWidth - 48 - (innerWidth > 1500 ? 330 : 0)) / S.fw, Math.max(420, innerHeight - 130) / S.fh); }
 function render() {
@@ -481,31 +600,17 @@ function render() {
 }
 
 /* ------------------------------------------------------------------ Actions */
-function select(id) { S.sel = id || null; S.mq = ""; render(); if (id && S.sub === "map") reveal(id); }
-function setVia(ids, via, how = "sure") { for (const id of ids) { const n = node(id); if (!n || (via && isBelow(via, id))) continue; keepAuto(n); n.via = via || undefined; n.how = how; delete D.pos.wide[id]; delete D.pos.tall[id]; } }
-function tapConnect(id) {
-  if (!S.connect) { S.connect = id; return render(); }
-  if (S.connect === id) return;
-  const a = node(S.connect), b = node(id);
-  S.connect = null;
-  if (a.kind === "person" && b.kind === "person" && !isBelow(b.id, a.id)) { S.sel = a.id; return change(() => setVia([a.id], b.id), `${title(a)} now reports to ${title(b)}`); }
-  const [dev, hub] = INFRA.includes(b.kind) ? [a, b] : INFRA.includes(a.kind) ? [b, a] : [];
-  if (hub && layerOf(dev) === "net" && !isBelow(hub.id, dev.id)) { S.sel = dev.id; return change(() => setVia([dev.id], hub.id), `${title(dev)} now connects through ${title(hub)}`); }
-  const l = { id: "u" + Date.now(), a: a.id, b: b.id, label: "Connected", how: "sure", own: true };
-  S.sel = l.id;
-  change(() => D.links.push(l), "Line added");
-  document.getElementById("llabel")?.select();
-}
+function select(id) { if (id !== S.sel) S.rename = false; S.sel = id || null; S.mq = ""; S.pop = false; render(); if (id && S.sub === "map") reveal(id); }
 const ACT = {
   mk(d) {
-    if (d.k === "reset") { D = SEED(); past = []; future = []; Object.assign(S, { sel: null, edit: false, connect: null, force: "live", q: "", mq: "", filter: "all", by: "", group: "kind", net: true, web: true, people: true, problems: true, allLinks: false, view: null, sheet: null, toasts: [], tab: "intel", sub: "map", updated: "20:31" }); }
+    if (d.k === "reset") { D = SEED(); past = []; future = []; Object.assign(S, { sel: null, grid: true, pop: false, rename: false, force: "live", q: "", mq: "", filter: "all", by: "", group: "kind", net: true, web: true, people: true, problems: true, allLinks: false, view: null, sheet: null, toasts: [], tab: "intel", sub: "map", updated: "20:31" }); }
     else if (d.k === "size") { const z = SIZES.find((x) => x[0] === d.v); S.size = d.v; S.fw = z[2]; S.fh = z[3]; S.view = null; }
     else { S[d.k] = d.v; S.sel = null; S.view = null; }
     render();
   },
   mkToggle() { S.mkOpen = !S.mkOpen; render(); },
   tab(d) { S.tab = d.v; S.sel = null; S.view = null; render(); },
-  sub(d) { S.sub = d.v; S.connect = null; S.edit = false; S.view = null; render(); if (d.v === "map" && S.sel) reveal(S.sel); },
+  sub(d) { S.sub = d.v; S.pop = false; S.view = null; render(); if (d.v === "map" && S.sel) reveal(S.sel); },
   openMap() { S.tab = "intel"; S.sub = "map"; S.view = null; render(); },
   sel(d) { select(d.id); },
   set(d) { S[d.k] = d.v; render(); },
@@ -514,10 +619,12 @@ const ACT = {
   dismiss(d) { change(() => D.dismissed.push(d.id)); render(); },
   clearFilters() { S.q = ""; S.filter = "all"; S.by = ""; render(); },
   live() { S.force = "live"; S.view = null; render(); },
-  edit() { S.edit = !S.edit; S.connect = null; if (!S.edit) S.sel = null; render(); },
-  connect() { S.connect = S.connect === null ? "" : null; S.sel = null; render(); },
+  grid() { S.grid = !S.grid; render(); },
+  pop() { S.pop = !S.pop; render(); },
+  rename() { S.rename = !S.rename; render(); if (S.rename) document.getElementById("nname")?.select(); },
+  cut() { const c = conn(S.sel); if (!c) return; const t = c.link ? "Line deleted" : c.xs[0].kind === "person" ? `${title(c.xs[0])} reports to nobody now` : `${c.box ? c.box.label : title(c.xs[0])} disconnected`; S.sel = null; change(() => cut(c), t); },
   undo, redo,
-  tidy() { change(() => { D.pos = { wide: {}, tall: {} }; S.view = null; }, "Everything lined up again"); },
+  tidy() { change(() => { D.pos = {}; S.view = null; }, "Everything lined up again"); },
   zoom(d) { zoomBy(+d.f); }, fit() { fit(); },
   addSheet() { S.sheet = { k: "add" }; render(); },
   share() { S.sheet = { k: "share" }; render(); },
@@ -526,31 +633,41 @@ const ACT = {
   export(d) { S.sheet = null; toast(`Mockup only: this would save “${d.t}”`); },
   stub(d) { toast(d.t); },
   add(d) {
+    const from = S.sheet?.from, at = S.sheet?.at;
     const n = { id: "n" + Date.now(), kind: d.v, name: "", room: "", how: "sure", own: true, from: [["you", "Just now", []]] };
-    if (layerOf(n) === "net") { const s = node(S.sel); n.via = s && INFRA.includes(s.kind) && s.id !== "inet" ? s.id : "rt"; }
-    if (d.v === "person" && node(S.sel)?.kind === "person") n.via = S.sel;
+    if (from) n.via = undefined;
+    else if (layerOf(n) === "net") { const s = node(S.sel); n.via = s && INFRA.includes(s.kind) && s.id !== "inet" ? s.id : "rt"; }
+    if (!from && d.v === "person" && node(S.sel)?.kind === "person") n.via = S.sel;
     Object.assign(S, { sheet: null, sel: n.id, tab: "intel", net: true, web: true, people: true });
-    if (S.sub === "map") S.edit = true;
-    change(() => { D.nodes.push(n); if (n.kind === "note") { n.name = "New note"; const el = document.getElementById("map"), v = S.view; if (el && v) D.pos[v.tall ? "tall" : "wide"][n.id] = { x: (el.clientWidth / 2 - v.x) / v.k, y: (el.clientHeight / 3 - v.y) / v.k }; } }, `${KINDS[d.v][0]} added`);
+    const el = document.getElementById("map"), v = S.view;
+    change(() => {
+      D.nodes.push(n);
+      if (n.kind === "note") n.name = "New note";
+      // Dropped on an empty spot, or a note: it goes exactly there. Anything else finds its place in the tree.
+      if (el && v && (at || n.kind === "note")) freeze().n[n.id] = at || { x: snap((el.clientWidth / 2 - v.x) / v.k), y: snap((el.clientHeight / 3 - v.y) / v.k) };
+      if (from) { join(n.id, from); S.sel = n.id; }
+    }, `${KINDS[d.v][0]} added`);
     if (S.sub === "map") reveal(n.id);
     document.getElementById("nname")?.select();
   },
   addSwitch() {
     const id = "sw" + Date.now();
-    change(() => { D.nodes.push({ id, kind: "switch", name: "Switch", via: "rt", how: "sure", own: true, room: "", from: [["you", "Just now", []]] }); setVia(D.nodes.filter((n) => n.via === "rt" && n.how === "guess" && !n.own && n.kind !== "phone" && n.id !== id).map((n) => n.id), id, "guess"); S.sel = null; S.view = null; }, "Switch added between the router and its cabled devices");
+    change(() => {
+      // In your own arrangement, everything below the router moves down to make room for it.
+      for (const m of Object.values(D.pos)) { const r = m.n.rt; if (!r) continue; for (const p of [...Object.values(m.n), ...Object.values(m.b)]) if (p !== r && p.y > r.y + 36) p.y += 126; m.n[id] = { x: r.x, y: r.y + 126 }; }
+      D.nodes.push({ id, kind: "switch", name: "Switch", via: "rt", how: "sure", own: true, room: "", from: [["you", "Just now", []]] }); setVia(D.nodes.filter((n) => n.via === "rt" && n.how === "guess" && !n.own && n.kind !== "phone" && n.id !== id).map((n) => n.id), id, "guess"); S.sel = null; if (!arr()) S.view = null; }, "Switch added between the router and its cabled devices");
   },
   unhide() { change(() => (D.hidden = [])); render(); },
   hide() { const id = S.sel, n = node(id); S.sel = null; change(() => D.hidden.push(id), `${title(n)} hidden from the map`); },
-  delNode() { const id = S.sel, n = node(id); S.sel = null; change(() => { for (const c of D.nodes) if (c.via === id) c.via = n.via; D.nodes = D.nodes.filter((x) => x.id !== id); D.links = D.links.filter((l) => l.a !== id && l.b !== id); delete D.pos.wide[id]; delete D.pos.tall[id]; }, `${title(n)} deleted`); },
-  delLink() { const id = S.sel; S.sel = null; change(() => (D.links = D.links.filter((l) => l.id !== id)), "Line removed"); },
+  delNode() { const id = S.sel, n = node(id); S.sel = null; change(() => { for (const c of D.nodes) if (c.via === id) c.via = n.via; D.nodes = D.nodes.filter((x) => x.id !== id); D.links = D.links.filter((l) => l.a !== id && l.b !== id); for (const a of Object.values(D.pos)) delete a.n[id]; }, `${title(n)} deleted`); },
   how(d) { const xs = selected(); if (xs.every((x) => x.how === d.v)) return; change(() => xs.forEach((x) => { keepAuto(x); x.how = d.v; }), `Marked as ${howText[d.v].toLowerCase()} by you`); },
-  auto() { const xs = selected(), group = S.sel.startsWith("g:"); change(() => xs.forEach((x) => { if (!x.auto) return; const a = x.auto; x.how = a.how; if (x.a) x.label = a.label; else x.via = a.via; delete x.auto; delete x.own; }), "Back to what the tools found"); if (group) { S.sel = null; render(); } },
+  auto() { const xs = selected(), group = S.sel.startsWith("g:"); change(() => xs.forEach((x) => { if (!x.auto) return; const a = x.auto; x.how = a.how; if (x.a) Object.assign(x, { label: a.label, a: a.a, b: a.b, why: a.why }); else { x.via = a.via; const m = arr(); if (m && !INFRA.includes(x.kind)) delete m.n[x.id]; } delete x.auto; delete x.own; }), "Back to what the tools found"); if (group) { S.sel = null; render(); } },
   update() {
     S.updating = true; render();
     setTimeout(() => {
       S.updating = false; S.updated = "just now";
       if (node("new1")) return toast("Nothing new. Your changes stayed.");
-      D.nodes.push(structuredClone(NEW_DEVICE)); S.view = null;
+      D.nodes.push(structuredClone(NEW_DEVICE)); if (!arr()) S.view = null;
       toast("1 new device added. Your changes stayed.");
     }, 1400);
   },
@@ -563,19 +680,26 @@ root.addEventListener("click", (e) => {
 });
 let typing = null;
 function bind(e) {
-  const el = e.target, k = el.dataset?.bind;
+  const el = e.target, k = el.dataset?.bind, w = el.dataset?.sw;
+  if (w && e.type === "change") { S[w] = el.checked; S.sel = null; if (w !== "problems" && w !== "allLinks" && !arr()) S.view = null; return render(); }
   if (!k) return;
   const v = el.value;
   if (["q", "mq", "by", "group"].includes(k)) { S[k] = v; if (k === "mq") { S.sel = null; if (e.type === "input") drawMap(); return; } if (k === "group" && S.sub === "map") S.view = null; return render(); }
   if (k === "nvia") {
     if (e.type !== "change") return;
-    const g = S.sel.startsWith("g:") ? M.boxes.find((b) => b.key === S.sel).ids : [S.sel];
-    if (g.length > 1) S.sel = null;
+    const g = selected().map((x) => x.id);
+    if (g.length > 1 || S.sel.startsWith("t:")) S.sel = null;
     const boss = node(g[0]).kind === "person";
     return change(() => setVia(g, v), v ? `${boss ? "Now reports to" : "Now connected through"} ${title(node(v))}` : boss ? "Reports to nobody" : "Not connected to anything");
   }
+  if (["la", "lb", "njoin"].includes(k)) {
+    if (e.type !== "change" || !v) return;
+    let t = "";
+    change(() => (t = k === "njoin" ? join(S.sel, v) : moveEnd(conn(S.sel), k === "la" ? "s" : "e", v)));
+    return t ? toast(t, true) : (past.pop(), render());
+  }
   // One undo step for a whole edit of a field, not one per letter.
-  const n = node(S.sel), l = linkOf(S.sel), put = () => { if (k === "llabel") l.label = v; else if (n) n[{ nname: "name", nkind: "kind", nip: "ip", nroom: "room", nrole: "sub" }[k]] = v; };
+  const n = node(S.sel), l = linkOf(S.sel), put = () => { if (k === "llabel") { keepAuto(l); l.label = v; } else if (n) n[{ nname: "name", nkind: "kind", nip: "ip", nroom: "room", nrole: "sub" }[k]] = v; };
   if (typing !== S.sel + k) { typing = S.sel + k; change(put); } else put();
   if (e.type === "change") { typing = null; renderAfterPress(); } else drawMap();
 }
@@ -587,18 +711,25 @@ function renderAfterPress() { if (pressed) setTimeout(renderAfterPress, 30); els
 root.addEventListener("input", bind);
 root.addEventListener("change", bind);
 
-/* Pointer: drag the background to pan, pinch or wheel to zoom, drag an item while editing. */
+/* Pointer: drag an item, a group, a line's end or a new line; drag the background to pan; pinch or wheel to zoom. */
 const pts = new Map();
 let drag = null;
-const k0 = () => { const r = document.getElementById("map").getBoundingClientRect(), el = document.getElementById("map"); return { r, f: r.width / el.clientWidth }; };
+const k0 = () => { const el = document.getElementById("map"), r = el.getBoundingClientRect(); return { r, f: r.width / el.clientWidth }; };
+const world = (e) => { const { r, f } = k0(); return { x: ((e.clientX - r.left) / f - S.view.x) / S.view.k, y: ((e.clientY - r.top) / f - S.view.y) / S.view.k }; };
+/** The item under a point; anywhere on its picture or name counts. */
+const under = (p, not) => D.nodes.filter((n) => n.id !== not && n.kind !== "note" && M.pos[n.id]).map((n) => [n.id, Math.hypot(M.pos[n.id].x - p.x, M.pos[n.id].y + 12 - p.y)]).filter((x) => x[1] < 48).sort((a, b) => a[1] - b[1])[0]?.[0];
 root.addEventListener("pointerdown", (e) => {
-  if (e.target.classList.contains("mk-handle")) { const s = scale(); drag = { frame: true, x: e.clientX, y: e.clientY, w: S.fw, h: S.fh, s }; return; }
+  if (e.target.classList.contains("mk-handle")) { drag = { frame: true, x: e.clientX, y: e.clientY, w: S.fw, h: S.fh, s: scale() }; return; }
   const svg = e.target.closest?.("#map");
   if (!svg || e.button) return;
+  try { svg.setPointerCapture(e.pointerId); } catch {}
   pts.set(e.pointerId, [e.clientX, e.clientY]);
-  if (pts.size === 2) { const [a, b] = [...pts.values()]; drag = { pinch: Math.hypot(a[0] - b[0], a[1] - b[1]) }; return; }
-  const n = e.target.closest("[data-n]")?.dataset.n, line = e.target.closest("[data-l]")?.dataset.l, g = e.target.closest("[data-g]")?.dataset.g;
-  drag = { x: e.clientX, y: e.clientY, n, line, g, moved: false, v: { ...S.view }, p: n && { ...M.pos[n] }, f: k0().f };
+  if (pts.size === 2) { if (drag?.before) { D = JSON.parse(drag.before); drawMap(); } const [a, b] = [...pts.values()]; drag = { pinch: Math.hypot(a[0] - b[0], a[1] - b[1]) }; return; }
+  const at = (k) => e.target.closest(`[data-${k}]`)?.dataset[k];
+  const n = at("n"), g = at("g"), touch = e.pointerType === "touch";
+  drag = { x: e.clientX, y: e.clientY, touch, f: k0().f, v: { ...S.view }, n, line: at("l"), g, pull: at("pull"), end: at("end"), bin: at("bin"), p0: world(e),
+    // With a finger, a group moves by its title bar, so you can still slide the map from inside a group.
+    hold: n || (g && (!touch || at("grip")) ? g : null), moved: false };
 });
 addEventListener("pointermove", (e) => {
   if (!drag) return;
@@ -606,35 +737,75 @@ addEventListener("pointermove", (e) => {
   if (pts.has(e.pointerId)) pts.set(e.pointerId, [e.clientX, e.clientY]);
   if (drag.pinch) { if (pts.size < 2) return; const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), { r, f } = k0(); zoomBy(d / drag.pinch, ((a[0] + b[0]) / 2 - r.left) / f, ((a[1] + b[1]) / 2 - r.top) / f); drag.pinch = d; return; }
   const dx = (e.clientX - drag.x) / drag.f, dy = (e.clientY - drag.y) / drag.f;
-  if (!drag.moved && Math.hypot(dx, dy) < 5) return;
-  if (drag.n && S.edit && S.connect === null) {
-    if (!drag.moved) { drag.before = JSON.stringify(D); drag.targets = { ...M.pos }; }
+  if (!drag.moved && Math.hypot(dx, dy) < (drag.touch ? 9 : 4)) return;
+  if (drag.bin) return;
+  if (drag.pull || drag.end) {
     drag.moved = true;
-    const p = { x: drag.p.x + dx / S.view.k, y: drag.p.y + dy / S.view.k };
-    D.pos[S.view.tall ? "tall" : "wide"][drag.n] = p;
-    const me = node(drag.n);
-    const fits = (id) => (me.kind === "person" ? node(id).kind === "person" : INFRA.includes(node(id).kind) && id !== "inet");
-    drag.over = layerOf(me) === "net" || me.kind === "person" ? Object.entries(drag.targets).find(([id, q]) => id !== drag.n && fits(id) && Math.hypot(q.x - p.x, q.y - p.y) < 42 && !isBelow(id, drag.n))?.[0] : null;
-    // Keep everything else still while dragging, so the drop target doesn't slide away.
-    const w = document.getElementById("world"), el = w.querySelector(`[data-n="${drag.n}"]`);
-    if (el) { el.setAttribute("transform", `translate(${p.x - drag.p.x} ${p.y - drag.p.y})`); el.classList.add("dragging"); w.querySelectorAll(".drop").forEach((x) => x.classList.remove("drop")); if (drag.over) w.querySelector(`[data-n="${drag.over}"]`)?.classList.add("drop"); }
-  } else { drag.moved = true; S.view.x = drag.v.x + dx; S.view.y = drag.v.y + dy; applyView(); }
+    const p = world(e), c = drag.end && conn(S.sel), l = c && lineAt(S.sel), from = drag.pull ? [M.pos[drag.pull].x, M.pos[drag.pull].y] : drag.end === "s" ? l.e : l.s;
+    drag.over = under(p, drag.pull || (c.link ? (drag.end === "s" ? c.b : c.a) : drag.end === "s" ? c.b : c.a));
+    drag.at = p;
+    const w = document.getElementById("world"), q = drag.over ? M.pos[drag.over] : p;
+    w.querySelectorAll(".drop").forEach((x) => x.classList.remove("drop"));
+    w.querySelectorAll(".dim").forEach((x) => x.classList.remove("dim"));
+    if (drag.over) w.querySelector(`[data-n="${drag.over}"]`)?.classList.add("drop");
+    let t = document.getElementById("wire");
+    if (!t) { t = document.createElementNS("http://www.w3.org/2000/svg", "path"); t.id = "wire"; w.prepend(t); w.append(t); }
+    t.setAttribute("d", `M${from.join(" ")}L${q.x} ${q.y}`);
+    return;
+  }
+  if (!drag.hold) { drag.moved = true; S.view.x = drag.v.x + dx; S.view.y = drag.v.y + dy; return applyView(); }
+  if (!drag.moved) {
+    drag.moved = true;
+    drag.before = JSON.stringify(D);
+    const b = M.boxes.find((x) => x.key === drag.hold);
+    drag.from = b ? { x: b.x, y: b.y } : { ...M.pos[drag.hold] };
+    // Where its group is, to be able to put it back in.
+    const home = !b && M.inBox.get(drag.hold);
+    drag.home = home ? { x: home.x, y: home.y, w: home.w, h: home.h } : null;
+    freeze();
+    document.getElementById("map").classList.add("moving");
+  }
+  const a = arr(), q = { x: snap(drag.from.x + dx / S.view.k, e.altKey), y: snap(drag.from.y + dy / S.view.k, e.altKey) };
+  if (drag.n) a.n[drag.n] = q; else a.b[drag.hold] = q;
+  drawMap();
 });
+function reorder(id, p) {
+  delete arr().n[id];
+  M = computeMap(S.view.tall);
+  const near = M.inBox.get(id).ids.map((x) => [x, Math.hypot(M.pos[x].x - p.x, M.pos[x].y - p.y)]).sort((a, b) => a[1] - b[1])[0][0];
+  if (near === id) return;
+  const i = D.nodes.findIndex((n) => n.id === id), after = i < D.nodes.findIndex((n) => n.id === near), [n] = D.nodes.splice(i, 1);
+  D.nodes.splice(D.nodes.findIndex((x) => x.id === near) + (after ? 1 : 0), 0, n);
+}
 function up(e) {
   pts.delete(e.pointerId);
   const d = drag;
   drag = null;
-  if (!d || d.frame || d.pinch || e.type === "pointercancel") { if (d?.before) { D = JSON.parse(d.before); drawMap(); } return; }
+  document.getElementById("map")?.classList.remove("moving");
+  if (!d || d.frame || d.pinch || e.type === "pointercancel") { if (d?.before) D = JSON.parse(d.before); if (d && !d.frame && !d.pinch) drawMap(); return; }
   if (!d.moved) {
-    if (S.connect !== null) { if (d.n) tapConnect(d.n); return; }
-    if (!e.target.closest?.("#map")) return;
+    if (d.bin) return ACT.cut();
+    if (d.pull || d.end || (e.type === "pointerup" && !d.n && !d.line && !d.g && !e.target.closest?.("#map"))) return;
     if (d.n) return select(S.sel === d.n ? null : d.n);
-    if (d.line) return select(d.line.startsWith("t:") ? d.line.slice(2) : d.line);
-    return select(d.g || null);
+    return select(d.line || d.g || null);
+  }
+  if (d.pull) {
+    if (d.over) { let t = ""; change(() => (t = join(d.pull, d.over))); return toast(t, true); }
+    S.sheet = { k: "add", from: d.pull, at: { x: snap(d.at.x), y: snap(d.at.y) } };
+    return render();
+  }
+  if (d.end) {
+    if (!d.over) { drawMap(); return toast("Drop the end on an item to move the line there"); }
+    let t = "";
+    change(() => (t = moveEnd(conn(S.sel), d.end, d.over)));
+    if (!t) { past.pop(); return drawMap(); }
+    tidySel();
+    return toast(t, true);
   }
   if (d.before) {
+    // Dropped back inside its own group: it takes the nearest place in it.
+    if (d.n && d.home && !INFRA.includes(node(d.n).kind)) { const p = arr().n[d.n]; if (p.x > d.home.x && p.x < d.home.x + d.home.w && p.y > d.home.y && p.y < d.home.y + d.home.h) reorder(d.n, p); }
     past.push(d.before); future = [];
-    if (d.over) { setVia([d.n], d.over); S.sel = null; return toast(`${title(node(d.n))} now ${node(d.n).kind === "person" ? "reports to" : "connects through"} ${title(node(d.over))}`, true); }
     render();
   }
 }
@@ -644,19 +815,20 @@ root.addEventListener("wheel", (e) => { if (!e.target.closest("#map")) return; e
 
 addEventListener("keydown", (e) => {
   const field = /INPUT|SELECT|TEXTAREA/.test(e.target.tagName), onMap = S.tab === "intel" && S.sub === "map";
-  if (e.key === "Escape") { if (S.sheet) S.sheet = null; else if (S.connect !== null) S.connect = null; else if (S.mq) S.mq = ""; else S.sel = null; return render(); }
+  if (e.key === "Escape") { if (S.sheet) S.sheet = null; else if (S.pop) S.pop = false; else if (S.mq) S.mq = ""; else S.sel = null; return render(); }
   if (field) return;
   const n = e.target.dataset?.n;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); return e.shiftKey ? redo() : undo(); }
-  if (n && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); return S.connect !== null ? tapConnect(n) : select(n); }
+  if (n && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); return select(n); }
   if (e.key === "/") { const q = document.getElementById("mq") || document.getElementById("q"); if (q) { e.preventDefault(); q.focus(); } return; }
   if (!onMap || e.ctrlKey || e.metaKey) return;
   if (e.key === "f") return fit();
+  if (e.key === "g") return ACT.grid();
   if (e.key === "+" || e.key === "=") return zoomBy(1.25);
   if (e.key === "-") return zoomBy(.8);
-  if (S.edit && (e.key === "Delete" || e.key === "Backspace") && S.sel) { const l = linkOf(S.sel), x = node(S.sel); if (l) ACT.delLink(); else if (x && mine(x)) ACT.delNode(); else if (x && x.id !== "inet") ACT.hide(); return; }
-  const step = { ArrowLeft: [-16, 0], ArrowRight: [16, 0], ArrowUp: [0, -16], ArrowDown: [0, 16] }[e.key];
-  if (step && n && S.edit) { e.preventDefault(); const p = M.pos[n]; change(() => (D.pos[S.view.tall ? "tall" : "wide"][n] = { x: p.x + step[0], y: p.y + step[1] })); render(); }
+  if ((e.key === "Delete" || e.key === "Backspace") && S.sel) { const x = node(S.sel); if (conn(S.sel)) ACT.cut(); else if (x && mine(x)) ACT.delNode(); else if (x && x.id !== "inet") ACT.hide(); return; }
+  const step = { ArrowLeft: [-18, 0], ArrowRight: [18, 0], ArrowUp: [0, -18], ArrowDown: [0, 18] }[e.key];
+  if (step && (n || node(S.sel))) { e.preventDefault(); const id = n || S.sel, p = M.pos[id]; if (!p) return; change(() => (freeze().n[id] = { x: snap(p.x + step[0]), y: snap(p.y + step[1]) })); render(); }
 });
 addEventListener("resize", () => { const s = frame().join() + innerWidth + innerHeight; if (s !== S.lastSize) { S.lastSize = s; S.view = null; render(); } });
 render();
