@@ -11,6 +11,7 @@ All notable changes to FluidNettest are listed here. The format follows
 - New builds for macOS, iPhone and iPad are paused. 0.8.0 stays available for them
 
 ### Fixed
+- On Windows, the app icon fills its space instead of looking small on the desktop, in the taskbar and in the Start menu, and it's sharp in the title bar and taskbar at every display scale
 - Switching to another tab or screen no longer loses anything: scans and tools keep running, and their progress, results and what you typed are there when you come back. This covers port scans, Find devices, every tool, server audits, SSH terminals, Intel, the Wi-Fi survey and half-filled forms
 - Results always go into the project a scan was started in, even when you open another project before it ends
 

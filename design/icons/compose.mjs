@@ -62,7 +62,7 @@ const luma = (hex) => [1, 3, 5].reduce((s, i, k) => s + parseInt(hex.slice(i, i 
 /**
  * One finished SVG.
  * shape: "mac" (Big Sur grid, margin and shadow), "full" (square, for iOS, stores and maskable),
- *        "circle" (round), "squircle" (fills the canvas), "object" (no background), "background"
+ *        "circle" (round), "squircle" (fills the canvas), "windows" (fills it, with a larger object), "object" (no background), "background"
  * detail: "full", or "small" for 16 to 32 px
  * scale: size of the object layer (0.667 fits Android's 108 dp layers)
  */
@@ -79,6 +79,8 @@ function composeIcon(source, { shape = "mac", variant = "default", detail = "ful
   const ink = pale ? "#1D2733" : "#FFFFFF";
   const mono = `<g fill="${ink}">${p.mono.replaceAll("#000", ink)}</g>`;
   const art = v.mono ? mono : small ? p.small : p.object;
+  // Windows adds its own space around icons and shows them smaller than a Mac does, so fill the tile.
+  if (shape === "windows" && (!small || v.mono)) scale *= 1.15;
   const inner = scale === 1 ? art : `<g transform="translate(${512 * (1 - scale)} ${512 * (1 - scale)}) scale(${scale})">${art}</g>`;
   const object = small || v.mono ? inner : `<g filter="url(#fx-lift)">${inner}</g>`;
   const back = `${p.background}<rect width="1024" height="1024" fill="url(#fx-light)"/>`;

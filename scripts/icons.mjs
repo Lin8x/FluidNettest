@@ -68,13 +68,18 @@ export function exportAll(source, alternates = config.alternates) {
   // 16 to 32 px use the simpler drawing.
   const app = (size, o = {}) => png(composeIcon(icon, { detail: size <= 32 ? "small" : "full", ...o }), size);
 
+  // Windows has no margin of its own on the grid: the Mac shape's empty border makes the icon look small.
+  const win = (size, o = {}) => app(size, { shape: "windows", ...o });
+
   // Desktop: macOS, Windows, Linux
   const T = "src-tauri/icons";
   for (const [name, size] of [["32x32", 32], ["64x64", 64], ["128x128", 128], ["128x128@2x", 256], ["icon", 512]]) put(`${T}/${name}.png`, app(size));
   put(`${T}/icon.icns`, icns((s) => app(s)));
-  put(`${T}/icon.ico`, ico([32, 16, 20, 24, 40, 48, 64, 128, 256].map((s) => [s, app(s)])));
-  for (const s of [30, 44, 71, 89, 107, 142, 150, 284, 310]) put(`${T}/Square${s}x${s}Logo.png`, app(s));
-  put(`${T}/StoreLogo.png`, app(50));
+  put(`${T}/icon.ico`, ico([32, 16, 20, 24, 30, 36, 40, 48, 60, 64, 72, 80, 96, 128, 256].map((s) => [s, win(s)])));
+  for (const s of [30, 44, 71, 89, 107, 142, 150, 284, 310]) put(`${T}/Square${s}x${s}Logo.png`, win(s));
+  put(`${T}/StoreLogo.png`, win(50));
+  // The open window's title bar (16 px and up) and taskbar button (24 px and up), at every display scale
+  for (const v of ["default", ...alternates]) put(`${T}/windows/${v}.ico`, ico([16, 20, 24, 32, 40, 48, 64, 96].map((s) => [s, win(s, { variant: v })])));
   const H = "packaging/linux/icons/hicolor";
   for (const s of [16, 22, 24, 32, 48, 64, 128, 256, 512]) put(`${H}/${s}x${s}/apps/fluidnettest.png`, app(s));
   put(`${H}/scalable/apps/fluidnettest.svg`, composeIcon(icon));
@@ -129,8 +134,8 @@ export function exportAll(source, alternates = config.alternates) {
   // Web and PWA
   put("public/favicon.svg", composeIcon(icon, { detail: "small" }));
   put("public/icon.svg", composeIcon(icon));
-  put("public/icons/icon-192.png", app(192));
-  put("public/icons/icon-512.png", app(512));
+  put("public/icons/icon-192.png", win(192));
+  put("public/icons/icon-512.png", win(512));
   put("public/icons/maskable-512.png", png(composeIcon(icon, { shape: "full", scale: 0.86 }), 512));
   put("public/icons/apple-touch-icon.png", png(composeIcon(icon, { shape: "full" }), 180));
   for (const v of ["default", ...alternates]) put(`public/icons/app/${v}.png`, app(256, { variant: v }));

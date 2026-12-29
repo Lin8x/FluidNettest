@@ -65,7 +65,7 @@
     const dark = icon(s.sel, { shape: "squircle", variant: v === "minimal" ? v : "default", bg: ["#4A4F5A", "#121419"] });
     const sh = (src) => `<div class="sh"><img src="${src}" alt=""></div>`;
     const figs = [
-      [sh(icon(s.sel, { variant: v })), "Mac, Windows, Linux"], [sh(full), "iPhone, iPad"], [sh(round), "Android round"], [sh(full), "Android squircle"],
+      [sh(icon(s.sel, { variant: v })), "Mac, Linux"], [sh(icon(s.sel, { variant: v, shape: "windows" })), "Windows"], [sh(full), "iPhone, iPad"], [sh(round), "Android round"], [sh(full), "Android squircle"],
       [sh(dark), "iPhone dark"], [mono("#ffffff", "linear-gradient(#3b3b40,#0c0c0e)", "18px"), "iPhone tinted"], [mono("#0a3a73", "#cfe0fb", "50%"), "Android themed"], [mono("#2e3436", "#ffffff", "8px"), "Linux symbolic"],
     ];
     $("detail").innerHTML = `

@@ -49,6 +49,10 @@ objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSImage", "NSResponder"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSData"] }
 
+# The title bar and taskbar icon (src/icon.rs); already used by Tauri itself.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_HiDpi", "Win32_UI_WindowsAndMessaging"] }
+
 # Keep the binary small: the UI is plain web assets, the Rust side is a thin shell.
 [profile.release]
 codegen-units = 1

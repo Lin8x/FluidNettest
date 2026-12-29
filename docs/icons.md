@@ -42,7 +42,7 @@ follows it: macOS Big Sur-style 3D, original art, one family.
 | Android | Adaptive icon (separate foreground and background), a monochrome layer for themed icons, a round version, a TV banner |
 | iOS, iPadOS | Light, dark and tinted versions, plus the alternate icons |
 | macOS | `.icns` on the Big Sur grid, every size up to 1024 px |
-| Windows | `.ico` with every size from 16 to 256 px, plus Start menu tiles |
+| Windows | `.ico` with every size from 16 to 256 px, plus Start menu tiles. No empty border: the Mac grid's margin makes the icon look small in the taskbar |
 | Linux | SVG, PNGs in the hicolor sizes, a symbolic (one-color) version |
 | Web, PWA | Favicon, maskable and standard manifest icons, an Apple touch icon |
 | Stores, README | Store listing icons, the README logo, social preview art |

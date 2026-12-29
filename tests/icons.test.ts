@@ -44,7 +44,7 @@ describe("icon export", () => {
     expect(size("docs/images/store/social-1280x640.png")).toEqual([1280, 640]);
     expect(size("ios/FluidNettest/Assets.xcassets/AppIcon-Dark.appiconset/icon-1024.png")).toEqual([1024, 1024]);
     expect(size("packaging/linux/icons/hicolor/22x22/apps/fluidnettest.png")).toEqual([22, 22]);
-    expect(files.get("src-tauri/icons/icon.ico")!.readUInt16LE(4)).toBe(9);
+    expect(files.get("src-tauri/icons/icon.ico")!.readUInt16LE(4)).toBe(15);
     const mac = files.get("src-tauri/icons/icon.icns")!;
     expect(mac.toString("latin1", 0, 4)).toBe("icns");
     expect(mac.readUInt32BE(4)).toBe(mac.length);
@@ -101,6 +101,14 @@ describe("app icon setting", () => {
     const { labels } = JSON.parse(fs.readFileSync("design/icons/icons.json", "utf8"));
     for (const v of VARIANTS) expect(iconName(v.id)).toBe(v.name);
     for (const [id, label] of Object.entries(labels)) expect(swift).toContain(`name == "${id}" ? "${label}"`);
+  });
+
+  it("fills the canvas on Windows, without the Mac grid's margin", () => {
+    const source = read("radar-scope.svg");
+    const tile = (shape: string, detail = "full") => composeIcon(source, { shape, detail });
+    const edge = `<path d="${squircle(0, 0, 1024, (185.4 / 824) * 1024)}"/>`;
+    for (const detail of ["full", "small"]) expect(tile("windows", detail)).toContain(edge);
+    expect(tile("mac")).not.toContain(edge);
   });
 
   it("names the platform it runs on", () => {
