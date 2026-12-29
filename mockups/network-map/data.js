@@ -30,10 +30,13 @@ const KINDS = {
   vehicle: ["Vehicle", null, "vehicle", ["#c7a98b", "#94704a"]],
   interest: ["Financial interest", null, "interest", ["#c7a98b", "#94704a"]],
   tech: ["Technology", null, "tech", ["#6fd3e3", "#30b0c7"]],
+  photo: ["Photo", null, "image", ["#8e8cf0", "#5856d6"]],
+  message: ["Email message", null, "envelope", ["#8e8cf0", "#5856d6"]],
+  other: ["Something else", null, "info", ["#aeaeb2", "#8e8e93"]],
   note: ["Note", null, "note", ["#ffe27a", "#ffcc00"]],
 };
 const INFRA = ["internet", "isp", "router", "firewall", "switch", "ap"];
-const LAYER = { domain: "web", site: "web", cloudsvc: "web", cert: "web", tech: "web", account: "social", email: "social", org: "company", place: "company", vehicle: "company", interest: "company", person: "people", doc: "people", note: "note" };
+const LAYER = { domain: "web", site: "web", cloudsvc: "web", cert: "web", tech: "web", account: "social", email: "social", org: "company", place: "company", vehicle: "company", interest: "company", person: "people", doc: "people", photo: "people", message: "people", other: "company", note: "note" };
 const layerOf = (n) => LAYER[n.kind] || "net";
 
 const TOOLS = {

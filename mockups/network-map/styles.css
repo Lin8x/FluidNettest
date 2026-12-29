@@ -700,3 +700,11 @@ button.list-row:hover { background: var(--fill); }
 .fp-title { display: flex; align-items: center; gap: 16px; } .fp-title h1 { overflow-wrap: anywhere; }
 .droparea { flex: 1; border: 2px dashed var(--separator); border-radius: 20px; justify-content: center; }
 .spinner.big { width: 32px; height: 32px; }
+.findbox { display: flex; flex-direction: column; gap: 8px; } .findq { display: flex; gap: 8px; } .findq .searchbox { flex: 1; min-width: 0; } .findq .btn { min-height: 44px; } .findbox .chips { align-items: center; }
+.frow { padding: 10px 16px; border-bottom: .5px solid var(--separator); display: flex; flex-direction: column; gap: 10px; } .frow:last-child { border-bottom: 0; }
+.frow-h { display: flex; align-items: center; gap: 12px; min-height: 36px; } .frow .txt { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; } .frow .sub { font-size: 12.5px; color: var(--secondary); overflow-wrap: anywhere; }
+.frow.no { opacity: .6; } .frow.saved > .frow-h > svg.i { color: var(--green); } .frow.open { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.frow-b { display: flex; flex-wrap: wrap; gap: 8px; } .frow-b input { flex: 1 1 200px; width: auto; } .frow-b select { flex: 0 1 180px; width: auto; } .frow-b .btn { min-height: 44px; }
+.fullpage.still { animation: none; }
+.fmts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; max-width: 520px; font-size: 13px; color: var(--secondary); } .fmts span { display: inline-flex; align-items: center; gap: 5px; } .fmts svg.i { width: 15px; height: 15px; }
+.droparea .chips { align-items: center; justify-content: center; }

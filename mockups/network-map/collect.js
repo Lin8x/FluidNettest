@@ -23,7 +23,7 @@ const FINDS = [
   [["domain", "site"], "Domains and subdomains", "globe", "infrastructure", "DNS and public certificate logs"],
   [["isp"], "Addresses and networks", "server", "infrastructure", "DNS and registration records"],
   [["tech", "cloudsvc"], "Technology and services", "tech", "infrastructure", "Website pages and DNS"],
-  [["doc"], "Documents", "doc", "infrastructure", "Author, computer and software inside files"],
+  [["doc", "photo", "message"], "Files", "doc", "infrastructure", "Documents, photos and emails, and what's inside them"],
 ];
 const ofFind = (kinds) => (kinds[0] === "breach" ? (n) => n.kind === "email" && !!n.problems : (n) => kinds.includes(n.kind));
 
@@ -95,7 +95,7 @@ function scrCollect() {
     <div class="sec-head"><h2>Look for</h2></div>
     <div class="pbs">${Object.entries(PLAYBOOKS).map(([id, p]) => `<button class="card pb" data-act="runOne" data-v="${id}" ${dis}><span class="ticon">${ic(p.icon)}</span><span class="txt"><strong>${p.title}</strong><span class="muted small">${p.text}</span></span>${p.isNew ? `<span class="badge newb">New</span>` : ""}</button>`).join("")}</div>
     <div class="sec-head"><h2>Add it yourself</h2></div>
-    <div class="pbs"><button class="card pb" data-act="saveSheet" ${none ? "disabled" : ""}><span class="ticon">${ic("save")}</span><span class="txt"><strong>Save something you found</strong><span class="muted small">A social account, person, place, vehicle and more</span></span></button><button class="card pb" data-act="readDoc" ${none ? "disabled" : ""}><span class="ticon">${ic("doc")}</span><span class="txt"><strong>Read a document</strong><span class="muted small">Who made it, on which computer and when</span></span></button></div>
+    <div class="pbs"><button class="card pb" data-act="findSheet" ${none ? "disabled" : ""}><span class="ticon">${ic("search")}</span><span class="txt"><strong>Find accounts by name</strong><span class="muted small">Search a person or username on social networks</span></span><span class="badge newb">New</span></button><button class="card pb" data-act="saveSheet" ${none ? "disabled" : ""}><span class="ticon">${ic("save")}</span><span class="txt"><strong>Save something you found</strong><span class="muted small">A social account, person, place, vehicle and more</span></span></button><button class="card pb" data-act="readDoc" ${none ? "disabled" : ""}><span class="ticon">${ic("doc")}</span><span class="txt"><strong>Read a file</strong><span class="muted small">A document, photo or email: who made it, when and where</span></span></button></div>
     <div class="sec-head"><h2>What it can find</h2><span class="muted small">Tap one to see what's there</span></div>
     <div class="finds">${FINDS.map(([ks, l, i, c, how], x) => { const n = none ? 0 : D.nodes.filter(ofFind(ks)).length, off = !S.cats[c]; return `<button class="card find ${off ? "off" : ""}" data-act="showFind" data-v="${x}" ${n ? "" : "disabled"}><span class="ticon">${ic(i)}</span><span class="txt"><strong>${l}</strong><span class="muted small">${off ? "Off in the rules" : how}</span></span><b>${n}</b></button>`; }).join("")}</div>
     <button class="sec-btn" aria-expanded="${S.more}" data-act="more">${ic(S.more ? "chevronDown" : "chevronRight")} How it looks, and the log</button>
@@ -104,66 +104,129 @@ function scrCollect() {
       <div class="card flush log">${(none ? [] : S.log).slice(0, 14).map(([w, t, n, ok]) => `<div class="list-row slim"><span class="txt"><strong>${esc(t)}</strong><span class="sub">${esc(n)}</span></span><span class="muted small">${ok ? w : "Skipped"}</span></div>`).join("") || `<div class="foundh muted">Nothing yet.</div>`}</div>` : ""}</div>`;
 }
 
-const SAVE_KINDS = ["account", "person", "email", "org", "place", "vehicle", "interest", "doc"];
+const SAVE_KINDS = ["account", "person", "email", "org", "place", "vehicle", "interest", "doc", "photo", "other"];
+/** Anything can own what you save: a person, the company, a device, a website, or something not listed yet. */
+function ownerOptions(cur) {
+  const o = (v, l) => `<option value="${v}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`;
+  const group = (l, f) => `<optgroup label="${l}">${D.nodes.filter(f).map((n) => o(n.id, title(n))).join("")}</optgroup>`;
+  return group("Company", (n) => layerOf(n) === "company") + group("People", (n) => n.kind === "person") + group("Devices", (n) => layerOf(n) === "net" && n.id !== "inet") + group("Websites and technology", (n) => layerOf(n) === "web") + `<optgroup label="Other">${o("+other", "Someone or something else…")}${o("", "Not sure yet")}</optgroup>`;
+}
 const PLATFORMS = ["Facebook", "Instagram", "LinkedIn", "X", "TikTok", "YouTube", "Reddit", "GitHub", "Review site", "Other"];
 function collectSheet(s, wrap) {
   if (s.k === "rules") return wrap("What you're allowed to look for", `<div class="card flush inner">${CATS.map(([id, l, d]) => `<label class="opt"><span class="txt"><strong>${l}</strong><span class="sub">${d}</span></span><input class="switch" type="checkbox" data-cat="${id}" id="cat-${id}" ${S.cats[id] ? "checked" : ""}></label>`).join("")}</div>
     ${S.cats.staffPersonal ? `<h3>Who agreed in writing?</h3><div class="card flush inner">${covered().map((n) => `<label class="opt"><span class="txt"><strong>${esc(n.name)}</strong></span><input class="switch" type="checkbox" data-consent="${n.id}" id="con-${n.id}" ${S.consent.includes(n.id) ? "checked" : ""}></label>`).join("")}</div>` : ""}
     <p class="muted small">Allowed by Dr. Ines Falk, contract BD-114, until 31 Jan 2027. Collected data is deleted 90 days later.</p><div class="actions"><button class="btn primary" data-act="closeSheet">Done</button></div>`);
-  const f = s.f, isAcc = f.kind === "account", who = node(f.of)?.kind === "person";
+  const f = s.f, isAcc = f.kind === "account", who = node(f.of)?.kind === "person" || f.of === "+other";
   return wrap("Save something you found", `<div class="addgrid">${SAVE_KINDS.map((k) => `<button class="${f.kind === k ? "on" : ""}" aria-pressed="${f.kind === k}" data-act="saveKind" data-v="${k}">${avatar({ kind: k }, 40)}<span>${KINDS[k][0]}</span></button>`).join("")}</div>
     ${isAcc ? `<label class="lbl" for="f-sub">Where</label><select class="field" id="f-sub" data-f="sub">${PLATFORMS.map((p) => `<option ${p === f.sub ? "selected" : ""}>${p}</option>`).join("")}</select>` : ""}
     <label class="lbl" for="f-name">${isAcc ? "Account name" : "Name"}</label><input class="field ${s.err && !f.name.trim() ? "bad" : ""}" id="f-name" data-f="name" value="${esc(f.name)}" placeholder="${isAcc ? "@name" : KINDS[f.kind][0]}">
     <label class="lbl" for="f-url">Link (optional)</label><input class="field" id="f-url" data-f="url" value="${esc(f.url)}" placeholder="https://">
-    <label class="lbl" for="f-of">Belongs to</label><select class="field" id="f-of" data-f="of">${D.nodes.filter((n) => n.id === "co" || n.kind === "person").map((n) => `<option value="${n.id}" ${n.id === f.of ? "selected" : ""}>${esc(title(n))}</option>`).join("")}</select>
+    <label class="lbl" for="f-of">Belongs to</label><select class="field" id="f-of" data-f="of">${ownerOptions(f.of)}</select>
+    ${f.of === "+other" ? `<label class="lbl" for="f-other">Who or what is it?</label><input class="field" id="f-other" data-f="other" value="${esc(f.other || "")}" placeholder="A supplier, a former employee, a project…">` : ""}
     ${isAcc && who ? `<label class="opt"><span class="txt"><strong>It's their personal account</strong><span class="sub">Not used for work</span></span><input class="switch" type="checkbox" data-f="personal" id="f-personal" ${f.personal ? "checked" : ""}></label>` : ""}
     ${s.err ? `<div class="card note err">${ic("warning")}<div class="grow">${s.err}</div></div>` : ""}
     <div class="actions"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" data-act="saveIt">Save</button></div>`);
 }
 
-/** Read a document: a page of its own over the whole app, from choosing the file to what was in it. */
+const fullPage = (t, body) => `<section class="fullpage${document.querySelector(".fullpage") ? " still" : ""}" role="dialog" aria-modal="true" aria-label="${t}"><header class="fp-bar"><button class="btn plain" data-act="closeSheet">${ic("chevronLeft")} ${SUBS.find((x) => x[0] === S.sub)[2]}</button><strong>${t}</strong><button class="icon-btn" aria-label="Close" data-act="closeSheet">${ic("close")}</button></header><div class="fp-body" id="fpbody"><div class="page">${body}</div></div></section>`;
+/** Made-up files to try: [button, what's inside]. */
+const SAMPLES = {
+  doc: { label: "Document", id: "doc2", kind: "doc", name: "price-list.docx", facts: [["Author", "lortiz"], ["Last changed by", "mellison"], ["Made with", "Inkwell Office 16"], ["Created", "18 Nov 2026"], ["Changed", "3 Dec 2026"]], to: ["lena", "Written by", "The author name “lortiz” looks like Lena Ortiz's email name."] },
+  photo: { label: "Photo", id: "photo1", kind: "photo", name: "open-day.jpg", facts: [["Taken", "12 Sep 2026, 14:20"], ["Camera", "Lumora P7 phone"], ["Place", "12 Birchwood Lane"], ["Changed with", "Not edited"]], to: ["office", "Taken at", "The place saved in the photo is the office address."], leak: "This photo tells anyone who has it where it was taken." },
+  message: { label: "Email", id: "msg1", kind: "message", name: "invoice-offer.eml", facts: [["From", "billing@birchwood-ortho.example"], ["To", "info@birchwood-dental.example"], ["Sent", "1 Dec 2026, 08:12"], ["Sender check", "Failed (SPF and DKIM)"]], to: ["em1", "Sent to", "It's the address in the To line."], leak: "The sender checks failed, so this may be a fake sender." },
+};
+/** Read a file: a page of its own over the whole app, from choosing the file to what was in it. */
 function readPage(s) {
-  const n = node("doc2"), done = s.step === "done" && n;
+  const f = SAMPLES[s.file || "doc"], n = node(f.id), done = s.step === "done" && n;
   const rel = done ? D.links.filter((l) => l.a === n.id || l.b === n.id) : [];
-  const body = s.step === "busy" ? `<div class="empty tallbox"><span class="spinner big"></span><strong>Reading price-list.docx</strong><span>The file stays on this device.</span></div>`
-    : !done ? `<div class="empty tallbox droparea"><span class="big">${ic("doc")}</span><strong>Choose a document to read</strong><span>PDF, Word, Excel or PowerPoint. You'll see who made it, with what and when.</span><button class="btn primary lg" data-act="pickDoc">${ic("folder")} Choose a file</button><span class="muted small">Or drop one here. This mockup uses a sample file.</span></div>`
+  const body = s.step === "busy" ? `<div class="empty tallbox"><span class="spinner big"></span><strong>Reading ${f.name}</strong><span>The file stays on this device.</span></div>`
+    : !done ? `<div class="empty tallbox droparea"><span class="big">${ic("doc")}</span><strong>Choose a file to read</strong><span>See who made it, with what, when and where.</span><button class="btn primary lg" data-act="pickDoc" data-v="doc">${ic("folder")} Choose a file</button>
+        <div class="fmts"><span>${ic("doc")} PDF, Word, Excel, PowerPoint</span><span>${ic("image")} JPEG, PNG, HEIC, TIFF</span><span>${ic("play")} Video and sound</span><span>${ic("envelope")} Email (EML, MSG)</span><span>${ic("list")} Text, CSV and more</span></div>
+        <div class="chips"><span class="muted small">Try a sample</span>${Object.entries(SAMPLES).map(([id, x]) => `<button class="chip" data-act="pickDoc" data-v="${id}">${x.label}</button>`).join("")}</div></div>`
     : `<div class="fp-title">${avatar(n, 60)}<div class="grow"><h1>${esc(n.name)}</h1><span class="muted">${s.fresh ? "Saved to Everything and the Map" : "Already saved, nothing new in it"}</span></div></div>
-      <h2>What's in it</h2><div class="card flush facts">${factsOf(n).map(([f, v]) => `<div class="fact"><span class="k">${esc(f)}</span><div class="v"><span>${esc(v[0].v)}</span></div></div>`).join("")}</div>
-      ${rel.length ? `<h2>Who it points to</h2><div class="card flush">${rel.map((l) => { const x = node(l.a === n.id ? l.b : l.a); return `<button class="list-row" data-act="fromRead" data-id="${x.id}">${avatar(x, 40)}<span class="txt"><strong>${esc(title(x))}</strong><span class="sub">${esc(l.label)} · ${howText[l.how].toLowerCase()}. ${esc(l.why || "")}</span></span>${ic("chevronRight")}</button>`; }).join("")}</div>` : ""}
-      <div class="row-btns"><button class="btn primary" data-act="closeSheet">Done</button><button class="btn" data-act="readMap">${ic("network")} Show on map</button><button class="btn" data-act="readDoc">Read another</button></div>`;
-  return `<section class="fullpage" role="dialog" aria-modal="true" aria-label="Read a document"><header class="fp-bar"><button class="btn plain" data-act="closeSheet">${ic("chevronLeft")} Collect</button><strong>Read a document</strong><button class="icon-btn" aria-label="Close" data-act="closeSheet">${ic("close")}</button></header><div class="fp-body"><div class="page">${body}</div></div></section>`;
+      ${f.leak ? `<div class="card note warn">${ic("warning")}<div>${f.leak}</div></div>` : ""}
+      <h2>What's in it</h2><div class="card flush facts">${factsOf(n).map(([k, v]) => `<div class="fact"><span class="k">${esc(k)}</span><div class="v"><span>${esc(v[0].v)}</span></div></div>`).join("")}</div>
+      ${rel.length ? `<h2>What it points to</h2><div class="card flush">${rel.map((l) => { const x = node(l.a === n.id ? l.b : l.a); return `<button class="list-row" data-act="fromRead" data-id="${x.id}">${avatar(x, 40)}<span class="txt"><strong>${esc(title(x))}</strong><span class="sub">${esc(l.label)} · ${howText[l.how].toLowerCase()}. ${esc(l.why || "")}</span></span>${ic("chevronRight")}</button>`; }).join("")}</div>` : ""}
+      <div class="row-btns"><button class="btn primary" data-act="closeSheet">Done</button><button class="btn" data-act="readMap" data-id="${n.id}">${ic("network")} Show on map</button><button class="btn" data-act="readDoc">Read another</button></div>`;
+  return fullPage("Read a file", body);
+}
+/** Why the rules don't allow saving this, or "". */
+function refused(f) {
+  const who = node(f.of);
+  if (f.of === "+other" && !(f.other || "").trim()) return "Say who or what it belongs to, or choose Not sure yet.";
+  if (f.kind === "account" && f.personal && f.of === "+other") return "Personal accounts can only be saved for people in the rules who agreed in writing.";
+  return f.kind === "account" && f.personal && who?.kind === "person" && !personalOk(who.id) ? `${esc(who.name)} hasn't agreed to this in writing, so it can't be saved. You can change that in the rules.` : "";
+}
+function storeFound(f) {
+  const id = "s" + Date.now(), extra = f.of === "+other" ? { id: "o" + id, kind: "other", name: f.other.trim(), from: [["you", "Just now", []]] } : null, who = extra || node(f.of);
+  const n = { id, kind: f.kind, name: f.name.trim(), sub: f.kind === "account" ? f.sub : "", how: "sure", own: true, from: [["you", "Just now", f.url ? [["Address", f.url]] : []]] };
+  change(() => { if (extra) D.nodes.push(extra); D.nodes.push(n); if (who) D.links.push({ id: "k" + id, a: who.id, b: id, label: f.kind === "account" ? (f.personal ? "Personal account" : who.kind === "person" ? "Work profile" : who.kind === "org" ? "Company page" : "Account of") : "Connected", how: "sure", own: true }); if (!arr()) S.view = null; });
+  S.log.unshift(["Just now", `Saved by you: ${n.name}`, KINDS[f.kind][0], true]);
+  return id;
+}
+/** Usernames people often use, from their name and their work address. */
+function nameIdeas(n) {
+  const w = n.name.replace(/^Dr\.? /, "").toLowerCase().split(/\s+/), a = w[0], z = w.at(-1);
+  return w.length < 2 ? [] : n.kind === "person" ? [`${a} ${z}`, `${a}.${z}`, `${a}${z}`, `${a[0]}${z}`, `${a[0]}.${z}`] : [w.join(" "), w.join("-"), w.join("."), w.join("")];
+}
+/** Find accounts: searches with each site's own search in your browser; you look, and save what's right. */
+function findPage(s) {
+  const f = s.f, who = node(f.of), person = who.kind === "person";
+  const has = D.nodes.filter((n) => n.kind === "account" && (D.links.some((l) => (l.a === who.id && l.b === n.id) || (l.b === who.id && l.a === n.id))));
+  const row = (p) => {
+    const w = s.rows[p] || {}, head = `<span class="txt"><strong>${p}</strong><span class="sub">${w.st === "saved" ? `Saved as ${esc(node(w.id)?.name || "")}` : w.st === "no" ? "Not there" : w.st === "open" ? "Opened. Found the right one?" : `Search for “${esc(s.ran)}”`}</span></span>`;
+    return `<div class="frow ${w.st || ""}"><div class="frow-h">${head}${w.st === "saved" ? ic("check") : `<button class="btn sm" data-act="findOpen" data-v="${p}">${w.st ? "Open again" : "Open"}</button>`}</div>
+      ${w.st === "open" ? `<div class="frow-b"><input class="field" id="u-${p}" data-f="url:${p}" value="${esc(f["url:" + p])}" placeholder="Paste its link or username" aria-label="${p} link or username">${person ? `<select class="field" id="t-${p}" data-f="kind:${p}" aria-label="Kind of account"><option value="work">Work profile</option><option value="personal" ${f["kind:" + p] === "personal" ? "selected" : ""}>Personal account</option></select>` : ""}<button class="btn primary" data-act="findSave" data-v="${p}">Save</button><button class="btn" data-act="findNo" data-v="${p}">Not there</button></div>${w.err ? `<div class="card note err">${ic("warning")}<div class="grow">${w.err}</div><button class="btn sm" data-act="rules">Rules</button></div>` : ""}` : ""}</div>`;
+  };
+  return fullPage("Find accounts", `<div class="findbox"><label class="lbl" for="f-of">Whose accounts?</label><select class="field" id="f-of" data-f="of">${D.nodes.filter((n) => n.id === "co" || n.kind === "person").map((n) => `<option value="${n.id}" ${n.id === f.of ? "selected" : ""}>${esc(title(n))}${n.sub ? `, ${esc(n.sub)}` : ""}</option>`).join("")}</select>
+      <label class="lbl" for="f-q">Name or username</label><div class="findq"><label class="searchbox">${ic("search")}<input id="f-q" data-f="q" value="${esc(f.q)}" placeholder="Name or @username" autocomplete="off"></label><button class="btn primary" data-act="findRun">Search</button></div>
+      <div class="chips"><span class="muted small">Also try</span>${nameIdeas(who).map((v) => `<button class="chip ${v === s.ran ? "on" : ""}" data-act="findTry" data-v="${esc(v)}">${esc(v)}</button>`).join("")}</div></div>
+    ${s.err ? `<div class="card note err">${ic("warning")}<div>${s.err}</div></div>` : ""}
+    ${person && !personalOk(who.id) ? `<div class="card note info">${ic("shield")}<div class="grow">Work profiles only. ${esc(who.name)} hasn't agreed in writing to personal accounts.</div><button class="btn sm" data-act="rules">Rules</button></div>` : ""}
+    ${has.length ? `<h2>Already saved</h2><div class="card flush">${has.map((n) => rowHtml(n, true).replace('data-act="sel"', 'data-act="fromRead"')).join("")}</div>` : ""}
+    ${s.ran ? `<h2>Look on</h2><div class="card flush">${PLATFORMS.filter((p) => p !== "Other").map(row).join("")}</div><p class="muted small">Each site opens in your own browser with its own search. The app doesn't sign in or copy anything. You decide what's the right person and save it.</p>` : ""}`);
 }
 const COLLECT_ACT = {
-  readMap() { S.sheet = null; ACT.onMap({ id: "doc2" }); },
+  readMap(d) { S.sheet = null; ACT.onMap({ id: d.id }); },
   runAll() { startRun(Object.keys(PLAYBOOKS)); }, runOne(d) { startRun([d.v]); },
   closeRun() { S.run = null; render(); },
   stopRun() { clearTimeout(runTimer); S.run.steps = S.run.steps.filter((s) => ["done", "skip"].includes(s.state)); S.run.done = true; render(); },
-  rules() { S.sheet = { k: "rules" }; render(); },
+  rules() { S.sheet = { k: "rules", back: S.sheet?.k === "find" ? S.sheet : null }; render(); },
   more() { S.more = !S.more; render(); },
   open(d) { select(d.id); },
   showFind(d) { S.sub = "all"; S.sel = null; S.filter = "f:" + d.v; S.q = ""; S.by = ""; render(); },
   saveSheet() { S.sheet = { k: "save", f: { kind: "account", sub: "Facebook", name: "", url: "", of: "co", personal: false } }; render(); },
   saveKind(d) { S.sheet.f.kind = d.v; S.sheet.err = ""; render(); },
   saveIt() {
-    const s = S.sheet, f = s.f, who = node(f.of);
-    if (!f.name.trim()) { s.err = "Give it a name first."; return render(); }
-    if (f.kind === "account" && f.personal && who?.kind === "person" && !personalOk(who.id)) { s.err = `${esc(who.name)} hasn't agreed to this in writing, so it can't be saved. You can change that in the rules.`; render(); return document.querySelector(".sheet .note.err")?.scrollIntoView({ block: "nearest" }); }
-    const id = "s" + Date.now(), n = { id, kind: f.kind, name: f.name.trim(), sub: f.kind === "account" ? f.sub : "", how: "sure", own: true, from: [["you", "Just now", f.url ? [["Address", f.url]] : []]] };
+    const s = S.sheet, f = s.f;
+    s.err = !f.name.trim() ? "Give it a name first." : refused(f);
+    if (s.err) { render(); return document.querySelector(".sheet .note.err")?.scrollIntoView({ block: "nearest" }); }
     S.sheet = null;
-    change(() => { D.nodes.push(n); if (f.of) D.links.push({ id: "k" + id, a: f.of, b: id, label: f.kind === "account" ? (f.personal ? "Personal account" : who.kind === "person" ? "Work profile" : "Company page") : "Connected", how: "sure", own: true }); if (!arr()) S.view = null; });
-    S.log.unshift(["Just now", `Saved by you: ${n.name}`, KINDS[f.kind][0], true]);
+    const id = storeFound(f);
     S.run = null;
     select(id);
     toast(`${KINDS[f.kind][0]} saved`, true);
   },
+  findSheet(d) { const of = d.id || "co", n = node(of); S.sel = null; S.sheet = { k: "find", f: { of, q: n.name }, ran: "", rows: {} }; render(); if (!d.id) document.getElementById("f-q")?.select(); },
+  findTry(d) { S.sheet.f.q = d.v; COLLECT_ACT.findRun(); },
+  findRun() { const s = S.sheet, v = s.f.q.trim(); s.err = v ? "" : "Type a name or username first."; if (v !== s.ran) s.rows = {}; s.ran = v; if (v) S.log.unshift(["Just now", `Searched by you: ${v}`, `For ${title(node(s.f.of))}`, true]); render(); },
+  findOpen(d) { S.sheet.rows[d.v] = { st: "open" }; render(); toast(`Mockup only: ${d.v} opens in your browser, searching for “${S.sheet.ran}”`); },
+  findNo(d) { S.sheet.rows[d.v] = { st: "no" }; render(); },
+  findSave(d) {
+    const s = S.sheet, w = s.rows[d.v], url = (s.f["url:" + d.v] || "").trim();
+    const f = { kind: "account", sub: d.v, of: s.f.of, url, personal: s.f["kind:" + d.v] === "personal", name: url.replace(/[?#].*$/, "").replace(/\/+$/, "").split("/").pop() };
+    w.err = !f.name ? "Paste the profile's link or its username." : refused(f);
+    if (!w.err) { w.id = storeFound(f); w.st = "saved"; }
+    render();
+  },
   readDoc() { S.sel = null; S.sheet = { k: "read", step: "pick" }; render(); },
-  pickDoc() {
-    const sheet = (S.sheet = { k: "read", step: "busy" });
+  pickDoc(d) {
+    const sheet = (S.sheet = { k: "read", step: "busy", file: d.v }), f = SAMPLES[d.v];
     render();
     setTimeout(() => {
       if (S.sheet !== sheet) return; // closed meanwhile
-      sheet.fresh = record([[{ id: "doc2", kind: "doc", name: "price-list.docx", isNew: true, from: [["docs", now(), [["Author", "lortiz"], ["Last changed by", "mellison"], ["Made with", "Inkwell Office 16"], ["Created", "18 Nov 2026"], ["Changed", "3 Dec 2026"]]]] }, "lena", "Written by", "guess", "The author name “lortiz” looks like Lena Ortiz's email name."]]).length > 0;
-      if (sheet.fresh) S.log.unshift(["Just now", "Details inside price-list.docx", "Author lortiz", true]);
+      sheet.fresh = record([[{ id: f.id, kind: f.kind, name: f.name, isNew: true, from: [["docs", now(), f.facts]] }, f.to[0], f.to[1], f.kind === "doc" ? "guess" : "sure", f.to[2]]]).length > 0;
+      if (sheet.fresh) S.log.unshift(["Just now", `Details inside ${f.name}`, f.facts[0].join(" "), true]);
       sheet.step = "done";
       render();
     }, 900);
