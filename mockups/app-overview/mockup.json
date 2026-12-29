@@ -4,8 +4,8 @@
   "artifact": "https://claude.ai/artifact/6mjoPLTpGwkeGvSrxfWGuA",
   "status": "approved",
   "approved": "2026-12-29",
-  "app_version": "0.7.2",
-  "commit": "796973a",
+  "app_version": "0.9.0",
+  "commit": "4b375b7",
   "sources": [
     "src/ui/App.svelte",
     "src/ui/nav.ts",

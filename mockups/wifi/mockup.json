@@ -5,7 +5,7 @@
   "status": "approved",
   "approved": "2026-12-22",
   "app_version": "0.5.0",
-  "commit": "ca97fa6",
+  "commit": "4b375b7",
   "sources": [
     "src/ui/views/Wifi.svelte",
     "src/ui/components/WifiMap.svelte",
@@ -39,6 +39,7 @@
     "Also merged into the whole-app mockup (app-overview, Draft 7), where it opens from Tools in the Birchwood Dental project; keep the two in step",
     "Approved by Dan on 22 Dec 2026 (\"ok release, make sure all things including planned things are in there\"), at Draft 1, together with app-overview Draft 7",
     "Built for 0.6.0: Nearby, Survey (tap and walk, 14 views, threshold, compare, issues to findings), Plan (walls, access points, suggest, from survey), Report (HTML, Markdown, CSV, notes) and the Overview card",
-    "Differences from the mockup: the ruler on Android, desktop and the web app measures from a photo with a known reference instead of live AR (a web view can't run ARCore); the iPhone app has a real ARKit ruler. Router recognition uses SSID patterns and the MAC vendor with generic access point classes, not a catalog of real models. The Wi-Fi survey isn't in the iPhone app because iOS doesn't let apps list networks"
+    "Differences from the mockup: the ruler on Android, desktop and the web app measures from a photo with a known reference instead of live AR (a web view can't run ARCore); the iPhone app has a real ARKit ruler. Router recognition uses SSID patterns and the MAC vendor with generic access point classes, not a catalog of real models. The Wi-Fi survey isn't in the iPhone app because iOS doesn't let apps list networks",
+    "Checked against the app at 4b375b7 (29 Dec 2026): no visible change to the survey; scans keep running on other screens. Channel advisor and Speed test list earlier runs, as in mockups/app-overview Draft 9"
   ]
 }
