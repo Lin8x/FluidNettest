@@ -23,7 +23,7 @@ const TABS = [["overview", "layers", "Overview"], ["scan", "radar", "Scan"], ["t
 const SUBS = [["all", "list", "Everything"], ["map", "network", "Map"], ["collect", "radar", "Collect"], ["timeline", "clock", "Timeline"], ["analysis", "bulb", "Analysis"]];
 const S = {
   theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light", size: "wide", fw: 1280, fh: 800, force: "live", net: true,
-  tab: "intel", sub: "map", sel: null, grid: true, pop: false, rename: false, web: true, people: true, problems: true, allLinks: false,
+  tab: "intel", sub: "map", sel: null, grid: true, pop: false, rename: false, web: true, people: true, social: true, company: true, problems: true, allLinks: false, run: null, more: false, consent: [], cats: { infrastructure: true, organization: true, staffWork: true, staffPersonal: false, finance: true, vehicles: true }, log: [["Today, 21:12", "Work addresses in known breaches", "1 address in 2 breaches", true], ["Today, 21:10", "Links on birchwood-dental.example", "4 company pages linked", true], ["Today, 21:10", "Personal accounts", "Off in the rules", false], ["Today, 21:02", "Pages of www.birchwood-dental.example", "14 pages, 3 addresses, 1 file", true], ["Today, 20:39", "birchwood-ortho.example", "Outside the scope. Saved as a lead, not touched", false]],
   group: "kind", q: "", mq: "", filter: "all", by: "", sort: "kind", sheet: null, toasts: [], view: null, updating: false, updated: "20:31", mkOpen: false, lastSize: "",
 };
 let D = SEED();
@@ -63,7 +63,7 @@ function toast(text, withUndo = false) {
 // Everything sits on an 18 px grid, so what the app places and what you place line up.
 const GRID = 18, CW = 108, CH = 90, PAD = 18, HEAD = 26;
 const snap = (v, off = false) => (S.grid && !off ? Math.round(v / GRID) * GRID : Math.round(v));
-const shown = (n) => !D.hidden.includes(n.id) && (layerOf(n) === "web" ? S.web : layerOf(n) === "people" ? S.people : layerOf(n) === "net" ? S.net : true);
+const shown = (n) => !D.hidden.includes(n.id) && S[layerOf(n)] !== false;
 /** The nearest thing above it that's on the map. */
 function parentOf(n) {
   let p = node(n.via);
@@ -136,7 +136,7 @@ function computeMap(tall) {
     } };
   };
   const main = net.filter((n) => !parentOf(n) && INFRA.includes(n.kind)), free = grouped(net.filter((n) => !parentOf(n) && !INFRA.includes(n.kind) && !loose(n)));
-  const web = vis.filter((n) => layerOf(n) === "web" && !loose(n)), docs = vis.filter((n) => n.kind === "doc" && !loose(n)), people = vis.filter((n) => n.kind === "person" && !loose(n));
+  const web = vis.filter((n) => layerOf(n) === "web" && !loose(n)), docs = vis.filter((n) => n.kind === "doc" && !loose(n)), accounts = vis.filter((n) => n.kind === "account" && !loose(n)), emails = vis.filter((n) => n.kind === "email" && !loose(n)), company = vis.filter((n) => layerOf(n) === "company" && !loose(n)), people = vis.filter((n) => n.kind === "person" && !loose(n));
   // People are drawn as an org chart: whoever others report to sits above them.
   const orgBox = (x, y) => {
     const RH = 108, below = (p) => people.filter((n) => parentOf(n)?.id === p.id), top = people.filter((n) => !people.includes(parentOf(n)));
@@ -153,11 +153,19 @@ function computeMap(tall) {
     let x = 0;
     for (const r of main) { const m = measure(r); m.put(x, 0); x += m.w + 36; }
     const cx = snap(pos.inet?.x ?? pos[main[0]?.id]?.x ?? 0);
-    const side = (items) => Math.max(Math.min(3, items.length) * CW, 126) + PAD * 2;
-    if (web.length) box("g:web", "Websites and services", web, cx - 126 - side(web), -54, 3, "inet");
-    let rx = cx + 126;
-    if (people.length) rx += orgBox(rx, -54).w + 18;
-    if (docs.length) box("g:docs", "Documents", docs, rx, -54, 1, null);
+    // Beside the line to the internet: what's public on the left, people on the right.
+    const wd = (cols, items) => Math.max(Math.min(cols, items.length) * CW, 126) + PAD * 2;
+    let ly = -108, ry = -234, rw = 0;
+    for (const [key, label, items, parent] of [["g:web", "Websites and technology", web, "inet"], ["g:company", "Company", company, null]]) if (items.length) ly += box(key, label, items, cx - 126 - wd(3, items), ly, 3, parent).h + 18;
+    const rx = cx + 126;
+    if (people.length) { const b = orgBox(rx, ry); ry += b.h + 18; rw = b.w; }
+    if (accounts.length) { const b = box("g:social", "Social and online accounts", accounts, rx, ry, 3, null); rw = Math.max(rw, b.w); }
+    const lift = (bs) => { const over = Math.max(0, ...bs.map((b) => b.y + b.h - 342)); if (over) for (const b of bs) { b.y -= over; for (const id of b.ids) pos[id].y -= over; } };
+    let ey = -234; const ex = rx + rw + (rw ? 18 : 0);
+    for (const [key, label, items] of [["g:email", "Email addresses", emails], ["g:docs", "Documents", docs]]) if (items.length) ey += box(key, label, items, ex, ey, items.length > 3 ? 2 : 1, null).h + 18;
+    // A column that grows gets taller upwards, never down into the network.
+    const side = boxes.filter((b) => ["g:web", "g:company", "g:people", "g:social", "g:email", "g:docs"].includes(b.key));
+    lift(side.filter((b) => b.x < cx)); lift(side.filter((b) => b.x > cx && b.x < ex)); lift(side.filter((b) => b.x >= ex));
     let fx = 0; const fy = 18 * Math.ceil(Math.max(0, ...boxes.map((b) => b.y + b.h), ...Object.values(pos).map((p) => p.y + 60)) / 18) + 36;
     for (const [t, items] of free) fx += box(`g:-|${t}`, t, items, fx, fy, 2, null).w + GAP;
   } else {
@@ -172,9 +180,10 @@ function computeMap(tall) {
     };
     for (const r of main) { walk(r, 36); y += 36; }
     for (const [t, items] of free) y += box(`g:-|${t}`, t, items, 0, y, 2, null).h + 18;
-    if (web.length) y += box("g:web", "Websites and services", web, 0, y, 3, null).h + 18;
+    if (web.length) y += box("g:web", "Websites and technology", web, 0, y, 3, null).h + 18;
+    if (company.length) y += box("g:company", "Company", company, 0, y, 3, null).h + 18;
     if (people.length) y += orgBox(0, y).h + 18;
-    if (docs.length) box("g:docs", "Documents", docs, 0, y, 3, null);
+    for (const [key, label, items] of [["g:social", "Social and online accounts", accounts], ["g:email", "Email addresses", emails], ["g:docs", "Documents", docs]]) if (items.length) y += box(key, label, items, 0, y, 3, null).h + 18;
   }
   const moveBox = (b, x, y) => { for (const id of b.ids) { pos[id].x += x - b.x; pos[id].y += y - b.y; } b.x = x; b.y = y; };
   const inBox = new Map(boxes.flatMap((b) => b.ids.map((id) => [id, b])));
@@ -318,7 +327,8 @@ function mapSvgInner(tall, still = false) {
   for (const l of cross) {
     const { d, m: [tx, ty] } = curve(l);
     o += `<g class="ln cross ${l.how}${l.own ? " own" : ""}${S.sel === l.id ? " on" : ""}" data-l="${l.id}"><path class="hit" d="${d}"/><path d="${d}"/></g>`;
-    if (!S.allLinks || S.sel === l.id || S.sel === l.a || S.sel === l.b) { const w = l.label.length * 6.4 + 16; tags.push(`<g class="tag" data-l="${l.id}"><rect x="${tx - w / 2}" y="${ty - 11}" width="${w}" height="22" rx="11"/><text x="${tx}" y="${ty + 4}">${esc(l.label)}</text></g>`); }
+    // With many lines the labels would cover each other; the details panel lists them.
+    if (S.sel === l.id || (cross.length <= 5 && (!S.allLinks || S.sel === l.a || S.sel === l.b))) { const w = l.label.length * 6.4 + 16; tags.push(`<g class="tag" data-l="${l.id}"><rect x="${tx - w / 2}" y="${ty - 11}" width="${w}" height="22" rx="11"/><text x="${tx}" y="${ty + 4}">${esc(l.label)}</text></g>`); }
   }
   for (const n of D.nodes) {
     const p = M.pos[n.id];
@@ -329,10 +339,11 @@ function mapSvgInner(tall, still = false) {
       o += `<g class="nd note${on ? " on" : ""}${dim([n.id])}" data-n="${n.id}" tabindex="0" role="button" aria-label="Note: ${esc(n.name)}"><rect x="${p.x - 66}" y="${p.y - 22}" width="132" height="${lines.length * 16 + 18}" rx="8"/>${lines.map((t, i) => `<text x="${p.x}" y="${p.y - 2 + i * 16}">${esc(t.trim())}</text>`).join("")}</g>`;
       continue;
     }
-    const sub = n.ip || n.sub || "";
-    o += `<g class="nd${on ? " on" : ""}${dim([n.id])}" data-n="${n.id}" tabindex="${still ? -1 : 0}" role="button" aria-label="${esc(title(n))}, ${kindName(n)}${n.problems ? `, ${n.problems.length} problem${n.problems.length > 1 ? "s" : ""}` : ""}">
+    // An account is known by where it is, so that comes first.
+    const acc = n.kind === "account" && n.sub, sub = acc ? n.name : n.ip || n.sub || "", name = acc ? n.sub.split(",")[0] : title(n).length > 15 ? n.name : title(n);
+    o += `<g class="nd${on ? " on" : ""}${n.lead ? " lead" : ""}${dim([n.id])}" data-n="${n.id}" tabindex="${still ? -1 : 0}" role="button" aria-label="${esc(title(n))}, ${kindName(n)}${n.problems ? `, ${n.problems.length} problem${n.problems.length > 1 ? "s" : ""}` : ""}">
       <circle class="ring" cx="${p.x}" cy="${p.y}" r="28"/>${avatarSvg(n, p.x, p.y)}
-      <text x="${p.x}" y="${p.y + 39}">${esc(clip(title(n).length > 17 ? n.name : title(n)))}</text><text class="s" x="${p.x}" y="${p.y + 53}">${esc(clip(sub, 18))}</text>
+      <text x="${p.x}" y="${p.y + 39}">${esc(clip(name, 15))}</text><text class="s" x="${p.x}" y="${p.y + 53}">${esc(clip(sub, 18))}</text>
       ${w ? `<g class="bad ${w}"><circle cx="${p.x + 19}" cy="${p.y - 18}" r="9.5"/><text x="${p.x + 19}" y="${p.y - 14}">${n.problems.length}</text></g>` : ""}
       ${mine(n) ? `<g class="mine"><circle cx="${p.x - 19}" cy="${p.y - 18}" r="8.5"/><path transform="translate(${p.x - 24.5} ${p.y - 23.5}) scale(.46)" d="${ICONS.edit}"/></g>` : ""}
       ${n.isNew ? `<g class="new"><rect x="${p.x - 16}" y="${p.y - 36}" width="32" height="15" rx="7.5"/><text x="${p.x}" y="${p.y - 25}">New</text></g>` : ""}</g>`;
@@ -453,6 +464,7 @@ function detail() {
     if (net) o += `<label class="lbl" for="nkind">Type</label><select class="field" id="nkind" data-bind="nkind">${Object.keys(KINDS).filter((k) => !LAYER[k] && k !== "internet").map((k) => `<option value="${k}" ${k === n.kind ? "selected" : ""}>${KINDS[k][0]}</option>`).join("")}</select>`;
     if (net && mine(n)) o += `<label class="lbl" for="nip">Address (optional)</label><input class="field mono" id="nip" data-bind="nip" value="${esc(n.ip)}" placeholder="10.20.0.x"><span class="muted small">With an address, later scans fill in the rest and won't add it twice.</span>`;
   }
+  if (n.lead) o += `<div class="card note info">${ic("info")}<div class="grow">A lead outside this project's scope. Nothing on it was checked.</div></div><button class="btn sm" data-act="stub" data-t="Asks who approved it, then adds it to the scope">Add to the scope</button>`;
   if (n.problems) o += `<div class="card flush">${n.problems.map((p) => `<button class="list-row" data-act="stub" data-t="Opens this problem in Findings"><span class="badge sev-${p[0]}">${p[0]}</span><span class="txt"><strong>${esc(p[1])}</strong><span class="sub">${p[2]}</span></span>${ic("chevronRight")}</button>`).join("")}</div>`;
   if ((net && n.id !== "inet") || n.kind === "person") o += viaPicker([n]);
   if (net && n.id !== "inet") o += `<label class="lbl" for="nroom">Room</label><input class="field" id="nroom" data-bind="nroom" list="rooms" value="${esc(n.room)}" placeholder="Not set"><datalist id="rooms">${[...new Set(D.nodes.map((x) => x.room).filter(Boolean))].map((r) => `<option value="${esc(r)}">`).join("")}</datalist>`;
@@ -476,9 +488,9 @@ function viaPicker(ns, many) {
 }
 
 /* ------------------------------------------------------------------ Everything */
-const FILTERS = [["all", "All"], ["net", "Devices"], ["web", "Websites"], ["people", "People and documents"], ["bad", "With problems"], ["mine", "Added by you"]];
+const FILTERS = [["all", "All"], ["net", "Devices"], ["web", "Websites"], ["people", "People and documents"], ["social", "Accounts and email"], ["company", "Company"], ["bad", "With problems"], ["mine", "Added by you"]];
 const listed = () => D.nodes.filter((n) => n.id !== "inet" && n.kind !== "note");
-const inFilter = (n, f) => f === "all" || (f === "bad" ? !!n.problems : f === "mine" ? mine(n) : layerOf(n) === f);
+const inFilter = (n, f) => f.startsWith("f:") ? ofFind(FINDS[+f.slice(2)][0])(n) : f === "all" || (f === "bad" ? !!n.problems : f === "mine" ? mine(n) : layerOf(n) === f);
 function rowHtml(n, slim) {
   const w = worst(n), tools = [...new Set(n.from.map((f) => f[0]))];
   const f = Object.fromEntries(factsOf(n).map(([k, v]) => [k, v[0].v]));
@@ -491,7 +503,7 @@ function scrAll() {
   const q = S.q.trim().toLowerCase();
   const all = listed(), rows = all.filter((n) => inFilter(n, S.filter) && (!q || searchText(n).includes(q)) && (!S.by || n.from.some((f) => f[0] === S.by)));
   const groups = new Map();
-  const gname = (n) => (S.group === "room" && layerOf(n) === "net" ? n.room || "No room yet" : layerOf(n) === "web" ? "Websites and services" : layerOf(n) === "people" ? "People and documents" : INFRA.includes(n.kind) ? "Network equipment" : KINDS[n.kind][4]);
+  const gname = (n) => (S.group === "room" && layerOf(n) === "net" ? n.room || "No room yet" : layerOf(n) === "web" ? "Websites and technology" : n.kind === "account" ? "Social and online accounts" : n.kind === "email" ? "Email addresses" : layerOf(n) === "company" ? "Company" : layerOf(n) === "people" ? "People and documents" : INFRA.includes(n.kind) ? "Network equipment" : KINDS[n.kind][4]);
   for (const n of rows) { const g = gname(n); groups.set(g, [...(groups.get(g) || []), n]); }
   const po = groups.get("People and documents"), depth = new Map();
   if (po) {
@@ -504,7 +516,7 @@ function scrAll() {
   return `<div class="page"><div class="head"><div class="titles"><h1>Everything</h1><span class="muted">${all.length} items from ${used.filter((t) => t !== "you").length} tools, joined into one record each.</span></div><button class="btn" data-act="addSheet">${ic("plus")} Add</button><button class="btn" data-act="share">${ic("share")}${phone() ? "" : " Export"}</button></div>
     ${ins.length && !q && S.filter === "all" && !S.by ? `<div class="sec-head"><h2>Worth knowing</h2></div><div class="insights">${ins.map((i) => `<div class="card ins ${i.tone}"><div class="ins-t">${ic(i.icon)}<strong>${i.title}</strong></div><p>${i.text}</p><span class="who">From ${i.from}</span><div class="row-btns"><button class="btn sm" data-act="onMap" data-id="${i.sel}">Show on map</button><button class="btn sm plain" data-act="dismiss" data-id="${i.id}">Dismiss</button></div></div>`).join("")}</div>` : ""}
     <label class="searchbox">${ic("search")}<input id="q" data-bind="q" value="${esc(S.q)}" placeholder="Search names, addresses, ports, people…" aria-label="Search everything"></label>
-    <div class="filters"><div class="chips scroll-x">${FILTERS.map(([id, l]) => { const c = all.filter((n) => inFilter(n, id)).length; return `<button class="chip ${S.filter === id ? "on" : ""}" data-act="set" data-k="filter" data-v="${id}">${l} <span class="muted">${c}</span></button>`; }).join("")}</div>
+    <div class="filters"><div class="chips scroll-x">${(S.filter.startsWith("f:") ? [[S.filter, FINDS[+S.filter.slice(2)][1]], ...FILTERS] : FILTERS).map(([id, l]) => { const c = all.filter((n) => inFilter(n, id)).length; return `<button class="chip ${S.filter === id ? "on" : ""}" data-act="set" data-k="filter" data-v="${id}">${l} <span class="muted">${c}</span></button>`; }).join("")}</div>
       <div class="inline"><select class="sort" id="by" data-bind="by" aria-label="Found by"><option value="">Found by any tool</option>${used.map((t) => `<option value="${t}" ${S.by === t ? "selected" : ""}>${TOOLS[t][0]}</option>`).join("")}</select><select class="sort" id="group" data-bind="group" aria-label="Group by"><option value="kind" ${S.group === "kind" ? "selected" : ""}>Group by type</option><option value="room" ${S.group === "room" ? "selected" : ""}>Group by room</option></select></div></div>
     ${rows.length ? [...groups].map(([g, ns]) => `<div class="sec-head"><h3>${esc(g)}</h3><span class="muted small">${ns.length}</span></div><div class="card flush">${ns.map((n) => (depth.get(n.id) ? `<div class="under" style="--l:${depth.get(n.id)}">${rowHtml(n)}</div>` : rowHtml(n))).join("")}</div>`).join("") : `<div class="empty"><strong>Nothing matches</strong><span>Try fewer words, or clear the filters.</span><button class="btn" data-act="clearFilters">Clear filters</button></div>`}</div>`;
 }
@@ -514,7 +526,7 @@ function scrMap() {
   const small = phone() || cls().height !== "regular" || cls().nav === "rail" || (S.sel && sidePane());
   const guess = D.nodes.filter((n) => n.via === "rt" && n.how === "guess" && !n.own && !INFRA.includes(n.kind) && n.kind !== "phone").length;
   const tip = S.net && !arr() && !S.sel && !S.pop && guess >= 4 && !D.dismissed.includes("sw") && !D.nodes.some((n) => n.kind === "switch");
-  const off = ["net", "web", "people"].filter((k) => !S[k]).length + (D.hidden.length ? 1 : 0);
+  const off = ["net", "web", "people", "social", "company"].filter((k) => !S[k]).length + (D.hidden.length ? 1 : 0);
   const sw = (k, l, d) => `<label class="opt"><span class="txt"><strong>${l}</strong>${d ? `<span class="sub">${d}</span>` : ""}</span><input class="switch" type="checkbox" data-sw="${k}" id="sw-${k}" ${S[k] ? "checked" : ""}></label>`;
   const b = (act, icon, label, x = "") => `<button class="btn sm" data-act="${act}" aria-label="${label}" title="${label}" ${x}>${ic(icon)}</button>`;
   return `<div class="mapwrap">
@@ -526,8 +538,8 @@ function scrMap() {
         ${small ? b("update", S.updating ? "clock" : "refresh", `Update. Last updated ${S.updated}`, S.updating ? "disabled" : "") : `<button class="btn sm" data-act="update" ${S.updating ? "disabled" : ""} title="Last updated ${S.updated}">${S.updating ? `<span class="spinner"></span> Updating` : ic("refresh") + " Update"}</button>`}${b("share", "share", "Export")}</div>
         <button class="btn sm tog ${S.pop ? "on" : ""}" aria-expanded="${S.pop}" data-act="pop">${ic("layers")} Show${off ? ` <span class="offn">${off} off</span>` : ""}</button></div>
     <div class="mcanvas"><svg id="map" role="group" aria-label="Network map"><g id="world"></g></svg>
-      ${S.pop ? `<div class="mpop card" role="group" aria-label="What to show">${sw("net", "Network")}${sw("web", "Websites")}${sw("people", "People")}${sw("problems", "Problems")}${sw("allLinks", "All connections", "Not only those of the selected item")}<label class="opt"><span class="txt"><strong>Group devices</strong></span><select class="sort" id="group" data-bind="group"><option value="kind" ${S.group === "kind" ? "selected" : ""}>By type</option><option value="room" ${S.group === "room" ? "selected" : ""}>By room</option></select></label>${D.hidden.length ? `<button class="btn sm" data-act="unhide">${ic("eye")} Show ${D.hidden.length} hidden item${D.hidden.length > 1 ? "s" : ""}</button>` : ""}</div>` : ""}
-      ${tip ? `<div class="mtip card"><div class="ins-t">${ic("ethernet")}<strong>Is there a switch here?</strong></div><p>Scans can't see simple switches. ${guess} devices may be plugged into one.</p><div class="row-btns"><button class="btn sm primary" data-act="addSwitch">Add a switch</button><button class="btn sm" data-act="dismiss" data-id="sw">No</button></div></div>` : ""}
+      ${S.pop ? `<div class="mpop card" role="group" aria-label="What to show">${sw("net", "Network")}${sw("web", "Websites")}${sw("people", "People and documents")}${sw("social", "Accounts and email")}${sw("company", "Company")}${sw("problems", "Problems")}${sw("allLinks", "All connections", "Not only those of the selected item")}<label class="opt"><span class="txt"><strong>Group devices</strong></span><select class="sort" id="group" data-bind="group"><option value="kind" ${S.group === "kind" ? "selected" : ""}>By type</option><option value="room" ${S.group === "room" ? "selected" : ""}>By room</option></select></label>${D.hidden.length ? `<button class="btn sm" data-act="unhide">${ic("eye")} Show ${D.hidden.length} hidden item${D.hidden.length > 1 ? "s" : ""}</button>` : ""}</div>` : ""}
+      ${tip ? `<div class="mtip card">${ic("ethernet")}<span class="grow"><strong>Is there a switch here?</strong> ${guess} devices may share one.</span><button class="btn sm primary" data-act="addSwitch">Add it</button><button class="icon-btn" aria-label="No switch" data-act="dismiss" data-id="sw">${ic("close")}</button></div>` : ""}
       <div class="mzoom"><button aria-label="Zoom out" data-act="zoom" data-f="0.8">${ic("minus")}</button><button id="zoomv" data-act="fit" title="Fit everything (F)">100%</button><button aria-label="Zoom in" data-act="zoom" data-f="1.25">${ic("plus")}</button></div>
       <div class="mkey"><span class="how sure">Confirmed</span><span class="how guess">Assumed</span><span class="how sure own">Set by you</span></div>
       ${S.sel && !sidePane() ? `<aside class="msheet" aria-label="Details">${detail()}</aside>` : ""}</div></div>`;
@@ -538,9 +550,10 @@ function intelHtml() {
   const nav = `<nav class="subnav" aria-label="Intel">${SUBS.map(([id, i, l]) => `<button class="${S.sub === id ? "on" : ""}" ${S.sub === id ? 'aria-current="page"' : ""} data-act="sub" data-v="${id}">${ic(i)}${l}</button>`).join("")}</nav>`;
   let body;
   const two = S.sel && sidePane() && ["all", "map"].includes(S.sub) && S.force === "live";
-  if (["collect", "timeline", "analysis"].includes(S.sub)) body = `<div class="page"><h1>${SUBS.find((s) => s[0] === S.sub)[2]}</h1><div class="card note info">${ic("info")}<div>Stays as it is in the app today. What it finds shows up in Everything and on the Map.</div></div></div>`;
-  else if (S.force === "loading") body = `<div class="page"><h1>${S.sub === "map" ? "Map" : "Everything"}</h1>${"<div class='card'><div class='skel' style='width:40%;margin-bottom:10px'></div><div class='skel'></div></div>".repeat(4)}</div>`;
+  if (["timeline", "analysis"].includes(S.sub)) body = `<div class="page"><h1>${SUBS.find((s) => s[0] === S.sub)[2]}</h1><div class="card note info">${ic("info")}<div>Stays as it is in the app today.</div></div></div>`;
+  else if (S.force === "loading") body = `<div class="page"><h1>${SUBS.find((x) => x[0] === S.sub)[2]}</h1>${"<div class='card'><div class='skel' style='width:40%;margin-bottom:10px'></div><div class='skel'></div></div>".repeat(4)}</div>`;
   else if (S.force === "error") body = `<div class="page"><div class="card note err">${ic("warning")}<div class="grow"><strong>Couldn't read this project's saved results</strong><div class="muted small">Nothing was changed. Try again, or restore a backup in Settings.</div></div><button class="btn sm" data-act="live">Try again</button></div></div>`;
+  else if (S.sub === "collect") body = scrCollect();
   else if (isEmpty()) body = `<div class="page"><div class="empty tallbox"><span class="big">${ic("network")}</span><strong>${S.sub === "map" ? "Your map draws itself" : "Nothing found yet"}</strong><span>Find devices once and this fills in. Every other tool you run adds to it.</span><div class="row-btns" style="justify-content:center"><button class="btn primary" data-act="live">${ic("radar")} Find devices</button><button class="btn" data-act="live">${ic("plus")} Add something myself</button></div></div></div>`;
   else body = S.sub === "map" ? scrMap() : scrAll();
   return `${nav}<div class="ws"><div class="wsmain ${S.sub === "map" && S.force === "live" ? "mapmain" : "content"}" id="content">${body}</div>${two ? `<aside class="inspector" id="insp" aria-label="Details">${detail()}</aside>` : ""}</div>`;
@@ -569,6 +582,7 @@ function sheetHtml() {
   const s = S.sheet;
   if (!s) return "";
   const wrap = (t, b) => `<div class="scrim" data-act="closeSheet"><div class="sheet" role="dialog" aria-label="${t}"><div class="grab"></div><div class="d-head"><h2 class="grow">${t}</h2><button class="icon-btn" aria-label="Close" data-act="closeSheet">${ic("close")}</button></div>${b}</div></div>`;
+  if (s.k === "rules" || s.k === "save") return collectSheet(s, wrap);
   if (s.k === "add") return wrap("Add to the map", `<p>${s.from ? `It will be connected to <strong>${esc(title(node(s.from)))}</strong>.` : "For things scans can't see, or that aren't there yet."}</p><div class="addgrid">${ADDABLE.filter((k) => !s.from || k !== "note").map((k) => `<button data-act="add" data-v="${k}">${avatar({ kind: k }, 44)}<span>${KINDS[k][0]}</span></button>`).join("")}</div>`);
   if (s.k === "run") return wrap(TOOLS[s.t][0], `<p>${s.w}</p><p>Opens the saved run in History with its full results. If that run has been cleared from History, the facts stay here.</p><div class="actions"><button class="btn" data-act="closeSheet">Done</button></div>`);
   return wrap("Export", `<div class="card flush inner">${[["image", "Picture (PNG)", "For a report or a chat"], ["pencil", "Editable diagram (draw.io)", "Opens in diagrams.net and Lucidchart"], ["path", "Drawing (SVG)", "Sharp at any size"], ["list", "Everything as a table (CSV)", "One row per item, with its sources"]].map(([i, t, d]) => `<button class="list-row" data-act="export" data-t="${t}"><span class="ticon">${ic(i)}</span><span class="txt"><strong>${t}</strong><span class="sub">${d}</span></span></button>`).join("")}</div>
@@ -576,11 +590,11 @@ function sheetHtml() {
 }
 function barHtml() {
   const seg = (k, cur, o) => `<div class="seg" role="group">${o.map(([v, l]) => `<button class="${cur === v ? "on" : ""}" data-act="mk" data-k="${k}" data-v="${v}">${l}</button>`).join("")}</div>`;
-  const tag = `<strong>FluidNettest</strong><span class="mk-tag">Mockup · draft 3</span>`;
+  const tag = `<strong>FluidNettest</strong><span class="mk-tag">Mockup · draft 4</span>`;
   if (!wide() && !S.mkOpen) return `<div class="mk-bar">${tag}<button class="btn sm" style="margin-left:auto" data-act="mkToggle">Options</button></div>`;
   return `<div class="mk-bar">${tag}${wide() ? `<span class="mk-group">Screen ${seg("size", S.size, SIZES)}</span>` : `<button class="btn sm" style="margin-left:auto" data-act="mkToggle">Done</button>`}<span class="mk-group">State ${seg("force", S.force, [["live", "Live"], ["loading", "Loading"], ["empty", "Empty"], ["error", "Error"]])}</span><span class="mk-group">Theme ${seg("theme", S.theme, [["light", "Light"], ["dark", "Dark"]])}</span><button class="btn sm" data-act="mk" data-k="reset">Reset</button></div>`;
 }
-const helpHtml = () => `<aside class="mk-help"><h3>New in draft 3</h3><ol><li><b>Drag anything</b>, any time. There's no Edit mode. Drag a group by its box.</li><li><b>Grid on / off</b> turns snapping off. Hold Alt to place one thing freely.</li><li><b>Connect:</b> tap an item, then drag from a blue <b>+</b> to another item. Drop on an empty spot to add something new there.</li><li><b>Move a line:</b> tap it, then drag one of its round ends to another item.</li><li><b>Delete a line:</b> tap it, then the bin on it, or press Delete.</li><li><b>Undo</b> takes back any of this. <b>Tidy up</b> lines everything up again.</li></ol><h3 style="margin-top:12px">Also here</h3><ol><li><b>Show</b> picks what's on the map, such as people only.</li><li>Tap a line for <b>How sure is this?</b></li><li><b>Update</b> adds a new tablet. Your layout stays.</li></ol></aside>`;
+const helpHtml = () => `<aside class="mk-help"><h3>New in draft 4</h3><ol><li><b>Social accounts</b>, email addresses, the company, its offices, vehicles and technology are on the map and in Everything.</li><li><b>Collect</b> is clickable: tap <b>Collect all</b>, or one thing to look for.</li><li>Under <b>What it can find</b>, tap a card to see what's there.</li><li><b>Save something you found</b> adds an account or anything else by hand.</li><li>Tap <b>Birchwood Dental</b> on the map to see everything tied to the company.</li></ol><h3 style="margin-top:12px">On the map</h3><ol><li><b>Drag anything</b>, any time. <b>Grid</b> turns snapping on or off.</li><li>Tap an item, then drag from a blue <b>+</b> to connect it.</li><li>Tap a line to move its ends or delete it.</li><li><b>Show</b> picks what's on the map.</li></ol></aside>`;
 
 function scale() { return Math.min(1, Math.max(320, innerWidth - 48 - (innerWidth > 1500 ? 330 : 0)) / S.fw, Math.max(420, innerHeight - 130) / S.fh); }
 function render() {
@@ -602,8 +616,9 @@ function render() {
 /* ------------------------------------------------------------------ Actions */
 function select(id) { if (id !== S.sel) S.rename = false; S.sel = id || null; S.mq = ""; S.pop = false; render(); if (id && S.sub === "map") reveal(id); }
 const ACT = {
+  ...COLLECT_ACT,
   mk(d) {
-    if (d.k === "reset") { D = SEED(); past = []; future = []; Object.assign(S, { sel: null, grid: true, pop: false, rename: false, force: "live", q: "", mq: "", filter: "all", by: "", group: "kind", net: true, web: true, people: true, problems: true, allLinks: false, view: null, sheet: null, toasts: [], tab: "intel", sub: "map", updated: "20:31" }); }
+    if (d.k === "reset") { D = SEED(); past = []; future = []; Object.assign(S, { sel: null, grid: true, pop: false, rename: false, force: "live", q: "", mq: "", filter: "all", by: "", group: "kind", net: true, web: true, people: true, social: true, company: true, problems: true, allLinks: false, run: null, more: false, consent: [], cats: { infrastructure: true, organization: true, staffWork: true, staffPersonal: false, finance: true, vehicles: true }, log: [["Today, 21:12", "Work addresses in known breaches", "1 address in 2 breaches", true], ["Today, 21:10", "Links on birchwood-dental.example", "4 company pages linked", true], ["Today, 21:10", "Personal accounts", "Off in the rules", false], ["Today, 21:02", "Pages of www.birchwood-dental.example", "14 pages, 3 addresses, 1 file", true], ["Today, 20:39", "birchwood-ortho.example", "Outside the scope. Saved as a lead, not touched", false]], view: null, sheet: null, toasts: [], tab: "intel", sub: "map", updated: "20:31" }); }
     else if (d.k === "size") { const z = SIZES.find((x) => x[0] === d.v); S.size = d.v; S.fw = z[2]; S.fh = z[3]; S.view = null; }
     else { S[d.k] = d.v; S.sel = null; S.view = null; }
     render();
@@ -615,7 +630,7 @@ const ACT = {
   sel(d) { select(d.id); },
   set(d) { S[d.k] = d.v; render(); },
   toggle(d) { S[d.k] = !S[d.k]; S.sel = null; if (["net", "web", "people"].includes(d.k)) S.view = null; render(); },
-  onMap(d) { S.sub = "map"; S.view = null; S.sel = null; S.net = S.web = S.people = true; D.hidden = D.hidden.filter((x) => x !== d.id); render(); select(d.id); },
+  onMap(d) { S.sub = "map"; S.view = null; S.sel = null; S.net = S.web = S.people = S.social = S.company = true; D.hidden = D.hidden.filter((x) => x !== d.id); render(); select(d.id); },
   dismiss(d) { change(() => D.dismissed.push(d.id)); render(); },
   clearFilters() { S.q = ""; S.filter = "all"; S.by = ""; render(); },
   live() { S.force = "live"; S.view = null; render(); },
@@ -638,7 +653,7 @@ const ACT = {
     if (from) n.via = undefined;
     else if (layerOf(n) === "net") { const s = node(S.sel); n.via = s && INFRA.includes(s.kind) && s.id !== "inet" ? s.id : "rt"; }
     if (!from && d.v === "person" && node(S.sel)?.kind === "person") n.via = S.sel;
-    Object.assign(S, { sheet: null, sel: n.id, tab: "intel", net: true, web: true, people: true });
+    Object.assign(S, { sheet: null, sel: n.id, tab: "intel", net: true, web: true, people: true, social: true, company: true });
     const el = document.getElementById("map"), v = S.view;
     change(() => {
       D.nodes.push(n);
@@ -682,6 +697,9 @@ let typing = null;
 function bind(e) {
   const el = e.target, k = el.dataset?.bind, w = el.dataset?.sw;
   if (w && e.type === "change") { S[w] = el.checked; S.sel = null; if (w !== "problems" && w !== "allLinks" && !arr()) S.view = null; return render(); }
+  if (el.dataset?.cat && e.type === "change") { S.cats[el.dataset.cat] = el.checked; return render(); }
+  if (el.dataset?.consent && e.type === "change") { S.consent = S.consent.filter((x) => x !== el.dataset.consent); if (el.checked) S.consent.push(el.dataset.consent); return render(); }
+  if (el.dataset?.f && S.sheet?.f) { S.sheet.f[el.dataset.f] = el.type === "checkbox" ? el.checked : el.value; if (e.type === "change" && (el.tagName === "SELECT" || el.type === "checkbox")) { S.sheet.err = ""; render(); } return; }
   if (!k) return;
   const v = el.value;
   if (["q", "mq", "by", "group"].includes(k)) { S[k] = v; if (k === "mq") { S.sel = null; if (e.type === "input") drawMap(); return; } if (k === "group" && S.sub === "map") S.view = null; return render(); }

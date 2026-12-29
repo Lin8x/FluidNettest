@@ -23,17 +23,24 @@ const KINDS = {
   cert: ["Certificate", null, "cert", ["#6fd3e3", "#30b0c7"]],
   person: ["Person", null, "person", ["#8e8cf0", "#5856d6"]],
   doc: ["Document", null, "doc", ["#8e8cf0", "#5856d6"]],
+  account: ["Social or online account", null, "account", ["#ff9ec4", "#e0457b"]],
+  email: ["Email address", null, "envelope", ["#ff9ec4", "#e0457b"]],
+  org: ["Company", null, "org", ["#c7a98b", "#94704a"]],
+  place: ["Place", null, "place", ["#c7a98b", "#94704a"]],
+  vehicle: ["Vehicle", null, "vehicle", ["#c7a98b", "#94704a"]],
+  interest: ["Financial interest", null, "interest", ["#c7a98b", "#94704a"]],
+  tech: ["Technology", null, "tech", ["#6fd3e3", "#30b0c7"]],
   note: ["Note", null, "note", ["#ffe27a", "#ffcc00"]],
 };
 const INFRA = ["internet", "isp", "router", "firewall", "switch", "ap"];
-const LAYER = { domain: "web", site: "web", cloudsvc: "web", cert: "web", person: "people", doc: "people", note: "note" };
+const LAYER = { domain: "web", site: "web", cloudsvc: "web", cert: "web", tech: "web", account: "social", email: "social", org: "company", place: "company", vehicle: "company", interest: "company", person: "people", doc: "people", note: "note" };
 const layerOf = (n) => LAYER[n.kind] || "net";
 
 const TOOLS = {
   devices: ["Find devices", "network"], scan: ["Port scan", "radar"], wifi: ["Wi‑Fi survey", "wifi"], trace: ["Traceroute", "route"],
   tls: ["TLS and certificate", "lock"], dns: ["DNS lookup", "search"], rdap: ["Whois / RDAP", "info"], recon: ["Passive recon", "eye"],
   web: ["Website security", "globe"], domain: ["Domain and email", "envelope"], defcreds: ["Default credentials", "user"], audit: ["Server audit", "terminal"],
-  cve: ["Vulnerability check", "bug"], collect: ["Intel: staff and roles", "person"], docs: ["Intel: document details", "doc"], capture: ["Packet capture", "packet"], you: ["You", "edit"],
+  cve: ["Vulnerability check", "bug"], collect: ["Collect: staff and roles", "person"], docs: ["Collect: document details", "doc"], social: ["Collect: online accounts", "account"], breach: ["Collect: known breaches", "shield"], capture: ["Packet capture", "packet"], you: ["You", "edit"],
 };
 
 // from: what each tool said, newest first: [tool, when, [[fact, value]…]]
@@ -81,6 +88,28 @@ const SEED = () => ({
       problems: [["medium", "Certificate expires in 23 days", "TLS and certificate"]] },
     { id: "mail", kind: "cloudsvc", name: "Mail provider", sub: "Postbox Cloud", from: [["dns", "Today, 20:37", [["Mail server", "mx.postbox-cloud.example"]]]] },
 
+    { id: "cms", kind: "tech", name: "Siteleaf CMS 6.2", from: [["collect", "Today, 21:02", [["Seen on", "www.birchwood-dental.example"]]]] },
+    { id: "ortho", kind: "domain", name: "birchwood-ortho.example", sub: "Outside the scope", lead: true, from: [["recon", "Today, 20:39", [["Found in", "The same certificate as the main site"]]]] },
+
+    { id: "co", kind: "org", name: "Birchwood Dental", sub: "The client", from: [["collect", "Today, 21:02", [["Phone", "555 0142"], ["Address", "12 Birchwood Lane"]]]] },
+    { id: "hold", kind: "org", name: "Birchwood Holdings", sub: "Parent company", from: [["you", "Today, 21:20", [["Seen in", "Company register"]]]] },
+    { id: "prop", kind: "interest", name: "Falk Properties", sub: "Director", from: [["you", "Today, 21:22", [["Role", "Director"], ["Seen in", "Public filing, 2025"]]]] },
+    { id: "office", kind: "place", name: "Main office", sub: "12 Birchwood Lane", from: [["collect", "Today, 21:02", [["Address", "12 Birchwood Lane"], ["Seen on", "Contact page"]]]] },
+    { id: "van", kind: "vehicle", name: "Company van", sub: "White, with logo", from: [["you", "Today, 21:25", [["Seen at", "Main office"]]]] },
+
+    { id: "fb", kind: "account", name: "Birchwood Dental", sub: "Facebook", from: [["social", "Today, 21:10", [["Address", "facebook.example/birchwood-dental"], ["Linked from", "www.birchwood-dental.example"]]]] },
+    { id: "ig", kind: "account", name: "@birchwood.dental", sub: "Instagram", from: [["social", "Today, 21:10", [["Address", "instagram.example/birchwood.dental"], ["Linked from", "www.birchwood-dental.example"]]]] },
+    { id: "li", kind: "account", name: "Birchwood Dental", sub: "LinkedIn", from: [["social", "Today, 21:10", [["Address", "linkedin.example/company/birchwood-dental"], ["Linked from", "www.birchwood-dental.example"]]]] },
+    { id: "rev", kind: "account", name: "Reviews page", sub: "Review site", from: [["social", "Today, 21:10", [["Linked from", "www.birchwood-dental.example"]]]] },
+    { id: "fake", kind: "account", name: "Birchwood Offers", sub: "Facebook", from: [["you", "Today, 21:16", [["Address", "facebook.example/birchwood-offers"], ["Linked from", "Nowhere on the client's site"]]]],
+      problems: [["medium", "May be a fake page using the client's name", "Collect"]] },
+    { id: "limara", kind: "account", name: "Mara Ellison", sub: "LinkedIn, work profile", from: [["social", "Today, 21:10", [["Address", "linkedin.example/in/mara-ellison"], ["Role", "Practice manager"]]]] },
+
+    { id: "em1", kind: "email", name: "info@", full: "info@birchwood-dental.example", from: [["collect", "Today, 21:02", [["Seen on", "Contact page"]]]] },
+    { id: "em2", kind: "email", name: "m.ellison@", full: "m.ellison@birchwood-dental.example", from: [["breach", "Today, 21:12", [["Known breaches", "2, newest in 2024"]]], ["collect", "Today, 21:02", [["Seen on", "Team page"]]]],
+      problems: [["medium", "In 2 known breaches", "Known breaches"]] },
+    { id: "em3", kind: "email", name: "l.ortiz@", full: "l.ortiz@birchwood-dental.example", sub: "From the name pattern", from: [["collect", "Today, 21:02", [["Worked out from", "The pattern of 2 known addresses"]]]] },
+
     // For people, via is who they report to.
     { id: "ines", kind: "person", name: "Dr. Ines Falk", sub: "Owner, dentist", from: [["collect", "Today, 21:02", [["Role", "Owner, dentist"], ["Seen on", "Team page"]]]] },
     { id: "mara", kind: "person", name: "Mara Ellison", sub: "Practice manager", via: "ines", how: "sure", why: "The team page says so.", from: [["collect", "Today, 21:02", [["Role", "Practice manager"], ["Work email", "m.ellison@birchwood-dental.example"]]]] },
@@ -98,6 +127,24 @@ const SEED = () => ({
     { id: "l6", a: "pdf", b: "fd1", label: "Made on", how: "sure", why: "The computer name saved inside the PDF matches this device's name.", tool: "docs" },
     { id: "l7", a: "pdf", b: "mara", label: "Written by", how: "guess", why: "The author name “mellison” looks like Mara Ellison's email name.", tool: "docs" },
     { id: "l8", a: "mara", b: "fd1", label: "Probably uses", how: "guess", why: "Mara seems to have made a document on this computer.", tool: "docs" },
+    { id: "c1", a: "co", b: "dom", label: "Owns", how: "sure", why: "The registration record names the company.", tool: "rdap" },
+    { id: "c2", a: "hold", b: "co", label: "Owns", how: "sure", why: "Written in the company register." },
+    { id: "c3", a: "ines", b: "prop", label: "Director of", how: "sure", why: "Named in a public filing." },
+    { id: "c4", a: "co", b: "office", label: "Office", how: "sure", why: "The address on the contact page.", tool: "collect" },
+    { id: "c5", a: "co", b: "van", label: "Owns", how: "guess", why: "It has the company's logo on it." },
+    { id: "c6", a: "ines", b: "co", label: "Owner of", how: "sure", why: "The team page says so.", tool: "collect" },
+    { id: "s1", a: "co", b: "fb", label: "Company page", how: "sure", why: "The company's website links to it.", tool: "social" },
+    { id: "s2", a: "co", b: "ig", label: "Company page", how: "sure", why: "The company's website links to it.", tool: "social" },
+    { id: "s3", a: "co", b: "li", label: "Company page", how: "sure", why: "The company's website links to it.", tool: "social" },
+    { id: "s4", a: "co", b: "rev", label: "Company page", how: "sure", why: "The company's website links to it.", tool: "social" },
+    { id: "s5", a: "fake", b: "co", label: "Uses the name of", how: "guess", why: "It uses the company's name, but the company's website doesn't link to it.", tool: "social" },
+    { id: "s6", a: "mara", b: "limara", label: "Work profile", how: "guess", why: "Same name, role and company.", tool: "social" },
+    { id: "s7", a: "sam", b: "ig", label: "Posts on", how: "guess", why: "Posts there are signed “Sam”.", tool: "social" },
+    { id: "e1", a: "co", b: "em1", label: "Contact address", how: "sure", why: "It's on the contact page.", tool: "collect" },
+    { id: "e2", a: "mara", b: "em2", label: "Uses", how: "sure", why: "It's next to Mara's name on the team page.", tool: "collect" },
+    { id: "e3", a: "lena", b: "em3", label: "Probably uses", how: "guess", why: "Worked out from the pattern of other addresses.", tool: "collect" },
+    { id: "w1", a: "www", b: "cms", label: "Built with", how: "sure", why: "The website's pages say so.", tool: "collect" },
+    { id: "w2", a: "dom", b: "ortho", label: "Same certificate", how: "guess", why: "Both names are on one public certificate.", tool: "recon" },
   ],
   pos: {},
   hidden: [],
@@ -108,8 +155,9 @@ const NEW_DEVICE = { id: "new1", kind: "phone", name: "tablet-room3", ip: "10.20
 
 // What the facts add up to when tools are put side by side.
 const INSIGHTS = [
+  { id: "i4", icon: "account", tone: "warn", sel: "fake", title: "“Birchwood Offers” may be a fake page", text: "It uses the client's name on Facebook, but the client's website doesn't link to it.", from: "Online accounts and Website pages" },
   { id: "i1", icon: "link", tone: "warn", sel: "l2", title: "The public site “portal” runs on files-01", text: "Same certificate outside and inside, so files-01 can be reached from the internet.", from: "TLS, DNS and Port scan" },
   { id: "i2", icon: "warning", tone: "bad", sel: "cam", title: "cam-entrance is the weakest spot", text: "Its factory password still works and Telnet is open.", from: "Default credentials and Port scan" },
   { id: "i3", icon: "compare", tone: "info", sel: "nas", title: "Two tools disagree about backup-nas", text: "Port scan says version 7.1, Server audit says 7.2. The audit is newer and signed in, so it wins.", from: "Port scan and Server audit" },
 ];
-const ADDABLE = ["switch", "ap", "router", "firewall", "server", "computer", "phone", "printer", "camera", "tv", "iot", "cloudsvc", "person", "note"];
+const ADDABLE = ["switch", "ap", "router", "firewall", "server", "computer", "phone", "printer", "camera", "tv", "iot", "cloudsvc", "person", "account", "email", "org", "place", "vehicle", "doc", "note"];

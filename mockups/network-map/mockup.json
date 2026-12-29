@@ -27,6 +27,10 @@
     "Draft 3: connections are edited on the map. Tap an item and pull from a + to connect it (an empty spot adds a new item there); tap a line to drag either end to another item or delete it with its bin or Delete. The same choices are in the details panel for keyboard use. Undo covers all of it",
     "Draft 3: from the first thing moved, everything else holds its place; new devices go to a free spot near what they hang off. Tidy up goes back to the automatic layout. Arrangements are kept separately for the wide and narrow map and for each grouping",
     "Draft 3: what's on the map (network, websites, people, problems, all connections, grouping, hidden items) moved into one Show menu",
+    "Draft 4 (29 Dec 2026): Dan asked for social media accounts and everything else Collect finds, and to see Collect. The map and Everything now show social and online accounts, email addresses (with known breaches), the company, places, vehicles, financial interests and technology, in their own groups",
+    "Draft 4: Collect is redesigned from the approved intel mockup: rules in one line, Collect all, four things to look for, Save something you found, Read a document, and What it can find with a count for each kind; collectors and the log are folded away",
+    "Draft 4: the limits of the approved intel mockup stay. Social networks are never signed in to or scraped; accounts come from links on the client's site and documents, or are saved by hand. Personal accounts need the person's written consent. Outside-scope names are leads only",
+    "To build: linked profiles are saved today as leads by the website crawl (addCrawl in src/core/intel.ts). The Social and online accounts search, look-alike pages and Collect all are new",
     "For desktop on Windows and Linux, Android and web. iPhone and macOS are paused (Dan, 29 Dec 2026)"
   ]
 }
