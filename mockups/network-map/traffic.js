@@ -12,40 +12,6 @@ const TRAFFIC = [
 const LIVE_ONE = { id: "big", sel: "tv", sev: "medium", icon: "upload", title: "Is sending far more than usual", why: "1.8 GB left this TV in 10 minutes. It normally sends almost nothing.", maybe: "A large software report or a shared screen.", fix: "Unplug it from the network, then check what's installed on it.", when: "Just now", pk: [["now", "TLS", "10.20.0.80 → 203.0.113.190, 1.8 GB so far"]] };
 const LOOKS_FOR = ["Two devices with one address", "Steady check-ins with an outside address", "Passwords sent without protection", "One device trying many ports", "Unexpected DNS servers", "Unusually large uploads", "Devices never seen before"];
 
-const SCHED = { on: false, mode: "hourly", at: "09:00", days: [1, 2, 3, 4, 5], mins: 10, where: "agent", tell: "all" };
-const sched = () => ({ ...SCHED, ...D.sched });
-const DAYN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-function schedText(c) {
-  if (c.mode === "always") return "All the time";
-  if (c.mode === "hourly") return `Every hour, for ${c.mins} minutes`;
-  const wd = c.days.join() === "1,2,3,4,5", names = c.days.map((d) => DAYN[d].slice(0, 3)).join(", ");
-  return `${c.mode === "daily" ? "Every day" : wd ? "Monday to Friday" : names} at ${c.at}, for ${c.mins} minutes`;
-}
-/** The next run, counted from the mockup's own time: Tuesday, 21:30. */
-function nextRun(c) {
-  if (c.mode === "always") return "Running now";
-  if (c.mode === "hourly") return "Next: today, 22:00";
-  for (let i = c.at > "21:30" ? 0 : 1; i < 9; i++) { const d = (2 + i) % 7; if (c.mode === "daily" || c.days.includes(d)) return `Next: ${i === 0 ? "today" : i === 1 ? "tomorrow" : DAYN[d]}, ${c.at}`; }
-}
-function schedCard() {
-  const c = sched(), sel = (k, l, o) => `<label><span class="lbl">${l}</span><select class="field" data-ts="${k}" id="ts-${k}">${o.map(([v, x]) => `<option value="${v}" ${String(c[k]) === String(v) ? "selected" : ""}>${x}</option>`).join("")}</select></label>`;
-  return `<div class="card sched"><label class="opt"><span class="txt"><strong>Check on a schedule</strong><span class="sub">${c.on ? `${schedText(c)}. ${nextRun(c)}.` : "Capture and check by itself, and tell you when it finds something"}</span></span><input class="switch" type="checkbox" data-ts="on" id="ts-on" ${c.on ? "checked" : ""}></label>
-    ${c.on ? `<div class="sgrid">${sel("mode", "How often", [["always", "All the time"], ["hourly", "Every hour"], ["daily", "Every day"], ["weekly", "On chosen days"]])}
-      ${c.mode === "daily" || c.mode === "weekly" ? `<label><span class="lbl">Start at</span><input class="field" type="time" data-ts="at" id="ts-at" value="${c.at}"></label>` : ""}
-      ${c.mode !== "always" ? sel("mins", "Capture for", [[5, "5 minutes"], [10, "10 minutes"], [30, "30 minutes"], [60, "1 hour"]].filter(([v]) => c.mode !== "hourly" || v < 60)) : ""}
-      ${sel("where", "Capture on", [["agent", "Your Agent"], ["here", "This device"]])}
-      ${sel("tell", "Tell me about", [["all", "Every new sign"], ["high", "Serious ones only"], ["none", "Nothing, just list them"]])}</div>
-      ${c.mode === "weekly" ? `<div class="chips" role="group" aria-label="Days">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<button class="chip ${c.days.includes(d) ? "on" : ""}" aria-pressed="${c.days.includes(d)}" data-act="trDay" data-v="${d}">${DAYN[d].slice(0, 3)}</button>`).join("")}</div>` : ""}
-      <p class="muted small">${c.where === "agent" ? "Your Agent keeps checking while this device is off." : "Runs while FluidNettest is open. A check missed while it was closed runs when you open it again."} It only checks this client's network, and keeps only the packets behind a sign.</p>` : ""}</div>`;
-}
-function trafficBind(e) {
-  const k = e.target.dataset.ts, v = k === "on" ? e.target.checked : k === "mins" ? +e.target.value : e.target.value;
-  if (e.type !== "change" || !v && k !== "on") return;
-  const c = { ...sched(), [k]: v };
-  if (c.mode === "hourly" && c.mins > 30) c.mins = 30;
-  change(() => (D.sched = c), k === "on" ? (v ? "Schedule is on" : "Schedule is off") : undefined); render();
-}
-
 const caught = () => [...(D.live ? [LIVE_ONE] : []), ...TRAFFIC].filter((t) => node(t.sel));
 const trState = (id) => ((D.made || []).some((f) => f.key === "tr:" + id) ? "finding" : (D.normal || []).includes(id) ? "normal" : "open");
 const openTraffic = () => (isEmpty() ? [] : caught().filter((t) => trState(t.id) === "open"));
@@ -72,11 +38,6 @@ const TRAFFIC_ACT = {
   watch() {
     S.watching = !S.watching; render();
     if (S.watching && !D.live) setTimeout(() => { if (!S.watching || D.live) return; D.live = true; toast("New: waiting-room-tv is sending far more than usual"); }, 2000);
-  },
-  trDay(d) {
-    const c = sched(), v = +d.v, days = c.days.includes(v) ? c.days.filter((x) => x !== v) : [...c.days, v].sort();
-    if (!days.length) return toast("Keep at least one day");
-    change(() => (D.sched = { ...c, days })); render();
   },
   trPackets(d) { S.sheet.pk = S.sheet.pk === d.id ? "" : d.id; render(); },
   trNormal(d) { change(() => (D.normal = [...(D.normal || []), d.id]), "Marked as normal for this device"); },
