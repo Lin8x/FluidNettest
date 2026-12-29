@@ -30,6 +30,7 @@
     "Draft 4 (29 Dec 2026): Dan asked for social media accounts and everything else Collect finds, and to see Collect. The map and Everything now show social and online accounts, email addresses (with known breaches), the company, places, vehicles, financial interests and technology, in their own groups",
     "Draft 4: Collect is redesigned from the approved intel mockup: rules in one line, Collect all, four things to look for, Save something you found, Read a document, and What it can find with a count for each kind; collectors and the log are folded away",
     "Draft 4: the limits of the approved intel mockup stay. Social networks are never signed in to or scraped; accounts come from links on the client's site and documents, or are saved by hand. Personal accounts need the person's written consent. Outside-scope names are leads only",
+    "Draft 5 (29 Dec 2026): Dan asked if Tidy up ignores where things were moved. It now keeps the arrangement: near rows and columns line up, overlaps move apart, on the grid. The automatic layout is a separate choice in Show",
     "To build: linked profiles are saved today as leads by the website crawl (addCrawl in src/core/intel.ts). The Social and online accounts search, look-alike pages and Collect all are new",
     "For desktop on Windows and Linux, Android and web. iPhone and macOS are paused (Dan, 29 Dec 2026)"
   ]

@@ -227,6 +227,41 @@ function freeze() {
   return (D.pos[k] = a);
 }
 
+/** Straightens your own arrangement: nearly level things become level, overlaps move apart, all of it on the grid. */
+function tidyUp() {
+  const a = arr(), g = (v) => Math.round(v / GRID) * GRID;
+  const items = [
+    ...M.boxes.map((b) => ({ r: { x: b.x, y: b.y, w: b.w, h: b.h }, ax: Math.floor(b.w / 2 / GRID) * GRID, ay: HEAD + 28, m: a.b[b.key]?.m, put: (x, y) => (a.b[b.key] = { ...a.b[b.key], x, y }) })),
+    ...D.nodes.filter((n) => M.pos[n.id] && !M.inBox.has(n.id)).map((n) => { const p = M.pos[n.id], r = rectOf(n, p); const ax = p.x - r.x, ay = p.y - r.y; return { r: { x: r.x, y: r.y, w: r.w, h: r.h }, node: true, ax, ay, m: a.n[n.id]?.m, put: (x, y) => (a.n[n.id] = { ...a.n[n.id], x: x + ax, y: y + ay }) }; }),
+  ];
+  // Rows, then columns: whatever is about a dot apart joins the line most of them are on already, unless that makes it cover something.
+  const clash = (t, r) => items.some((o) => o !== t && hits(r, o.r, 8));
+  for (const t of items) { t.r.x = g(t.r.x + t.ax) - t.ax; t.r.y = g(t.r.y + t.ay) - t.ay; }
+  for (const [k, o] of [["y", "ay"], ["x", "ax"]]) {
+    const at = (t) => t.r[k] + t[o], s = [...items].sort((p, q) => at(p) - at(q));
+    for (let i = 0; i < s.length;) {
+      let j = i;
+      while (j < s.length && at(s[j]) - at(s[i]) <= GRID) j++;
+      const row = s.slice(i, j), n = (v) => row.filter((t) => at(t) === v).length;
+      const line = row.map(at).reduce((v, w) => (n(w) > n(v) ? w : v));
+      for (const t of row) { const c = { ...t.r, [k]: line - t[o] }; if (!clash(t, c) || clash(t, t.r)) t.r = c; }
+      i = j;
+    }
+  }
+  // What you moved keeps its place, then whatever is covered least. Only what is in the way looks for the nearest free spot.
+  const shared = (p, q) => Math.max(0, Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x)) * Math.max(0, Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y));
+  for (const t of items) t.rank = t.m ? -1 : items.reduce((v, o) => v + (o === t ? 0 : shared(t.r, o.r)), 0);
+  const done = [], spots = [];
+  for (let dx = -40; dx <= 40; dx++) for (let dy = -40; dy <= 40; dy++) spots.push([dx * GRID, dy * GRID]);
+  spots.sort((p, q) => Math.hypot(...p) - Math.hypot(...q));
+  for (const t of items.sort((p, q) => p.rank - q.rank || p.r.y - q.r.y || p.r.x - q.r.x)) {
+    const [dx, dy] = spots.find(([x, y]) => { const c = { ...t.r, x: t.r.x + x, y: t.r.y + y }; return !done.some((d) => hits(c, d, 8)); }) || [0, 0];
+    t.r.x += dx; t.r.y += dy;
+    done.push(t.r);
+    t.put(t.r.x, t.r.y);
+  }
+}
+
 /* ------------------------------------------------------------------ Connections: lines in the tree (via) and free lines (links) work the same */
 function conn(sel) {
   if (!sel) return null;
@@ -532,13 +567,13 @@ function scrMap() {
   return `<div class="mapwrap">
     <div class="mtool"><div class="mt-s"><button class="btn sm primary" data-act="addSheet">${ic("plus")} Add</button>${b("undo", "undo", "Undo (Ctrl+Z)", past.length ? "" : "disabled")}${b("redo", "redo", "Redo (Ctrl+Shift+Z)", future.length ? "" : "disabled")}
         <button class="btn sm tog ${S.grid ? "on" : ""}" aria-pressed="${S.grid}" data-act="grid" title="Snap to grid (G). Hold Alt to place freely once.">${ic("grid")} Grid ${S.grid ? "on" : "off"}</button>
-        <button class="btn sm" data-act="tidy" title="Line everything up again" ${Object.keys(D.pos).length ? "" : "disabled"}>${ic("sparkle")}${small ? " Tidy" : " Tidy up"}</button>
+        <button class="btn sm" data-act="tidy" title="Straighten what you moved, close to where you put it" ${arr() ? "" : "disabled"}>${ic("sparkle")}${small ? " Tidy" : " Tidy up"}</button>
         <span class="grow"></span>
         <label class="searchbox sm">${ic("search")}<input id="mq" data-bind="mq" value="${esc(S.mq)}" placeholder="Find on map" aria-label="Find on map"></label>
         ${small ? b("update", S.updating ? "clock" : "refresh", `Update. Last updated ${S.updated}`, S.updating ? "disabled" : "") : `<button class="btn sm" data-act="update" ${S.updating ? "disabled" : ""} title="Last updated ${S.updated}">${S.updating ? `<span class="spinner"></span> Updating` : ic("refresh") + " Update"}</button>`}${b("share", "share", "Export")}</div>
         <button class="btn sm tog ${S.pop ? "on" : ""}" aria-expanded="${S.pop}" data-act="pop">${ic("layers")} Show${off ? ` <span class="offn">${off} off</span>` : ""}</button></div>
     <div class="mcanvas"><svg id="map" role="group" aria-label="Network map"><g id="world"></g></svg>
-      ${S.pop ? `<div class="mpop card" role="group" aria-label="What to show">${sw("net", "Network")}${sw("web", "Websites")}${sw("people", "People and documents")}${sw("social", "Accounts and email")}${sw("company", "Company")}${sw("problems", "Problems")}${sw("allLinks", "All connections", "Not only those of the selected item")}<label class="opt"><span class="txt"><strong>Group devices</strong></span><select class="sort" id="group" data-bind="group"><option value="kind" ${S.group === "kind" ? "selected" : ""}>By type</option><option value="room" ${S.group === "room" ? "selected" : ""}>By room</option></select></label>${D.hidden.length ? `<button class="btn sm" data-act="unhide">${ic("eye")} Show ${D.hidden.length} hidden item${D.hidden.length > 1 ? "s" : ""}</button>` : ""}</div>` : ""}
+      ${S.pop ? `<div class="mpop card" role="group" aria-label="What to show">${sw("net", "Network")}${sw("web", "Websites")}${sw("people", "People and documents")}${sw("social", "Accounts and email")}${sw("company", "Company")}${sw("problems", "Problems")}${sw("allLinks", "All connections", "Not only those of the selected item")}<label class="opt"><span class="txt"><strong>Group devices</strong></span><select class="sort" id="group" data-bind="group"><option value="kind" ${S.group === "kind" ? "selected" : ""}>By type</option><option value="room" ${S.group === "room" ? "selected" : ""}>By room</option></select></label>${arr() ? `<button class="btn sm" data-act="startOver">${ic("reset")} Back to automatic layout</button>` : ""}${D.hidden.length ? `<button class="btn sm" data-act="unhide">${ic("eye")} Show ${D.hidden.length} hidden item${D.hidden.length > 1 ? "s" : ""}</button>` : ""}</div>` : ""}
       ${tip ? `<div class="mtip card">${ic("ethernet")}<span class="grow"><strong>Is there a switch here?</strong> ${guess} devices may share one.</span><button class="btn sm primary" data-act="addSwitch">Add it</button><button class="icon-btn" aria-label="No switch" data-act="dismiss" data-id="sw">${ic("close")}</button></div>` : ""}
       <div class="mzoom"><button aria-label="Zoom out" data-act="zoom" data-f="0.8">${ic("minus")}</button><button id="zoomv" data-act="fit" title="Fit everything (F)">100%</button><button aria-label="Zoom in" data-act="zoom" data-f="1.25">${ic("plus")}</button></div>
       <div class="mkey"><span class="how sure">Confirmed</span><span class="how guess">Assumed</span><span class="how sure own">Set by you</span></div>
@@ -590,11 +625,11 @@ function sheetHtml() {
 }
 function barHtml() {
   const seg = (k, cur, o) => `<div class="seg" role="group">${o.map(([v, l]) => `<button class="${cur === v ? "on" : ""}" data-act="mk" data-k="${k}" data-v="${v}">${l}</button>`).join("")}</div>`;
-  const tag = `<strong>FluidNettest</strong><span class="mk-tag">Mockup · draft 4</span>`;
+  const tag = `<strong>FluidNettest</strong><span class="mk-tag">Mockup · draft 5</span>`;
   if (!wide() && !S.mkOpen) return `<div class="mk-bar">${tag}<button class="btn sm" style="margin-left:auto" data-act="mkToggle">Options</button></div>`;
   return `<div class="mk-bar">${tag}${wide() ? `<span class="mk-group">Screen ${seg("size", S.size, SIZES)}</span>` : `<button class="btn sm" style="margin-left:auto" data-act="mkToggle">Done</button>`}<span class="mk-group">State ${seg("force", S.force, [["live", "Live"], ["loading", "Loading"], ["empty", "Empty"], ["error", "Error"]])}</span><span class="mk-group">Theme ${seg("theme", S.theme, [["light", "Light"], ["dark", "Dark"]])}</span><button class="btn sm" data-act="mk" data-k="reset">Reset</button></div>`;
 }
-const helpHtml = () => `<aside class="mk-help"><h3>New in draft 4</h3><ol><li><b>Social accounts</b>, email addresses, the company, its offices, vehicles and technology are on the map and in Everything.</li><li><b>Collect</b> is clickable: tap <b>Collect all</b>, or one thing to look for.</li><li>Under <b>What it can find</b>, tap a card to see what's there.</li><li><b>Save something you found</b> adds an account or anything else by hand.</li><li>Tap <b>Birchwood Dental</b> on the map to see everything tied to the company.</li></ol><h3 style="margin-top:12px">On the map</h3><ol><li><b>Drag anything</b>, any time. <b>Grid</b> turns snapping on or off.</li><li>Tap an item, then drag from a blue <b>+</b> to connect it.</li><li>Tap a line to move its ends or delete it.</li><li><b>Show</b> picks what's on the map.</li></ol></aside>`;
+const helpHtml = () => `<aside class="mk-help"><h3>New in draft 5</h3><ol><li><b>Tidy up</b> keeps your arrangement. It only straightens rows and moves overlapping things apart. To start over, open <b>Show</b> and choose <b>Back to automatic layout</b>.</li></ol><h3 style="margin-top:12px">Also new</h3><ol><li><b>Social accounts</b>, email addresses, the company, its offices, vehicles and technology are on the map and in Everything.</li><li><b>Collect</b> is clickable: tap <b>Collect all</b>, or one thing to look for.</li><li>Under <b>What it can find</b>, tap a card to see what's there.</li><li><b>Save something you found</b> adds an account or anything else by hand.</li><li>Tap <b>Birchwood Dental</b> on the map to see everything tied to the company.</li></ol><h3 style="margin-top:12px">On the map</h3><ol><li><b>Drag anything</b>, any time. <b>Grid</b> turns snapping on or off.</li><li>Tap an item, then drag from a blue <b>+</b> to connect it.</li><li>Tap a line to move its ends or delete it.</li><li><b>Show</b> picks what's on the map.</li></ol></aside>`;
 
 function scale() { return Math.min(1, Math.max(320, innerWidth - 48 - (innerWidth > 1500 ? 330 : 0)) / S.fw, Math.max(420, innerHeight - 130) / S.fh); }
 function render() {
@@ -639,7 +674,15 @@ const ACT = {
   rename() { S.rename = !S.rename; render(); if (S.rename) document.getElementById("nname")?.select(); },
   cut() { const c = conn(S.sel); if (!c) return; const t = c.link ? "Line deleted" : c.xs[0].kind === "person" ? `${title(c.xs[0])} reports to nobody now` : `${c.box ? c.box.label : title(c.xs[0])} disconnected`; S.sel = null; change(() => cut(c), t); },
   undo, redo,
-  tidy() { change(() => { D.pos = {}; S.view = null; }, "Everything lined up again"); },
+  tidy() {
+    const was = JSON.stringify(arr());
+    if (!arr()) return;
+    // One pass can bring new neighbors together, so repeat until nothing moves.
+    change(() => { for (let i = 0, last = ""; i < 6 && last !== JSON.stringify(arr()); i++) { last = JSON.stringify(arr()); tidyUp(); M = computeMap(S.view?.tall ?? phone()); } });
+    if (JSON.stringify(arr()) === was) { past.pop(); return toast("Already lined up"); }
+    toast("Lined up, close to where you put things", true);
+  },
+  startOver() { S.pop = false; change(() => { delete D.pos[arrKey(S.view?.tall ?? phone())]; S.view = null; }, "Back to the automatic layout"); },
   zoom(d) { zoomBy(+d.f); }, fit() { fit(); },
   addSheet() { S.sheet = { k: "add" }; render(); },
   share() { S.sheet = { k: "share" }; render(); },
@@ -784,6 +827,7 @@ addEventListener("pointermove", (e) => {
     document.getElementById("map").classList.add("moving");
   }
   const a = arr(), q = { x: snap(drag.from.x + dx / S.view.k, e.altKey), y: snap(drag.from.y + dy / S.view.k, e.altKey) };
+  q.m = 1; // put there by hand: Tidy up leaves it about here
   if (drag.n) a.n[drag.n] = q; else a.b[drag.hold] = q;
   drawMap();
 });
@@ -846,7 +890,7 @@ addEventListener("keydown", (e) => {
   if (e.key === "-") return zoomBy(.8);
   if ((e.key === "Delete" || e.key === "Backspace") && S.sel) { const x = node(S.sel); if (conn(S.sel)) ACT.cut(); else if (x && mine(x)) ACT.delNode(); else if (x && x.id !== "inet") ACT.hide(); return; }
   const step = { ArrowLeft: [-18, 0], ArrowRight: [18, 0], ArrowUp: [0, -18], ArrowDown: [0, 18] }[e.key];
-  if (step && (n || node(S.sel))) { e.preventDefault(); const id = n || S.sel, p = M.pos[id]; if (!p) return; change(() => (freeze().n[id] = { x: snap(p.x + step[0]), y: snap(p.y + step[1]) })); render(); }
+  if (step && (n || node(S.sel))) { e.preventDefault(); const id = n || S.sel, p = M.pos[id]; if (!p) return; change(() => (freeze().n[id] = { x: snap(p.x + step[0]), y: snap(p.y + step[1]), m: 1 })); render(); }
 });
 addEventListener("resize", () => { const s = frame().join() + innerWidth + innerHeight; if (s !== S.lastSize) { S.lastSize = s; S.view = null; render(); } });
 render();
