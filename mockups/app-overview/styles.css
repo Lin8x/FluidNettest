@@ -746,3 +746,16 @@ button.list-row:hover { background: var(--fill); }
 .save-all > .grow { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .saved-tick, .saved-mark > svg.i { color: var(--green); }
 .saved-mark { display: inline-flex; align-items: center; gap: 4px; }
+
+/* ---- Draft 9: runs that keep going, and history */
+.run-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--canvas); animation: run-pulse 1.4s ease-in-out infinite; flex: none; }
+.tab .pill { position: relative; }
+.tab .run-dot { position: absolute; top: 0; right: 2px; }
+.nav-item .run-dot { margin-left: auto; }
+.rail .nav-item { position: relative; }
+.rail .nav-item .run-dot { position: absolute; top: 6px; right: 14px; }
+@keyframes run-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .run-dot { animation: none; } }
+.spinner.sm { width: 12px; height: 12px; vertical-align: -1px; }
+.toast .link { pointer-events: auto; margin-left: 8px; color: inherit; font-weight: 700; text-decoration: underline; min-height: 28px; }
+.hist-row .txt { min-width: 0; overflow-wrap: anywhere; }

@@ -26,6 +26,7 @@
     "Device (your own name and notes, known or unknown, identity with linked IPs, MACs and hostnames, login, findings, terminal, audit, monitoring summary, forget)",
     "Monitor (one device in depth: uptime, latency, activity, who it talks to, ports, DNS, alert rules)",
     "Scan tab (targets, presets, scope question, progress, results; Draft 8: save all hosts found into the project)",
+    "History, opened from Overview, Scan and Tools (Draft 9: every run in the project with search and filters; opening one shows its saved results, with Run again; each tool lists its own earlier runs)",
     "Wi-Fi survey, opened from Tools (from mockups/wifi: Nearby, Survey heatmaps, Plan, Report); AR ruler and saved measurements in Tools; Wi-Fi card on Overview",
     "Packet capture, opened from Tools (built-in packet capture and inspection: display filters, decoded layers, hex, follow stream, apps, conversations, protocols)",
     "Tools tab by category (ping, Wake-on-LAN, TLS, website security, HTTP request, DNS, domain and email, RDAP, subnet; planned: traceroute, speed test, passive recon, Wi-Fi survey, Bluetooth, cellular, NFC, leak test, breach check, default credentials, vulnerability feed)",
@@ -69,6 +70,7 @@
     "Built for 0.6.0: five tabs, Tools by category with Packet capture and Wi-Fi survey as tiles, and the planned tools: traceroute, speed test, passive recon, Wi-Fi survey, Bluetooth, cellular and NFC (Android), leak test, breach check, default passwords, known vulnerabilities, channel advisor and ruler. iPhone gets the same tools except the Wi-Fi survey, cellular and NFC",
     "Brought in line at 0ade9d8 (0.7.0): colored tiles for tools, settings and projects, round device icons and the App icon row in General. The 3D device pictures, empty states and the icon picker are designed in mockups/app-icon",
     "Draft 8 (25 Dec 2026): Dan asked to save all hosts in the app after a scan. Find devices already keeps everything it finds; port scan results only had Save host, one at a time, and were gone after a restart. The results get one card above the risks: Save all N hosts, then Undo and See devices. Hosts already in the project keep their name and notes",
-    "Approved by Dan on 25 Dec 2026 with one change: each saved host also gets a login entry to fill in later (Draft 8). Built at 796973a for desktop, Android, web and iPhone (on iPhone in Discover and Port scan, which save to the engagement's hosts)"
+    "Approved by Dan on 25 Dec 2026 with one change: each saved host also gets a login entry to fill in later (Draft 8). Built at 796973a for desktop, Android, web and iPhone (on iPhone in Discover and Port scan, which save to the engagement's hosts)",
+    "Draft 9 (29 Dec 2026): Dan asked that scans don't disappear when you switch tabs and that there is a history for ports and every other tool. Running scans and tools carry on, with a dot on their tab and a message with Show when they end. History keeps the last 200 runs of each project with their results, on this device only; checked passwords are never saved. Waiting for Dan's approval; Draft 8 stays the approved design until then"
   ]
 }

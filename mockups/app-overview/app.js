@@ -93,12 +93,21 @@ const PROJECTS = [
   { id: "office", name: "Office network", client: "", scope: ["172.16.0.0/22"], exclude: [] },
 ];
 
+// Every run of every tool, newest first. `s` is ok, fail (it ended with an error) or stop (the app closed first).
 const HISTORY = [
-  ["21:14", "Port scan", "192.168.50.0/24", "Quick · 21 open ports, 3 risky"],
-  ["21:02", "TLS check", "nas.home.arpa:443", "TLS 1.3 · expires in 23 days"],
-  ["20:47", "DNS lookup", "maplehouse.example", "A, MX, TXT · 7 records"],
-  ["20:31", "Find devices", "192.168.50.0/24", "9 devices"],
+  { d: "Today", at: "21:14", v: "scan", name: "Port scan", target: "192.168.50.0/24", sub: "Quick · 21 open ports, 3 risky", s: "ok" },
+  { d: "Today", at: "21:02", v: "tls", name: "TLS and certificate", target: "nas.home.arpa:443", sub: "TLS 1.3 · expires in 23 days", s: "ok" },
+  { d: "Today", at: "20:47", v: "dns", name: "DNS lookup", target: "maplehouse.example", sub: "7 records", s: "ok" },
+  { d: "Today", at: "20:40", v: "scan", name: "Port scan", target: "vps.example.net", sub: "Full · stopped when the app closed", s: "stop" },
+  { d: "Today", at: "20:31", v: "overview", name: "Find devices", target: "192.168.50.0/24", sub: "9 devices", s: "ok" },
+  { d: "Yesterday", at: "22:05", v: "trace", name: "Traceroute / MTR", target: "vps.example.net", sub: "5 hops · 12% loss at hop 4", s: "ok" },
+  { d: "Yesterday", at: "21:58", v: "ping", name: "Ping", target: "192.168.50.52", sub: "No answer within 5 seconds", s: "fail" },
+  { d: "Yesterday", at: "19:20", v: "web", name: "Website security", target: "https://maplehouse.example", sub: "Grade B · 2 issues", s: "ok" },
+  { d: "Sat 26 Dec", at: "16:12", v: "scan", name: "Port scan", target: "192.168.50.10", sub: "Web · 3 open ports", s: "ok" },
+  { d: "Sat 26 Dec", at: "15:48", v: "domain", name: "Domain and email", target: "maplehouse.example", sub: "2 issues", s: "ok" },
+  { d: "Sat 26 Dec", at: "15:30", v: "tls", name: "TLS and certificate", target: "nas.home.arpa:443", sub: "TLS 1.3 · expires in 26 days", s: "ok" },
 ];
+HISTORY.forEach((h, i) => (h.id = i + 1));
 
 /* ------------------------------------------------------------------ Navigation */
 // Projects first. Inside a project, five tabs; every other screen is one step from a tab.
@@ -133,6 +142,7 @@ const VIEWS = {
   wifi: { title: "Wi‑Fi survey", section: "tools", parent: "tools", icon: "wifi" },
   capture: { title: "Packet capture", section: "tools", parent: "tools", icon: "packet" },
   tools: { title: "Tools", section: "tools", icon: "grid" },
+  history: { title: "History", section: "overview", parent: "overview" },
   intel: { title: "Intel", section: "intel", icon: "network" },
   findings: { title: "Findings", section: "findings", icon: "warning" },
   tool: { title: "Tool", section: "tools", parent: "tools" },
@@ -276,10 +286,14 @@ const S = {
   devicesFound: true,
   devFilter: "",
   devView: "list",
-  scan: { target: "192.168.50.1", preset: "quick", custom: "22,80,443", banners: true, status: "idle", pct: 0, t0: 0, run: null, recent: [] },
+  scan: { target: "192.168.50.1", preset: "quick", custom: "22,80,443", banners: true, status: "idle", pct: 0, t0: 0, run: null },
   cap: { status: "idle", n: 0, filter: "", sel: null, view: "packets", source: "phone", saved: false },
   tool: {},
   toolQ: "",
+  hist: null, // runs per project; filled on first use
+  histQ: "",
+  histKind: "all",
+  past: null, // the saved run open on a screen
   toolCat: "all",
   findQ: "",
   findSev: "all",
@@ -375,6 +389,13 @@ function syncHash() {
   // Plain #names only (the artifact viewer passes no #/paths): #s-scan, #s-tool-dns, #s-device-192.168.50.10.
   const h = `#s-${S.route.v}${S.route.a ? "-" + S.route.a : ""}`;
   if (location.hash !== h) history.replaceState(null, "", h);
+}
+/** A run that ended while you were on another screen: tap to see it. */
+function doneToast(text, id) {
+  const t = { id: Math.random(), text, kind: "", open: id };
+  S.toasts = [...S.toasts.slice(-1), t];
+  render();
+  setTimeout(() => { S.toasts = S.toasts.filter((x) => x !== t); render(); }, 6000);
 }
 function toast(text, kind = "") {
   const t = { id: Math.random(), text, kind };
@@ -480,7 +501,8 @@ function scrOverview() {
   if (of.length) out += `<button class="card list-row" style="border:0" data-act="go" data-v="findings" data-tab="1">${ic("warning")}<span class="txt"><strong>${of.length} open findings</strong><span class="sub">Tap to review and report</span></span><span class="sev-row">${countSev(of)}</span>${ic("chevronRight")}</button>`;
   out += alertsSection() + `
   <p class="muted small" style="margin:0">${S.agent.connected ? "Checks run around the clock on your Agent." : S.platform === "android" ? "Without an Agent, Android runs these checks every 15 minutes in the background (WorkManager). An Agent checks every minute." : "Checks run on your Agent once it's connected."} Turn on watching per device.</p>`;
-  out += `<h2>Recent activity</h2><section class="card flush">${HISTORY.slice(0, 3).map((h) => `<div class="list-row" style="cursor:default;min-height:48px"><span class="muted small" style="width:40px">${h[0]}</span><span class="txt"><strong style="font-size:14px">${h[1]} <span class="mono small muted">${h[2]}</span></strong><span class="sub">${h[3]}</span></span></div>`).join("")}</section>`;
+  const recent = histHere();
+  if (recent.length) out += `<div class="sec-head"><h2>Recent activity</h2><button class="btn sm plain" data-act="go" data-v="history">See all</button></div><section class="card flush">${recent.slice(0, 4).map((h) => histRow(h)).join("")}</section>`;
   return out;
 }
 function netCard() {
@@ -619,7 +641,7 @@ function auditSection(d, login, a) {
 function scrScan() {
   const sc = S.scan;
   const chips = [["Router", NET.gateway], ["This device", NET.local], ["Whole network", NET.cidr], ["Lab network", LAB_NET], ["nas", "192.168.50.10"], ["vps-web", "vps.example.net"]];
-  let out = head("Scan", `Ports and services on devices in ${esc(proj().name)}`);
+  let out = head("Scan", `Ports and services on devices in ${esc(proj().name)}`, histBtn("scan"));
   if (usesAgent() && !S.agent.connected) out += `<div class="card note warn">${ic("info")}<span>${PLAT[S.platform]} can't open raw connections. Scans run on your Agent once it's connected. <button class="link" data-act="settingsAt" data-t="agent">Connect an Agent</button></span></div>`;
   out += `<div class="form">
     <label class="lbl" for="scan-target">Target</label>
@@ -640,9 +662,10 @@ function scrScan() {
   </div>`;
   if (S.force === "error" || sc.status === "error") return out + errorCard(`Couldn't reach ${esc(sc.target)}: no route to host.`, "startScan");
   if (S.force === "loading") return out + skeleton(3);
+  out += pastBanner("scan");
   const run = S.force === "empty" ? { ...(sc.run || computeRun()), rows: [], hosts: 0 } : sc.run;
   if (run && sc.status !== "running") out += scanResults(run);
-  if (sc.recent.length > 1) out += `<h2>Recent scans</h2><div class="card flush">${sc.recent.map((r, i) => `<button class="list-row" style="min-height:46px" data-act="showRecent" data-i="${i}"><span class="txt"><strong class="mono" style="font-size:14px">${esc(r.target)}</strong></span><span class="muted small">${r.preset} · ${r.rows.length} open · ${r.at}</span></button>`).join("")}</div>`;
+  out += earlier("scan", "Earlier scans");
   return out;
 }
 
@@ -693,11 +716,11 @@ function scrTools() {
   const q = S.toolQ.toLowerCase();
   const cat = S.toolCat || "all";
   const list = TOOLS.filter((t) => (cat === "all" || t.group === cat) && (!q || (t.title + " " + t.text + " " + t.group).toLowerCase().includes(q)));
-  let out = head("Tools", "By category. Results go into this project.");
+  let out = head("Tools", "By category. Results go into this project.", histBtn("tools"));
   out += `<div class="searchbox">${ic("search")}<input id="tool-q" data-bind="toolQ" data-live="1" placeholder="Search tools" value="${esc(S.toolQ)}"></div>`;
   out += `<div class="chips cat-chips">${["all", ...TOOL_GROUPS].map((g) => `<button class="chip ${cat === g ? "on" : ""}" data-act="toolCat" data-t="${g}">${g === "all" ? "All" : g}</button>`).join("")}</div>`;
   if (!list.length) return out + emptyState("search", "No tools match", `Nothing called “${esc(S.toolQ)}”. Try “dns”, “wifi” or “tls”.`);
-  const tile = (t) => `<button class="tool-tile ${t.open ? "big" : ""}" ${t.w ? `data-w="${t.w}"` : `data-act="go" data-v="${t.open || "tool"}" ${t.open ? "" : `data-a="${t.id}"`}`}><span class="ticon ${t.planned ? "planned" : `c-${TOOL_COLOR[t.group]}`}">${ic(t.icon)}</span><strong>${t.title}</strong><span class="sub">${t.text}</span>${t.planned ? soon(t.planned) : ""}${!t.runs.includes(S.platform) && !S.agent.connected ? `<span class="sub" style="color:var(--orange-text)">${t.id === "ruler" ? "Needs a phone camera" : "Needs an Agent here"}</span>` : ""}</button>`;
+  const tile = (t) => `<button class="tool-tile ${t.open ? "big" : ""}" ${t.w ? `data-w="${t.w}"` : `data-act="go" data-v="${t.open || "tool"}" ${t.open ? "" : `data-a="${t.id}"`}`}><span class="ticon ${t.planned ? "planned" : `c-${TOOL_COLOR[t.group]}`}">${ic(t.icon)}</span><strong>${t.title}${S.tool[t.id]?.status === "running" ? ' <span class="spinner sm" aria-label="Running"></span>' : ""}</strong><span class="sub">${t.text}</span>${t.planned ? soon(t.planned) : ""}${!t.runs.includes(S.platform) && !S.agent.connected ? `<span class="sub" style="color:var(--orange-text)">${t.id === "ruler" ? "Needs a phone camera" : "Needs an Agent here"}</span>` : ""}</button>`;
   out += TOOL_GROUPS.filter((g) => list.some((t) => t.group === g)).map((g) => `<h2 class="tool-group">${g}</h2><div class="tool-grid">${list.filter((t) => t.group === g).map(tile).join("")}</div>`).join("");
   if (!q && (cat === "all" || cat === "Measure and calculate")) out += WIFI.toolsCard();
   return out;
@@ -870,11 +893,71 @@ function scrTool(id) {
   if (id === "subnet") return out + subnetOut(st.input);
   if (id === "breach") return out + breachOut(st);
   out += `<button class="btn primary lg" data-act="runTool" data-id="${id}" ${st.status === "running" ? "disabled" : ""}>${st.status === "running" ? '<span class="spinner"></span> Working…' : runLabel}</button>`;
-  if (S.force === "error" || st.status === "error") return out + errorCard(id === "wifi" ? "Android needs Location to be on to list Wi‑Fi networks. Turn it on in Quick Settings." : `No answer from ${esc(st.input || "the target")} within 5 seconds.`, "runTool");
-  if (S.force === "loading" || st.status === "running") return out + skeleton(3);
+  if (S.force === "error" || st.status === "error") return out + errorCard(id === "wifi" ? "Android needs Location to be on to list Wi‑Fi networks. Turn it on in Quick Settings." : `No answer from ${esc(st.input || "the target")} within 5 seconds.`, "runTool") + earlier(id);
+  if (S.force === "loading" || st.status === "running") return out + `<p class="muted small" style="margin:0">Keeps running if you open another tab or tool.</p>` + skeleton(3) + earlier(id);
   if (S.force === "empty") return out + emptyState(t.icon, "Nothing found", "The tool ran but found nothing to show.");
+  out += pastBanner(id);
   if (st.status === "done") out += toolOut(id, st);
+  return out + earlier(id);
+}
+/* ------------------------------------------------------------------ History (every run of every tool) */
+
+const histHere = () => {
+  S.hist = S.hist || { homelab: HISTORY.map((h) => ({ ...h })) };
+  return (S.hist[S.project] = S.hist[S.project] || []);
+};
+const histKind = (h) => (h.v === "scan" ? "scan" : h.v === "overview" ? "devices" : "tools");
+/** What is running now, in any tab. */
+function running() {
+  const out = [];
+  if (S.scan.status === "running") out.push({ v: "scan", name: "Port scan", target: S.scan.target, sub: `${Math.floor((Date.now() - S.scan.t0) / 1000)} s · ${S.scan.live.length} open so far` });
+  if (S.discovering) out.push({ v: "overview", name: "Find devices", target: NET.cidr, sub: "Looking for devices" });
+  Object.entries(S.tool).forEach(([id, st]) => { if (st.status === "running") out.push({ v: id, name: toolById(id).title, target: st.input, sub: "Working" }); });
   return out;
+}
+function record(v, name, target, sub, s = "ok") {
+  // The mockup's clock: just after the newest sample run.
+  const h = { id: Math.random(), d: "Today", at: `21:${20 + (S.clock = Math.min(39, (S.clock || 0) + 1))}`, v, name, target, sub, s };
+  histHere().unshift(h);
+  return h;
+}
+function histRow(h, live = false) {
+  const t = toolById(h.v);
+  const icon = t ? t.icon : h.v === "scan" ? "radar" : "network";
+  const color = t ? TOOL_COLOR[t.group] : h.v === "scan" ? "green" : "blue";
+  const tag = live ? '<span class="spinner"></span>' : h.s === "fail" ? '<span class="badge sev-medium">Failed</span>' : h.s === "stop" ? '<span class="badge">Stopped</span>' : "";
+  return `<button class="list-row hist-row" data-act="${live ? "openLive" : "openRun"}" data-id="${h.id || ""}" data-t="${h.v}"><span class="ticon c-${color}">${ic(icon)}</span><span class="txt"><strong style="font-size:14px">${h.name} <span class="mono small muted">${esc(h.target)}</span></strong><span class="sub">${tag} ${esc(h.sub)}</span></span>${live ? "" : `<span class="muted small">${h.at}</span>`}${ic("chevronRight")}</button>`;
+}
+/** The clock button on Scan and Tools. */
+const histBtn = (k) => `<button class="btn sm" data-act="histOpen" data-t="${k}">${ic("history")} History</button>`;
+/** The last runs of one tool, under its results. */
+function earlier(v, title = "Earlier runs") {
+  const list = histHere().filter((h) => h.v === v && h.id !== (S.past?.v === v ? S.past.id : S.cur?.[v]));
+  if (!list.length) return "";
+  return `<div class="sec-head"><h2>${title}</h2>${list.length > 3 ? `<button class="btn sm plain" data-act="histOpen" data-t="${v === "scan" ? "scan" : "tools"}">See all</button>` : ""}</div><div class="card flush">${list.slice(0, 3).map((h) => histRow(h)).join("")}</div>`;
+}
+/** Says that a screen shows a saved run, not a new one. */
+function pastBanner(v) {
+  const h = S.past;
+  if (!h || h.v !== v) return "";
+  const what = h.s === "stop" ? "The app was closed before this run finished, so it has no results." : h.s === "fail" ? h.sub + "." : "These are the saved results.";
+  return `<div class="card note info">${ic("history")}<div class="grow"><strong>From ${h.d === "Today" ? "today" : h.d === "Yesterday" ? "yesterday" : h.d}, ${h.at}</strong><div class="muted small">${esc(what)}</div></div><button class="btn sm" data-act="runAgain" data-t="${v}">Run again</button></div>`;
+}
+function scrHistory() {
+  const q = S.histQ.toLowerCase(), k = S.histKind;
+  const all = S.force === "empty" ? [] : histHere();
+  const live = running().filter((r) => k === "all" || histKind(r) === k);
+  let out = head("History", `Every scan and tool run in ${esc(proj().name)}. Kept on this device.`, all.length ? `<button class="btn sm" data-act="histClearAsk">${ic("trash")} Clear</button>` : "");
+  if (S.force === "loading") return out + skeleton(5);
+  if (S.force === "error") return out + errorCard("Couldn't read the history on this device.");
+  out += `<div class="searchbox">${ic("search")}<input id="hist-q" data-bind="histQ" data-live="1" placeholder="Search by target, tool or result" value="${esc(S.histQ)}"></div>`;
+  out += `<div class="chips">${[["all", "All"], ["scan", "Port scans"], ["devices", "Devices"], ["tools", "Tools"]].map(([v, l]) => `<button class="chip ${k === v ? "on" : ""}" data-act="histKind" data-t="${v}">${l}</button>`).join("")}</div>`;
+  if (live.length) out += `<h2>Running now</h2><div class="card flush">${live.map((r) => histRow(r, true)).join("")}</div>`;
+  const list = all.filter((h) => (k === "all" || histKind(h) === k) && (!q || `${h.name} ${h.target} ${h.sub}`.toLowerCase().includes(q)));
+  if (!all.length) return out + (live.length ? "" : emptyState("history", "Nothing run yet", "Every scan and tool you run in this project is listed here, with its results."));
+  if (!list.length) return out + emptyState("search", "No runs match", "Try another word, or All.");
+  [...new Set(list.map((h) => h.d))].forEach((d) => { out += `<h2>${d}</h2><div class="card flush">${list.filter((h) => h.d === d).map((h) => histRow(h)).join("")}</div>`; });
+  return out + `<p class="muted small" style="margin:0">The last 200 runs of each project are kept. Passwords you check are never saved.</p>`;
 }
 function rowsCard(rows) {
   return `<div class="card flush">${rows.map(([k, v, s]) => `<div class="kv"><span class="k">${k}</span><span class="v">${v}${s ? `<span class="sub">${s}</span>` : ""}</span></div>`).join("")}</div>`;
@@ -1095,7 +1178,10 @@ function findDevices() {
   if (usesAgent() && !S.agent.connected) return toast("Connect an Agent to find devices from here", "error");
   S.discovering = true; S.discT0 = Date.now(); render();
   const iv = setInterval(render, 300);
-  setTimeout(() => { clearInterval(iv); S.discovering = false; S.devicesFound = true; if (S.project === "scratch") S.scratchFound = true; toast("Found 9 devices · 1 new since last time", "success"); }, 2800);
+  setTimeout(() => { clearInterval(iv); S.discovering = false; S.devicesFound = true; if (S.project === "scratch") S.scratchFound = true;
+    const h = record("overview", "Find devices", S.project === "homelab" ? "192.168.50.0/24" : "This network", "9 devices, 1 new");
+    if (S.route.v === "overview") toast("Found 9 devices · 1 new since last time", "success"); else doneToast("Found 9 devices", h.id);
+  }, 4000);
 }
 function inScope(t) {
   if (S.project === "scratch") return S.scratchOk;
@@ -1109,6 +1195,7 @@ function startScan() {
   if (!inScope(sc.target) && !S.sheet) { S.sheet = { kind: "scope", target: sc.target }; return render(); }
   const run = computeRun();
   const ms = PRESETS.find((p) => p.id === sc.preset).ms;
+  S.past = null;
   Object.assign(sc, { status: "running", pct: 0, t0: Date.now(), live: [] });
   render();
   clearInterval(sc.iv);
@@ -1117,7 +1204,14 @@ function startScan() {
     sc.live = run.rows.slice(0, Math.floor((run.rows.length * sc.pct) / 100));
     if (sc.pct >= 100) {
       clearInterval(sc.iv);
-      sc.status = "done"; sc.run = run; sc.recent.unshift(run); sc.recent = sc.recent.slice(0, 5);
+      sc.status = "done"; sc.run = run;
+      const nr = run.rows.filter((r) => RISKY[r.port]).length;
+      const sub = `${run.preset} · ${run.rows.length} open port${run.rows.length === 1 ? "" : "s"}${nr ? `, ${nr} risky` : ""}`;
+      const rec = record("scan", "Port scan", run.target, sub);
+      run.at = rec.at; rec.run = run;
+      const rid = rec.id;
+      if (S.route.v !== "scan") return doneToast(`Port scan of ${run.target} finished: ${run.rows.length} open`, rid);
+      S.past = null; S.cur = { ...S.cur, scan: rid };
       render();
       const c = document.getElementById("content"), r = document.getElementById("results"); if (c && r) c.scrollTo({ top: r.offsetTop - 8, behavior: "smooth" });
       return;
@@ -1249,6 +1343,7 @@ function paletteItems() {
   items.push({ g: "Actions", t: "Start a capture", s: "Capture", icon: "packet", act: () => { go("capture", null, { tab: 1 }); ACT.capStart(); } });
   items.push({ g: "Actions", t: "Find devices", s: NET.cidr, icon: "network", act: () => { go("overview", null, { tab: 1 }); findDevices(); } });
   items.push({ g: "Actions", t: "New finding", s: proj().name, icon: "plus", act: () => newFinding() });
+  items.push({ g: "Actions", t: "History", s: "Earlier scans and tool runs in this project", icon: "history", act: () => ACT.histOpen({ t: "all" }) });
   items.push({ g: "Actions", t: "Settings", s: "Theme, Agent, backups, updates", icon: "gear", act: () => go("settings") });
   return items;
 }
@@ -1283,6 +1378,7 @@ function screen() {
     case "capture": return scrCapture();
     case "tools": return scrTools();
     case "tool": return scrTool(a);
+    case "history": return scrHistory();
     case "intel": return scrIntel();
     case "findings": return scrFindings();
     case "finding": return scrFinding(a);
@@ -1298,6 +1394,7 @@ function tempBar() {
   if (S.project !== "scratch" || !inProject()) return "";
   return `<div class="temp-bar">${ic("bolt")}<span class="grow">Quick test · nothing is saved</span><button class="btn sm" data-act="keepSheet">Keep it</button></div>`;
 }
+const busyTab = (v) => running().some((r) => (r.v === "scan" ? "scan" : r.v === "overview" ? "overview" : "tools") === v);
 function appHtml() {
   const L = layout();
   const C = cls();
@@ -1306,13 +1403,13 @@ function appHtml() {
   const nOpen = openFindings().length;
   const parent = VIEWS[S.route.v].parent;
   const content = S.route.v === "wifi" ? `<main class="content wifi-host" id="content">${WIFI.html()}</main>` : `<main class="content" id="content"><div class="page">${screen()}</div></main>`;
-  const toasts = `<div class="toasts" aria-live="polite">${S.toasts.map((t) => `<div class="toast ${t.kind}">${ic(t.kind === "error" ? "warning" : "check")}${esc(t.text)}</div>`).join("")}</div>`;
+  const toasts = `<div class="toasts" aria-live="polite">${S.toasts.map((t) => `<div class="toast ${t.kind}">${ic(t.kind === "error" ? "warning" : "check")}${esc(t.text)}${t.open ? `<button class="link" data-act="openRun" data-id="${t.open}">Show</button>` : ""}</div>`).join("")}</div>`;
   const overlays = `${termOverlay()}${sheetHtml()}${WIFI.sheet()}${paletteHtml()}${toasts}`;
   if (L === "desktop") {
     const side = inProject() || S.route.v === "settings"
       ? `<aside class="side ${C.nav === "rail" ? "rail" : ""}" aria-label="Sidebar"><button class="nav-item" data-act="allProjects">${ic("chevronLeft")}<span>All projects</span></button>
         <button class="proj-switch" data-act="switchSheet"><span class="logo">${ic("layers")}</span><span class="txt grow"><strong>${esc(proj().name)}</strong><span class="sub">${proj().kind || ""}</span></span>${ic("chevronDown")}</button>
-        <nav class="side-group" aria-label="Project">${TABS.map(([v, i, l]) => `<button class="nav-item ${sec === v ? "on" : ""}" data-act="go" data-v="${v}" data-tab="1" title="${l}">${ic(i)}<span>${l}</span>${v === "findings" && nOpen ? `<span class="count">${nOpen}</span>` : ""}</button>`).join("")}</nav>
+        <nav class="side-group" aria-label="Project">${TABS.map(([v, i, l]) => `<button class="nav-item ${sec === v ? "on" : ""}" data-act="go" data-v="${v}" data-tab="1" title="${l}">${ic(i)}<span>${l}</span>${v === "findings" && nOpen ? `<span class="count">${nOpen}</span>` : ""}${busyTab(v) ? '<span class="run-dot" role="img" aria-label="Running"></span>' : ""}</button>`).join("")}</nav>
         <div class="side-foot"><button class="nav-item" data-act="palette">${ic("search")}<span>Search</span><span class="kbd" style="margin-left:auto">Ctrl K</span></button><button class="nav-item ${S.route.v === "settings" ? "on" : ""}" data-act="go" data-v="settings">${ic("gear")}<span>Settings</span></button></div></aside>`
       : "";
     const bar = `<div class="dtoolbar">${parent ? `<button class="icon-btn" style="width:32px;height:32px" aria-label="Back" data-act="back">${ic("chevronLeft")}</button><span class="crumbs"><button data-act="back">${VIEWS[parent].title}</button>${ic("chevronRight").replace('class="i ', 'style="width:12px;height:12px" class="i ')}<strong>${esc(titleOf())}</strong></span>` : side ? `<span class="crumbs"><strong>${esc(titleOf())}</strong></span>` : `<span class="brand grow"><span class="logo">${ic("radar")}</span>FluidNettest</span>`}<button class="search-pill" data-act="palette">${ic("search")} Search <span class="kbd">Ctrl K</span></button>${side ? "" : `<button class="icon-btn" aria-label="Settings" data-act="go" data-v="settings">${ic("gear")}</button>`}</div>`;
@@ -1327,11 +1424,16 @@ function appHtml() {
   return `<div class="app" ${dataset}><div class="main">
     <header class="appbar ${S.scrolled ? "scrolled" : ""}">${left}${title}${right}</header>
     ${tempBar()}${content}
-    ${inProject() ? `<nav class="tabbar" aria-label="Project sections">${TABS.map(([v, i, l]) => `<button class="tab ${sec === v ? "on" : ""}" ${sec === v ? 'aria-current="page"' : ""} data-act="tab" data-v="${v}"><span class="pill">${ic(i)}${v === "findings" && nOpen ? `<span class="dot-count">${nOpen}</span>` : ""}</span><span>${l}</span></button>`).join("")}</nav>` : ""}
+    ${inProject() ? `<nav class="tabbar" aria-label="Project sections">${TABS.map(([v, i, l]) => `<button class="tab ${sec === v ? "on" : ""}" ${sec === v ? 'aria-current="page"' : ""} data-act="tab" data-v="${v}"><span class="pill">${ic(i)}${v === "findings" && nOpen ? `<span class="dot-count">${nOpen}</span>` : ""}${busyTab(v) ? '<span class="run-dot" role="img" aria-label="Running"></span>' : ""}</span><span>${l}</span></button>`).join("")}</nav>` : ""}
   </div>${overlays}</div>`;
 }
 function helpHtml() {
-  return `<aside class="mk-help"><h3>Draft 8: save all hosts after a scan</h3><ul>
+  return `<aside class="mk-help"><h3>Draft 9: scans keep going, and history</h3><ul>
+  <li>Open <b>Homelab</b>, start a <b>Scan</b>, then switch to another tab. The scan keeps running, its tab shows a blue dot, and a message with <b>Show</b> appears when it ends. What you typed is still there too. Tools do the same.</li>
+  <li><b>History</b> lists every run in the project: from Overview (See all), or the History button on Scan and Tools. Search it, filter it, tap a run to see its saved results, or run it again.</li>
+  <li>Each tool lists its own earlier runs under the results.</li>
+  <li>A run cut off because the app closed says <b>Stopped</b>.</li></ul>
+  <h3 style="margin-top:10px">Draft 8: save all hosts after a scan</h3><ul>
   <li>Open <b>Homelab</b>, then <b>Scan</b>. Pick <b>Lab network</b>, start the scan and confirm it's yours. Six hosts turn up, one of them already saved.</li>
   <li><b>Save all 5 hosts</b> puts the rest in the project in one tap, with their open ports and a login entry each to fill in later. <b>Undo</b> takes them out again, <b>See devices</b> shows them on Overview.</li>
   <li><b>Save</b> next to a host still saves just that one.</li></ul>
@@ -2551,21 +2653,55 @@ const ACT = {
   scanChip: (d) => { S.scan.target = d.t; render(); },
   preset: (d) => { S.scan.preset = d.t; render(); },
   startScan: () => { if (S.force !== "live") S.force = "live"; S.scan.status = "idle"; startScan(); },
-  stopScan: () => { clearInterval(S.scan.iv); S.scan.status = "idle"; toast("Scan stopped"); },
+  histOpen: (d) => { S.histKind = d.t; S.histQ = ""; go("history"); },
+  histKind: (d) => { S.histKind = d.t; render(); },
+  histClearAsk: () => { S.sheet = { kind: "confirm", title: "Clear this project's history?", text: "The saved results of every scan and tool run here are deleted from this device. Devices, findings and notes stay.", ok: "histClear", okLabel: "Clear", danger: true }; render(); },
+  histClear: () => { S.hist[S.project] = []; S.past = null; S.sheet = null; toast("History cleared"); },
+  openLive: (d) => (toolById(d.t) ? go("tool", d.t) : go(d.t, null, { tab: 1 })),
+  openRun: (d) => {
+    const h = histHere().find((x) => String(x.id) === String(d.id));
+    if (!h) return;
+    S.toasts = [];
+    if (h.v === "overview") return S.route.v === "overview" ? toast("9 devices, listed above") : go("overview");
+    S.past = h;
+    if (h.v === "scan") {
+      if (S.scan.status === "running") { S.past = null; toast("A scan is running. Stop it first to open an earlier one", "error"); return; }
+      const now = { target: S.scan.target, preset: S.scan.preset };
+      const pid = PRESETS.find((p) => h.sub.startsWith(p.title))?.id || "quick";
+      Object.assign(S.scan, { target: h.target, preset: pid });
+      S.scan.run = h.s !== "ok" ? null : h.run || { ...computeRun(), at: h.at };
+      if (h.s !== "ok") Object.assign(S.scan, now, { target: h.target });
+      S.scan.status = "done";
+      if (S.route.v === "scan") render(); else go("scan");
+      const c = document.getElementById("content"); const r = document.querySelector(".note.info"); if (c && r) c.scrollTo({ top: r.offsetTop - 8 });
+      return;
+    }
+    S.tool[h.v] = { input: h.target, status: h.s === "ok" ? "done" : "idle", opt: null };
+    if (S.route.v === "tool" && S.route.a === h.v) render(); else go("tool", h.v);
+  },
+  runAgain: (d) => { S.past = null; if (d.t === "scan") startScan(); else ACT.runTool({ id: d.t }); },
+  stopScan: () => { clearInterval(S.scan.iv); S.scan.status = "idle"; record("scan", "Port scan", S.scan.target, "Stopped by you", "stop"); toast("Scan stopped"); },
   scopeYes: () => { if (S.project === "scratch") { S.scratchOk = true; S.sheet = null; return startScan(); } if (S.scan.target.startsWith("192.168.60.")) { S.labScope = true; S.sheet = null; toast(`Added ${LAB_NET} to Homelab's scope`, "success"); return startScan(); } S.scopeAsked = true; PROJECTS[0].scope = [NET.cidr]; S.sheet = null; toast(`Added ${NET.cidr} to Homelab's scope`, "success"); startScan(); },
-  showRecent: (d) => { S.scan.run = S.scan.recent[+d.i]; render(); },
   addFindings: () => { toast("Added 2 findings to Homelab", "success"); },
   importSheet: () => { S.sheet = { kind: "import" }; render(); },
   toolOpt: (d) => { S.tool[d.id].opt = d.t; render(); },
   runTool: (d) => {
     const id = d.id || S.route.a;
-    const st = S.tool[id];
     const t = toolById(id);
+    const st = (S.tool[id] ||= { input: t.def || "", status: "idle", opt: null });
     S.force = "live";
     if (!t.runs.includes(S.platform) && !S.agent.connected) return toast(`${PLAT[S.platform]} can't run ${t.title}. Connect an Agent.`, "error");
     if (id === "traffic" && !st.vpnOk) { S.sheet = { kind: "confirm", title: "Allow FluidNettest to watch traffic?", text: "Android will ask to let FluidNettest set up a VPN connection. It stays on this phone: traffic goes to its usual destination, FluidNettest only reads which app talks to which host.", ok: "vpnYes", okLabel: "Continue" }; return render(); }
+    S.past = null;
     st.status = "running"; render();
-    setTimeout(() => { st.status = /^(nope|bad|x)$/.test(st.input) ? "error" : "done"; render(); }, id === "speed" || id === "wifi" ? 1600 : 900);
+    // Slow enough to open another tab meanwhile.
+    setTimeout(() => {
+      st.status = /^(nope|bad|x)$/.test(st.input) ? "error" : "done";
+      const old = HISTORY.find((h) => h.v === id && h.s === "ok");
+      const h = record(id, t.title, st.input, st.status === "error" ? "No answer within 5 seconds" : old?.sub || "Finished", st.status === "error" ? "fail" : "ok");
+      S.cur = { ...S.cur, [id]: h.id };
+      if (S.route.v === "tool" && S.route.a === id) render(); else doneToast(`${t.title} finished`, h.id);
+    }, 4000);
   },
   newProject: () => { S.sheet = { kind: "newProject" }; render(); },
   createProject: (d) => {
