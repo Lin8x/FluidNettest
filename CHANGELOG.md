@@ -6,6 +6,8 @@ All notable changes to FluidNettest are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-29
+
 ### Added
 - History: every port scan, Find devices, server audit, Intel playbook and tool run in a project is listed with its results, also after you close the app. Open it from Overview, Scan, Tools or the search, find a run by target, tool or result, and open it to see what it found or run it again. Each tool lists its own earlier runs under the results
 - History keeps the last 200 runs of each project, on this device only. Checked passwords, factory passwords that worked, SSH commands, captured packets, and the body and sign-in details of HTTP requests are never saved in it
