@@ -67,7 +67,26 @@ function jobBody(id) {
   return `${allOn() ? `<div class="seg" role="group" aria-label="When it runs">${[["all", "Same as everything"], ["own", "Its own times"]].map(([v, l]) => `<button class="${u === v ? "on" : ""}" aria-pressed="${u === v}" data-act="schUse" data-id="${id}" data-v="${v}">${l}</button>`).join("")}</div>` : ""}${u === "own" ? schedFields(id) : ""}`;
 }
 const jobSub = (id) => { const u = useOf(id), c = rule(id); return u === "off" ? "" : `${schedText(c, id)}. ${nextRun(c)[1]}.`; };
-const schedCard = () => `<div class="card sched">${schedSwitch("traffic", "Check on a schedule", jobSub("traffic") || "Capture and check by itself, and tell you when it finds something")}${jobBody("traffic")}<button class="link small" data-act="schedules" data-id="traffic">All schedules</button></div>`;
+const SCHED_SUB = { traffic: "Capture and check by itself, and tell you when it finds something", recheck: "Test open findings again by itself" };
+const schedCard = (id = "traffic") => `<div class="card sched">${schedSwitch(id, id === "traffic" ? "Check on a schedule" : "Run on a schedule", jobSub(id) || SCHED_SUB[id] || "Run by itself, and tell you what changed")}${jobBody(id)}<button class="link small" data-act="schedules" data-id="${id}">All schedules</button></div>`;
+/** One line saying when a tool runs next, or nothing when it isn't scheduled. */
+const schedLine = (id) => (useOf(id) === "off" ? "" : `<span class="sline">${ic("clock")}${schedText(rule(id), id)}</span>`);
+
+/** The Tools tab: every tool with its schedule. */
+function scrTools() {
+  return `<div class="page"><div class="head"><div class="titles"><h1>Tools</h1><span class="muted">A clock shows the tools that run by themselves.</span></div></div>
+    <button class="card pb" data-act="schedules"><span class="ticon">${ic("clock")}</span><span class="txt"><strong>Schedules</strong><span class="muted small">${schedSum()}</span></span>${ic("chevronRight")}</button>
+    ${JOBS.filter(([g]) => g !== "Report").map(([g, js]) => `<div class="jgrp"><h2>${g}</h2><div class="card flush">${js.filter(([id]) => id !== "recheck").map(([id, l, i, d]) => `<button class="list-row" id="tool-${id}" data-act="${id === "traffic" ? "traffic" : "tool"}" data-id="${id === "traffic" ? "" : id}"><span class="ticon">${ic(i)}</span><span class="txt"><strong>${l}</strong><span class="sub">${d}</span>${schedLine(id)}</span>${ic("chevronRight")}</button>`).join("")}</div></div>`).join("")}
+    <div class="card note info">${ic("info")}<div>In the app, tools keep the layout they have now. This only shows where their schedule goes. Tools used by hand aren't listed.</div></div></div>`;
+}
+/** One tool's page: its schedule, and what it found last. */
+function toolPage(s) {
+  const [id, l, , d, ts] = ALLJOBS.find((x) => x[0] === s.id);
+  const got = isEmpty() ? [] : D.nodes.filter((n) => n.from.some((f) => ts.includes(f[0])));
+  return fullPage(l, `<div class="head"><div class="titles"><h1>${l}</h1><span class="muted">${d}</span></div><button class="btn primary" data-act="schNow" data-id="${id}">${ic("play")} Run now</button></div>
+    ${schedCard(id)}
+    <div class="jgrp"><h2>Last results</h2><div class="card flush">${got.map((n) => { const f = n.from.find((x) => ts.includes(x[0])); return `<button class="list-row" data-act="peek" data-id="${n.id}">${avatar(n, 32)}<span class="txt"><strong>${esc(title(n))}</strong><span class="sub">${esc(f[1])}${f[2][0] ? ` · ${esc(f[2][0].join(": "))}` : ""}</span></span>${ic("chevronRight")}</button>`; }).join("") || `<div class="fact">Not run in this project yet</div>`}</div></div>`);
+}
 
 function schedPage() {
   const on = running(), next = on.map(([id, l]) => [nextRun(rule(id)), l]).sort((a, b) => a[0][0] - b[0][0])[0];
@@ -93,8 +112,9 @@ function schedBind(e) {
   setSch(id, c);
 }
 const SCHED_ACT = {
+  tool(d) { S.sheet = { k: "tool", id: d.id, back: null }; render(); },
   schedules(d) {
-    const back = S.sheet?.k === "traffic" ? { k: "traffic", back: S.sheet.back } : backHere();
+    const back = ["traffic", "tool"].includes(S.sheet?.k) ? { ...S.sheet } : backHere();
     S.schOpen = d.id || (d.t && ALLJOBS.find((j) => j[4].includes(d.t))?.[0]) || ""; S.sheet = { k: "schedules", back }; render();
     if (S.schOpen) document.getElementById("job-" + S.schOpen)?.scrollIntoView({ block: "center" });
   },
