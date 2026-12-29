@@ -127,7 +127,7 @@ const COLLECT_ACT = {
   stopRun() { clearTimeout(runTimer); S.run.steps = S.run.steps.filter((s) => ["done", "skip"].includes(s.state)); S.run.done = true; render(); },
   rules() { S.sheet = { k: "rules" }; render(); },
   more() { S.more = !S.more; render(); },
-  open(d) { S.sub = "all"; S.filter = "all"; S.q = ""; S.by = ""; select(d.id); document.querySelector(`#content [data-id="${d.id}"]`)?.scrollIntoView({ block: "center" }); },
+  open(d) { select(d.id); },
   showFind(d) { S.sub = "all"; S.sel = null; S.filter = "f:" + d.v; S.q = ""; S.by = ""; render(); },
   saveSheet() { S.sheet = { k: "save", f: { kind: "account", sub: "Facebook", name: "", url: "", of: "co", personal: false } }; render(); },
   saveKind(d) { S.sheet.f.kind = d.v; S.sheet.err = ""; render(); },
@@ -139,13 +139,13 @@ const COLLECT_ACT = {
     S.sheet = null;
     change(() => { D.nodes.push(n); if (f.of) D.links.push({ id: "k" + id, a: f.of, b: id, label: f.kind === "account" ? (f.personal ? "Personal account" : who.kind === "person" ? "Work profile" : "Company page") : "Connected", how: "sure", own: true }); if (!arr()) S.view = null; });
     S.log.unshift(["Just now", `Saved by you: ${n.name}`, KINDS[f.kind][0], true]);
-    S.run = null; S.sub = "all"; S.filter = "all"; select(id);
-    document.querySelector(`#content [data-id="${id}"]`)?.scrollIntoView({ block: "center" });
+    S.run = null;
+    select(id);
     toast(`${KINDS[f.kind][0]} saved`, true);
   },
   readDoc() {
     const f = record([[{ id: "doc2", kind: "doc", name: "price-list.docx", isNew: true, from: [["docs", now(), [["Author", "lortiz"], ["Made with", "Inkwell Office 16"], ["Changed", "3 Dec 2026"]]]] }, "lena", "Written by", "guess", "The author name “lortiz” looks like Lena Ortiz's email name."]]);
     S.log.unshift(["Just now", "Details inside price-list.docx", "Author lortiz", true]);
-    if (f.length) { COLLECT_ACT.open({ id: "doc2" }); toast("Read price-list.docx (a sample file)", true); } else toast("price-list.docx is already saved");
+    if (f.length) { COLLECT_ACT.open({ id: "doc2" }); toast("Read price-list.docx (a sample file)", true); } else { COLLECT_ACT.open({ id: "doc2" }); toast("price-list.docx is already saved"); }
   },
 };

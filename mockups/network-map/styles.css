@@ -687,3 +687,6 @@ button.list-row:hover { background: var(--fill); }
 .mtip > svg.i { width: 18px; height: 18px; color: var(--accent); flex: none; } .mtip .btn { flex: none; }
 .sheet > * { flex-shrink: 0; }
 .app[data-width="compact"] .mtip { top: auto; bottom: 104px; }
+.scrim.still, .scrim.still .sheet { animation: none; }
+#selsheet h3 { margin: 6px 0 -4px; font-size: 15px; }
+#selsheet > .card { flex: none; margin: 0; }

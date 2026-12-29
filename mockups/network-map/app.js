@@ -508,7 +508,7 @@ function detail() {
   if (rel.length || kids.length) o += `<h3>Connected with</h3><div class="card flush">${rel.map((k) => { const x = node(k.a === n.id ? k.b : k.a); return `<button class="list-row slim" data-act="sel" data-id="${k.id}">${avatar(x, 30)}<span class="txt"><strong>${esc(title(x))}</strong><span class="sub">${k.a === n.id ? esc(k.label) : esc(k.label) + " (from there)"} · ${howText[k.how].toLowerCase()}${k.own ? " by you" : ""}</span></span>${ic("chevronRight")}</button>`; }).join("")}${kids.length ? `<div class="fact"><span class="k">${n.kind === "person" ? "Manages" : "Behind it"}</span><div class="v">${n.kind === "person" ? "" : `${kids.length} item${kids.length === 1 ? "" : "s"}: `}${esc(kids.slice(0, 4).map((x) => x.name || kindName(x)).join(", "))}${kids.length > 4 ? "…" : ""}</div></div>` : ""}</div>`;
   if (runs.length) o += `<h3>Where this came from</h3><div class="card flush">${runs.map((f) => `<button class="list-row slim" data-act="run" data-t="${f[0]}" data-w="${f[1]}"><span class="ticon sm">${ic(TOOLS[f[0]][1])}</span><span class="txt"><strong>${TOOLS[f[0]][0]}</strong><span class="sub">${f[1]}</span></span>${ic("chevronRight")}</button>`).join("")}</div>`;
   if (n.kind !== "note") o += `<label class="lbl" for="njoin">Connect to</label><select class="field" id="njoin" data-bind="njoin"><option value="">Choose an item, or drag from a + on the map</option>${D.nodes.filter((x) => x.id !== n.id && x.kind !== "note").map((x) => `<option value="${x.id}">${esc(title(x))}</option>`).join("")}</select>`;
-  o += `<div class="row-btns">${S.sub === "all" ? `<button class="btn" data-act="onMap" data-id="${n.id}">${ic("network")} Show on map</button>` : ""}${n.ip && net ? `<button class="btn" data-act="stub" data-t="Starts a port scan of ${esc(n.ip)}">${ic("radar")} Scan</button>` : ""}${net && !INFRA.includes(n.kind) ? `<button class="btn" data-act="stub" data-t="Opens the full device page">Open device</button>` : ""}
+  o += `<div class="row-btns">${S.sub !== "map" ? `<button class="btn" data-act="onMap" data-id="${n.id}">${ic("network")} Show on map</button>` : ""}${n.ip && net ? `<button class="btn" data-act="stub" data-t="Starts a port scan of ${esc(n.ip)}">${ic("radar")} Scan</button>` : ""}${net && !INFRA.includes(n.kind) ? `<button class="btn" data-act="stub" data-t="Opens the full device page">Open device</button>` : ""}
     ${mine(n) ? `<button class="btn danger" data-act="delNode">${ic("trash")} Delete</button>` : n.id !== "inet" && S.sub === "map" ? `<button class="btn" data-act="hide">${ic("eye")} Hide from map</button>` : ""}</div>`;
   return o;
 }
@@ -605,7 +605,9 @@ function otherTab() {
 function appHtml() {
   const C = cls(), bad = listed().reduce((a, n) => a + (n.problems?.length || 0), 0);
   const body = S.tab === "intel" ? intelHtml() : otherTab();
-  const over = `${sheetHtml()}<div class="toasts" id="toasts" aria-live="polite">${toastsHtml()}</div>`;
+  // Details open over the page where there's no room beside it, and always over Collect, so closing them leaves you where you were.
+  const pop = !S.sheet && S.tab === "intel" && S.force === "live" && S.sel && (S.sub === "collect" || (S.sub === "all" && !sidePane()));
+  const over = `${pop ? `<div class="scrim${render.sel === S.sel ? " still" : ""}" data-act="closeSel"><div class="sheet" id="selsheet" role="dialog" aria-label="Details"><div class="grab"></div>${detail()}</div></div>` : ""}${sheetHtml()}<div class="toasts" id="toasts" aria-live="polite">${toastsHtml()}</div>`;
   const ds = `data-width="${C.width}" data-height="${C.height}" data-nav="${C.nav}" data-panes="${C.panes}"`;
   if (C.nav === "bottom") return `<div class="app" ${ds}><div class="main"><header class="appbar"><span class="icon-btn">${ic("chevronLeft")}</span><span class="ttl">Birchwood Dental</span><span class="icon-btn">${ic("gear")}</span></header>${body}<nav class="tabbar" aria-label="Project">${TABS.map(([v, i, l]) => `<button class="tab ${S.tab === v ? "on" : ""}" data-act="tab" data-v="${v}"><span class="pill">${ic(i)}${v === "findings" ? `<span class="dot-count">${bad}</span>` : ""}</span><span>${l}</span></button>`).join("")}</nav></div>${over}</div>`;
   return `<div class="app" ${ds}><aside class="side ${C.nav === "rail" ? "rail" : ""}"><button class="proj-switch" data-act="stub" data-t="Switches project"><span class="logo">${ic("layers")}</span><span class="txt grow"><strong>Birchwood Dental</strong><span class="sub">Client</span></span></button><nav class="side-group" aria-label="Project">${TABS.map(([v, i, l]) => `<button class="nav-item ${S.tab === v ? "on" : ""}" title="${l}" data-act="tab" data-v="${v}">${ic(i)}<span>${l}</span>${v === "findings" ? `<span class="count">${bad}</span>` : ""}</button>`).join("")}</nav></aside><div class="main">${body}</div>${over}</div>`;
@@ -625,24 +627,24 @@ function sheetHtml() {
 }
 function barHtml() {
   const seg = (k, cur, o) => `<div class="seg" role="group">${o.map(([v, l]) => `<button class="${cur === v ? "on" : ""}" data-act="mk" data-k="${k}" data-v="${v}">${l}</button>`).join("")}</div>`;
-  const tag = `<strong>FluidNettest</strong><span class="mk-tag">Mockup · draft 5</span>`;
+  const tag = `<strong>FluidNettest</strong><span class="mk-tag">Mockup · draft 6</span>`;
   if (!wide() && !S.mkOpen) return `<div class="mk-bar">${tag}<button class="btn sm" style="margin-left:auto" data-act="mkToggle">Options</button></div>`;
   return `<div class="mk-bar">${tag}${wide() ? `<span class="mk-group">Screen ${seg("size", S.size, SIZES)}</span>` : `<button class="btn sm" style="margin-left:auto" data-act="mkToggle">Done</button>`}<span class="mk-group">State ${seg("force", S.force, [["live", "Live"], ["loading", "Loading"], ["empty", "Empty"], ["error", "Error"]])}</span><span class="mk-group">Theme ${seg("theme", S.theme, [["light", "Light"], ["dark", "Dark"]])}</span><button class="btn sm" data-act="mk" data-k="reset">Reset</button></div>`;
 }
-const helpHtml = () => `<aside class="mk-help"><h3>New in draft 5</h3><ol><li><b>Tidy up</b> keeps your arrangement. It only straightens rows and moves overlapping things apart. To start over, open <b>Show</b> and choose <b>Back to automatic layout</b>.</li></ol><h3 style="margin-top:12px">Also new</h3><ol><li><b>Social accounts</b>, email addresses, the company, its offices, vehicles and technology are on the map and in Everything.</li><li><b>Collect</b> is clickable: tap <b>Collect all</b>, or one thing to look for.</li><li>Under <b>What it can find</b>, tap a card to see what's there.</li><li><b>Save something you found</b> adds an account or anything else by hand.</li><li>Tap <b>Birchwood Dental</b> on the map to see everything tied to the company.</li></ol><h3 style="margin-top:12px">On the map</h3><ol><li><b>Drag anything</b>, any time. <b>Grid</b> turns snapping on or off.</li><li>Tap an item, then drag from a blue <b>+</b> to connect it.</li><li>Tap a line to move its ends or delete it.</li><li><b>Show</b> picks what's on the map.</li></ol></aside>`;
+const helpHtml = () => `<aside class="mk-help"><h3>New in draft 6</h3><ol><li><b>Read a document</b> and <b>Save something you found</b> open their details over Collect. Close them and you're back where you were.</li><li><b>Tidy up</b> keeps your arrangement. It only straightens rows and moves overlapping things apart. To start over, open <b>Show</b> and choose <b>Back to automatic layout</b>.</li></ol><h3 style="margin-top:12px">Also new</h3><ol><li><b>Social accounts</b>, email addresses, the company, its offices, vehicles and technology are on the map and in Everything.</li><li><b>Collect</b> is clickable: tap <b>Collect all</b>, or one thing to look for.</li><li>Under <b>What it can find</b>, tap a card to see what's there.</li><li><b>Save something you found</b> adds an account or anything else by hand.</li><li>Tap <b>Birchwood Dental</b> on the map to see everything tied to the company.</li></ol><h3 style="margin-top:12px">On the map</h3><ol><li><b>Drag anything</b>, any time. <b>Grid</b> turns snapping on or off.</li><li>Tap an item, then drag from a blue <b>+</b> to connect it.</li><li>Tap a line to move its ends or delete it.</li><li><b>Show</b> picks what's on the map.</li></ol></aside>`;
 
 function scale() { return Math.min(1, Math.max(320, innerWidth - 48 - (innerWidth > 1500 ? 330 : 0)) / S.fw, Math.max(420, innerHeight - 130) / S.fh); }
 function render() {
   const ae = document.activeElement, foc = ae?.id ? [ae.id, ae.selectionStart, ae.selectionEnd] : ae?.dataset?.n ? ["n:" + ae.dataset.n] : null;
   const keep = ["content", "insp"].map((id) => [id, document.getElementById(id)?.scrollTop || 0]), key = S.tab + S.sub, selKey = S.sel;
-  const oldSheet = document.querySelector(".msheet")?.scrollTop || 0;
+  const oldSheet = document.querySelector(".msheet, #selsheet")?.scrollTop || 0;
   document.documentElement.dataset.theme = S.theme;
   document.body.classList.toggle("narrow", !wide());
   const inner = phone() ? `<div class="full"><div class="screen">${appHtml()}</div></div>` : `<div class="window">${appHtml()}</div>`;
   if (!wide()) root.innerHTML = barHtml() + `<div class="full"><div class="screen">${appHtml()}</div></div>`;
   else { const k = scale(); root.innerHTML = barHtml() + `<div class="mk-stage"><div class="mk-framebox"><div class="mk-frame-wrap" style="width:${Math.round(S.fw * k)}px;height:${Math.round(S.fh * k)}px"><div class="mk-frame" style="width:${S.fw}px;height:${S.fh}px;transform:scale(${k})">${inner}</div><span class="mk-handle" title="Drag to resize"></span></div><div class="mk-size"><strong>${S.fw} × ${S.fh}</strong>${k < 1 ? ` · shown at ${Math.round(k * 100)}%` : ""}</div></div>${helpHtml()}</div>`; }
   if (render.key === key) for (const [id, t] of keep) { const el = document.getElementById(id); if (el && (id !== "insp" || render.sel === selKey)) el.scrollTop = t; }
-  const ms = document.querySelector(".msheet"); if (ms && render.sel === selKey) ms.scrollTop = oldSheet;
+  const ms = document.querySelector(".msheet, #selsheet"); if (ms && render.sel === selKey) ms.scrollTop = oldSheet;
   drawMap();
   if (foc) { const el = foc[0].startsWith("n:") ? document.querySelector(`[data-n="${foc[0].slice(2)}"]`) : document.getElementById(foc[0]); el?.focus?.({ preventScroll: true }); if (foc[1] != null) try { el.setSelectionRange(foc[1], foc[2]); } catch {} }
   render.key = key; render.sel = selKey;
@@ -660,7 +662,8 @@ const ACT = {
   },
   mkToggle() { S.mkOpen = !S.mkOpen; render(); },
   tab(d) { S.tab = d.v; S.sel = null; S.view = null; render(); },
-  sub(d) { S.sub = d.v; S.pop = false; S.view = null; render(); if (d.v === "map" && S.sel) reveal(S.sel); },
+  closeSel() { select(null); },
+  sub(d) { if (d.v === "collect" || !sidePane()) S.sel = d.v === "map" && S.sub === "all" ? S.sel : null; S.sub = d.v; S.pop = false; S.view = null; render(); if (d.v === "map" && S.sel) reveal(S.sel); },
   openMap() { S.tab = "intel"; S.sub = "map"; S.view = null; render(); },
   sel(d) { select(d.id); },
   set(d) { S[d.k] = d.v; render(); },
