@@ -40,6 +40,7 @@
     "To build: the engine reads only PDF and Office details today (intel_doc_meta). Photo, video, sound and email details are new, and so is Find accounts by name",
     "Draft 10 (29 Dec 2026): Save something you found takes several files of any format, plus notes (Dan: not only documents). To build: today the form takes one file, and for photos and other formats keeps only name, type and size, so the file itself must be kept too",
     "Draft 11 (29 Dec 2026): Dan found assumed and confirmed unclear for people and files. They now belong to a single statement (who wrote a file), never to the person or file, and To check asks each one as a yes or no question. Everything opens on the full picture (six areas, fix first, to check), and details are grouped, say how we know, and open full page",
+    "Draft 12 (29 Dec 2026): for a hired IT or security manager: Who has what (people, what they look after, use and can get into, and what nobody looks after), What's leaking (what outsiders can learn, how to fix it, who fixes it) and Someone leaving (a checklist made from what they have). Suggested by Claude, waiting for Dan. Access and responsibility are entered by hand, scans can't see them",
     "To build: linked profiles are saved today as leads by the website crawl (addCrawl in src/core/intel.ts). The Social and online accounts search, look-alike pages and Collect all are new",
     "For desktop on Windows and Linux, Android and web. iPhone and macOS are paused (Dan, 29 Dec 2026)"
   ]

@@ -134,7 +134,7 @@ function collectSheet(s, wrap) {
     <div class="actions"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" data-act="saveIt">Save</button></div>`);
 }
 
-const fullPage = (t, body) => `<section class="fullpage${document.querySelector(".fullpage") ? " still" : ""}" role="dialog" aria-modal="true" aria-label="${t}"><header class="fp-bar"><button class="btn plain" data-act="closeSheet">${ic("chevronLeft")} ${S.sheet?.back?.k === "item" ? "Details" : SUBS.find((x) => x[0] === S.sub)[2]}</button><strong>${t}</strong><button class="icon-btn" aria-label="Close" data-act="closeSheet">${ic("close")}</button></header><div class="fp-body" id="fpbody"><div class="page">${body}</div></div></section>`;
+const fullPage = (t, body) => `<section class="fullpage${document.querySelector(".fullpage") ? " still" : ""}" role="dialog" aria-modal="true" aria-label="${t}"><header class="fp-bar"><button class="btn plain" data-act="closeSheet">${ic("chevronLeft")} ${{ item: "Details", who: "Who has what", leaks: "What's leaking" }[S.sheet?.back?.k] || SUBS.find((x) => x[0] === S.sub)[2]}</button><strong>${t}</strong><button class="icon-btn" aria-label="Close" data-act="closeSheet">${ic("close")}</button></header><div class="fp-body" id="fpbody"><div class="page">${body}</div></div></section>`;
 /** Made-up files to try: [button, what's inside]. */
 const SAMPLES = {
   doc: { label: "Document", id: "doc2", kind: "doc", name: "price-list.docx", facts: [["Author", "lortiz"], ["Last changed by", "mellison"], ["Made with", "Inkwell Office 16"], ["Created", "18 Nov 2026"], ["Changed", "3 Dec 2026"]], to: ["lena", "Written by", "The author name “lortiz” looks like Lena Ortiz's email name."] },
