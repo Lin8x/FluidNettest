@@ -690,3 +690,6 @@ button.list-row:hover { background: var(--fill); }
 .scrim.still, .scrim.still .sheet { animation: none; }
 #selsheet h3 { margin: 6px 0 -4px; font-size: 15px; }
 #selsheet > .card { flex: none; margin: 0; }
+.locked :is(.nd, .gbox) { cursor: pointer; } .locked #map { cursor: grab; } .locked #map:active, .locked #map:active * { cursor: grabbing; }
+.locked .gbox:hover .grip { fill: transparent; }
+.mapwrap:not(.locked) .mcanvas { box-shadow: inset 0 0 0 2px var(--accent); }

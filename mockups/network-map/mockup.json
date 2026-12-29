@@ -33,6 +33,7 @@
     "Draft 5 (29 Dec 2026): Dan asked if Tidy up ignores where things were moved. It now keeps the arrangement: near rows and columns line up, overlaps move apart, on the grid. The automatic layout is a separate choice in Show",
     "To build: Save something you found keeps what Add evidence has today and the mockup leaves out: the notes field (fact and what it says), the file field, the grade and the verified switch",
     "Draft 6 (29 Dec 2026): Dan couldn't close Read a document. Details now open over Collect with a close button and return there; on narrow windows Everything also opens details as a sheet (it showed nothing before)",
+    "Draft 7 (29 Dec 2026): Dan wants the map locked until editing is turned on. Locked is the default: drag anywhere to pan (also on items), tap for read-only details, no edit tools. Edit map / Lock map (E) switches; while editing, everything from Drafts 3 to 5 works directly with no further modes",
     "To build: linked profiles are saved today as leads by the website crawl (addCrawl in src/core/intel.ts). The Social and online accounts search, look-alike pages and Collect all are new",
     "For desktop on Windows and Linux, Android and web. iPhone and macOS are paused (Dan, 29 Dec 2026)"
   ]
