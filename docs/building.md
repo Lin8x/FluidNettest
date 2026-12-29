@@ -65,3 +65,15 @@ tests/             unit tests (Vitest), browser tests (tests/e2e), installer tes
 4. The [Release workflow](../.github/workflows/release.yml) builds every platform, signs
    `SHA256SUMS`, signs and attests everything, publishes the release, the image and the
    package manifests.
+
+## macOS and iPhone builds
+
+Paused since 29 December 2026: CI and releases build Windows, Linux, Android, the web app and the
+server for Windows and Linux. The code stays, and 0.8.0 is the last version with macOS and iPhone
+downloads. To resume:
+
+1. In `.github/workflows/ci.yml` and `release.yml`, undo every line marked "Paused", and add `ios`
+   back to `needs` of the `publish` job.
+2. Set `APPLE.paused` to `false` in `scripts/release-assets.mjs`, and remove the pinned macOS
+   version from `scripts/install.sh`.
+3. Point the macOS and iPhone links in `README.md` and `docs/` at the latest release again.

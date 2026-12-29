@@ -166,15 +166,17 @@ For Windows 10 or 11 (x64 or ARM). Pick one:
 
 ## Mac
 
+New macOS builds are paused, so these install 0.8.0, the last version for Mac.
+
 For macOS 10.15 or newer, Apple silicon or Intel (one universal app). Pick one:
 
 <p align="center">
-  <a href="https://github.com/Lin8x/FluidNettest/releases/latest/download/FluidNettest-macOS.dmg"><img src="docs/images/get-github.svg" height="60" alt="Download the .dmg from GitHub"></a>
+  <a href="https://github.com/Lin8x/FluidNettest/releases/download/v0.8.0/FluidNettest-macOS.dmg"><img src="docs/images/get-github.svg" height="60" alt="Download the .dmg from GitHub"></a>
   <a href="#homebrew"><img src="docs/images/get-homebrew.svg" height="60" alt="Install with Homebrew"></a>
   <a href="#mac-command"><img src="docs/images/get-command.svg" height="60" alt="Install with one command"></a>
 </p>
 
-- **From GitHub:** download [`FluidNettest-macOS.dmg`](https://github.com/Lin8x/FluidNettest/releases/latest/download/FluidNettest-macOS.dmg), open it, and drag **FluidNettest** to **Applications**. It isn't notarized yet: the first time, open **System Settings → Privacy & Security** and click **Open Anyway**, or run `xattr -dr com.apple.quarantine /Applications/FluidNettest.app`.
+- **From GitHub:** download [`FluidNettest-macOS.dmg`](https://github.com/Lin8x/FluidNettest/releases/download/v0.8.0/FluidNettest-macOS.dmg), open it, and drag **FluidNettest** to **Applications**. It isn't notarized yet: the first time, open **System Settings → Privacy & Security** and click **Open Anyway**, or run `xattr -dr com.apple.quarantine /Applications/FluidNettest.app`.
 - <a id="homebrew"></a>**With Homebrew:**
 
   ```bash
@@ -210,11 +212,11 @@ For x86_64 and aarch64 with WebKitGTK 4.1 (Ubuntu 22.04, Debian 12, Fedora 36 an
 
 ## iPhone and iPad
 
-A native SwiftUI app with the same engine as the other apps. There's no App Store listing yet. Pick one:
+A native SwiftUI app with the same engine as the other apps. New iPhone and iPad builds are paused, so these install 0.8.0, the last version for them. There's no App Store listing yet. Pick one:
 
 <p align="center">
   <a href="#iphone-altstore"><img src="docs/images/get-altstore.svg" height="60" alt="Get it with AltStore or SideStore"></a>
-  <a href="https://github.com/Lin8x/FluidNettest/releases/latest/download/FluidNettest-iOS-Xcode.zip"><img src="docs/images/get-xcode.svg" height="60" alt="Build it with Xcode"></a>
+  <a href="https://github.com/Lin8x/FluidNettest/releases/download/v0.8.0/FluidNettest-iOS-Xcode.zip"><img src="docs/images/get-xcode.svg" height="60" alt="Build it with Xcode"></a>
   <a href="#web-app-pwa"><img src="docs/images/get-web.svg" height="60" alt="Use the web app"></a>
 </p>
 
@@ -223,8 +225,8 @@ A native SwiftUI app with the same engine as the other apps. There's no App Stor
   ```
   https://raw.githubusercontent.com/Lin8x/FluidNettest/main/packaging/altstore/source.json
   ```
-- **Build it yourself:** download [`FluidNettest-iOS-Xcode.zip`](https://github.com/Lin8x/FluidNettest/releases/latest/download/FluidNettest-iOS-Xcode.zip), open `FluidNettest.xcodeproj`, choose your team and press **Run**. The engine is prebuilt, so you only need Xcode. Step by step: [docs/BUILD-iOS.md](docs/BUILD-iOS.md).
-- **Sideloading tools:** [`FluidNettest-iOS.ipa`](https://github.com/Lin8x/FluidNettest/releases/latest/download/FluidNettest-iOS.ipa) is unsigned, for Sideloadly and similar tools.
+- **Build it yourself:** download [`FluidNettest-iOS-Xcode.zip`](https://github.com/Lin8x/FluidNettest/releases/download/v0.8.0/FluidNettest-iOS-Xcode.zip), open `FluidNettest.xcodeproj`, choose your team and press **Run**. The engine is prebuilt, so you only need Xcode. Step by step: [docs/BUILD-iOS.md](docs/BUILD-iOS.md).
+- **Sideloading tools:** [`FluidNettest-iOS.ipa`](https://github.com/Lin8x/FluidNettest/releases/download/v0.8.0/FluidNettest-iOS.ipa) is unsigned, for Sideloadly and similar tools.
 - **TestFlight and the App Store:** coming soon.
 
 The iPhone app has the toolkit, Discover, findings and engagements. iOS limits apps more than other systems: pings are TCP pings, Bonjour/UPnP discovery and Wake-on-LAN need an Apple entitlement this build doesn't have yet, and SSH audits run on desktop, Android or the Agent.
@@ -264,7 +266,7 @@ sudo apt install ./FluidNettest-Server-Linux-amd64.deb   # or: sudo dnf install 
 sudo systemctl enable --now fluidnettest-server
 ```
 
-**macOS and Windows:** [FluidNettest-Server-macOS.zip](https://github.com/Lin8x/FluidNettest/releases/latest/download/FluidNettest-Server-macOS.zip) (Apple silicon and Intel, with a launchd agent) and [FluidNettest-Server-Windows-x64.zip](https://github.com/Lin8x/FluidNettest/releases/latest/download/FluidNettest-Server-Windows-x64.zip) (with `install-task.ps1`, which starts it at boot). See the [self-hosting guide](docs/self-hosting.md#without-docker).
+**macOS and Windows:** [FluidNettest-Server-macOS.zip](https://github.com/Lin8x/FluidNettest/releases/download/v0.8.0/FluidNettest-Server-macOS.zip) (Apple silicon and Intel, with a launchd agent) and [FluidNettest-Server-Windows-x64.zip](https://github.com/Lin8x/FluidNettest/releases/latest/download/FluidNettest-Server-Windows-x64.zip) (with `install-task.ps1`, which starts it at boot). See the [self-hosting guide](docs/self-hosting.md#without-docker).
 
 Ready-made setups: [Portainer](packaging/portainer/templates.json), [Unraid](packaging/unraid/fluidnettest.xml), [TrueNAS SCALE](packaging/truenas/README.md) and [CasaOS](packaging/casaos/docker-compose.yml). [Full self-hosting guide →](docs/self-hosting.md)
 

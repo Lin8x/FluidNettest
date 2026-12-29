@@ -49,7 +49,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # Paused on 29 Dec 2026 at Dan's request (see "macOS and iPhone builds" in docs/building.md).
+        os: [ubuntu-latest, windows-latest] # macos-latest
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -71,7 +72,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, macos-latest, windows-latest]
+        # Paused on 29 Dec 2026 at Dan's request (see "macOS and iPhone builds" in docs/building.md).
+        os: [ubuntu-22.04, windows-latest] # macos-latest
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -164,6 +166,8 @@ jobs:
           retention-days: 7
 
   ios:
+    # Paused on 29 Dec 2026 at Dan's request (see "macOS and iPhone builds" in docs/building.md).
+    if: false
     name: iOS (.ipa and Xcode project)
     # Intel, like the release build: the Apple-silicon pool keeps cancelling jobs for lack of capacity.
     runs-on: macos-26-intel
@@ -259,7 +263,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        # Paused on 29 Dec 2026 at Dan's request (see "macOS and iPhone builds" in docs/building.md).
+        os: [windows-latest] # macos-latest
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

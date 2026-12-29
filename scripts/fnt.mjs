@@ -6,6 +6,7 @@ import { gzipSync } from "node:zlib";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { APPLE } from "./release-assets.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const rel = (...p) => path.join(ROOT, ...p);
@@ -351,18 +352,21 @@ const commands = {
     run([v = currentVersion()]) {
       const body = changelogSection(v) ?? changelogSection("Unreleased") ?? "";
       const base = `https://github.com/Lin8x/FluidNettest/releases/download/v${v}`;
+      const mac = APPLE.paused
+        ? `| macOS, iPhone and iPad | Not in this release. The last version for them is [${APPLE.last}](https://github.com/Lin8x/FluidNettest/releases/tag/v${APPLE.last}) |`
+        : `| macOS (Apple silicon and Intel) | [FluidNettest-macOS.dmg](${base}/FluidNettest-macOS.dmg), or \`brew install --cask lin8x/tap/fluidnettest\` |`;
       console.log(`${body || "See CHANGELOG.md for details."}
 
 ### Download
 
 | Platform | Download |
 | --- | --- |
-| macOS (Apple silicon and Intel) | [FluidNettest-macOS.dmg](${base}/FluidNettest-macOS.dmg), or \`brew install --cask lin8x/tap/fluidnettest\` |
+${mac}
 | Windows x64 | [Installer (.exe)](${base}/FluidNettest-Windows-x64-setup.exe), [MSI](${base}/FluidNettest-Windows-x64.msi), [Portable (.zip)](${base}/FluidNettest-Windows-x64-portable.zip) |
 | Windows ARM64 | [Installer (.exe)](${base}/FluidNettest-Windows-arm64-setup.exe), [Portable (.zip)](${base}/FluidNettest-Windows-arm64-portable.zip) |
 | Linux x86_64 | [AppImage](${base}/FluidNettest-Linux-x86_64.AppImage), [.deb](${base}/FluidNettest-Linux-x86_64.deb), [.rpm](${base}/FluidNettest-Linux-x86_64.rpm), [.tar.gz](${base}/FluidNettest-Linux-x86_64.tar.gz) |
 | Linux ARM64 | [AppImage](${base}/FluidNettest-Linux-aarch64.AppImage), [.deb](${base}/FluidNettest-Linux-aarch64.deb), [.rpm](${base}/FluidNettest-Linux-aarch64.rpm), [.tar.gz](${base}/FluidNettest-Linux-aarch64.tar.gz) |
-| Linux and macOS, one line | \`curl -fsSL ${base}/install.sh \| bash\` |
+| Linux${APPLE.paused ? "" : " and macOS"}, one line | \`curl -fsSL ${base}/install.sh \| bash\` |
 | Windows, one line | \`irm ${base}/install.ps1 \| iex\` |
 | Docker / Portainer | \`docker run -p 8080:8080 ghcr.io/lin8x/fluidnettest:${v}\` |
 | Any browser (self-host) | [FluidNettest-web.zip](${base}/FluidNettest-web.zip) |
@@ -392,6 +396,7 @@ Every file is listed in [SHA256SUMS](${base}/SHA256SUMS), signed with the FluidN
       fs.rmSync(dst, { recursive: true, force: true });
       const walk = (d) => {
         for (const f of fs.readdirSync(d)) {
+          if (f === "homebrew" && APPLE.paused) continue;
           const p = path.join(d, f);
           const target = path.join(dst, path.relative(src, p));
           if (fs.statSync(p).isDirectory()) {

@@ -59,6 +59,8 @@ need curl "Install curl with your package manager."
 need gpg "Install GnuPG: 'sudo apt install gnupg', 'sudo dnf install gnupg2' or 'brew install gnupg'."
 
 base="https://github.com/$REPO/releases/latest/download"
+# macOS builds are paused (docs/building.md): this is the last version that has one.
+[[ "$os" == Darwin && -z "$version" ]] && version="0.8.0"
 [[ -n "$version" ]] && base="https://github.com/$REPO/releases/download/v$version"
 raw="https://raw.githubusercontent.com/$REPO/main"
 proto="=https"

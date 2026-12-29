@@ -47,7 +47,8 @@ sign-on: [self-hosting.md](self-hosting.md).
 
 ## macOS
 
-Download `FluidNettest-macOS.dmg` (Apple silicon and Intel), open it and drag the app to
+New macOS builds are paused: the last version is
+[0.8.0](https://github.com/Lin8x/FluidNettest/releases/tag/v0.8.0). Download `FluidNettest-macOS.dmg` (Apple silicon and Intel), open it and drag the app to
 Applications. Or:
 
 ```sh
@@ -104,7 +105,8 @@ Check the signing certificate against the fingerprint in [verify.md](verify.md).
 
 ## iPhone and iPad
 
-There's no App Store listing yet (TestFlight and the App Store are coming once there's an Apple
+New iPhone and iPad builds are paused: the last version is
+[0.8.0](https://github.com/Lin8x/FluidNettest/releases/tag/v0.8.0). There's no App Store listing yet (TestFlight and the App Store are coming once there's an Apple
 Developer account).
 
 - **AltStore or SideStore:** add the source

@@ -8,11 +8,11 @@ All notable changes to FluidNettest are listed here. The format follows
 
 ### Changed
 - Tabs remember the screen you had open in them, such as a tool or a device. Tap the tab you're on to go back to its start
+- New builds for macOS, iPhone and iPad are paused. 0.8.0 stays available for them
 
 ### Fixed
-- Switching to another tab or screen no longer loses anything: scans and tools keep running, and their progress, results and what you typed are there when you come back. This covers port scans, Find devices, every tool, server audits, SSH terminals, Intel, the Wi-Fi survey and half-filled forms, on every platform
+- Switching to another tab or screen no longer loses anything: scans and tools keep running, and their progress, results and what you typed are there when you come back. This covers port scans, Find devices, every tool, server audits, SSH terminals, Intel, the Wi-Fi survey and half-filled forms
 - Results always go into the project a scan was started in, even when you open another project before it ends
-- On iPhone and iPad, a scan gets the extra time iOS allows to finish after you leave the app
 
 ## [0.8.0] - 2026-12-25
 

@@ -61,6 +61,12 @@ export function assetNames(platform, arch) {
 }
 
 /**
+ * The macOS and iPhone builds are paused (docs/building.md): releases leave them out, and `last`
+ * is the newest version that has them. scripts/install.sh has the same version.
+ */
+export const APPLE = { paused: true, last: "0.8.0" };
+
+/**
  * Every file a complete release has, in one place: status.sh checks releases against it.
  * `downloads` are the apps; `verification` are the checksums, signatures and update metadata.
  */
@@ -72,8 +78,11 @@ export function expectedAssets() {
     verification.push(f + ".sig");
   };
   const mac = assetNames("macos");
-  downloads.push(mac.dmg);
-  signed(mac.app);
+  if (!APPLE.paused) {
+    downloads.push(mac.dmg);
+    signed(mac.app);
+    downloads.push("FluidNettest-Server-macOS.zip", "FluidNettest-iOS.ipa", "FluidNettest-iOS-Xcode.zip");
+  }
   for (const arch of ["x86_64", "aarch64"]) {
     const w = assetNames("windows", arch);
     signed(w.nsis);
@@ -86,8 +95,8 @@ export function expectedAssets() {
     downloads.push(l.tarball);
   }
   for (const a of ["amd64", "arm64"]) for (const ext of ["tar.gz", "deb", "rpm"]) downloads.push(`FluidNettest-Server-Linux-${a}.${ext}`);
-  downloads.push("FluidNettest-Server-macOS.zip", "FluidNettest-Server-Windows-x64.zip");
-  downloads.push("FluidNettest.apk", "FluidNettest-iOS.ipa", "FluidNettest-iOS-Xcode.zip", "FluidNettest-web.zip", "install.sh", "install.ps1", "io.github.lin8x.fluidnettest.metainfo.xml");
+  downloads.push("FluidNettest-Server-Windows-x64.zip");
+  downloads.push("FluidNettest.apk", "FluidNettest-web.zip", "install.sh", "install.ps1", "io.github.lin8x.fluidnettest.metainfo.xml");
   return { downloads, verification };
 }
 
@@ -245,6 +254,7 @@ function altstore() {
   const dir = path.resolve(opt("dir") ?? die("--dir is required"));
   const notesFile = opt("notes");
   const ipa = path.join(dir, "FluidNettest-iOS.ipa");
+  if (APPLE.paused) return console.log(`• iPhone builds are paused: the AltStore source stays at ${APPLE.last}`);
   if (!fs.existsSync(ipa)) die("No FluidNettest-iOS.ipa in " + dir);
   const file = path.join(ROOT, "packaging", "altstore", "source.json");
   const src = JSON.parse(fs.readFileSync(file, "utf8"));

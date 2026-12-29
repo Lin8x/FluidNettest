@@ -43,7 +43,8 @@ The tarball has the same files and a `README.txt` with the copy steps, for other
 Native installs don't update themselves: the server tells you about a new version, and you
 install the new package over the old one (the service restarts on its own).
 
-**macOS (launchd).** Download `FluidNettest-Server-macOS.zip` (Apple silicon and Intel). Copy
+**macOS (launchd).** New macOS builds are paused; the last one is in
+[0.8.0](https://github.com/Lin8x/FluidNettest/releases/tag/v0.8.0). Download `FluidNettest-Server-macOS.zip` (Apple silicon and Intel). Copy
 `fluidnettest-server` to `~/.local/bin` and the `web` folder to `~/.local/share/fluidnettest/web`,
 then load the included launchd agent for your user, no admin needed (steps in
 [`io.github.lin8x.fluidnettest-server.plist`](../deploy/launchd/io.github.lin8x.fluidnettest-server.plist)).
