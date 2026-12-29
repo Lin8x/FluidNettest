@@ -121,7 +121,20 @@ function collectSheet(s, wrap) {
     <div class="actions"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" data-act="saveIt">Save</button></div>`);
 }
 
+/** Read a document: a page of its own over the whole app, from choosing the file to what was in it. */
+function readPage(s) {
+  const n = node("doc2"), done = s.step === "done" && n;
+  const rel = done ? D.links.filter((l) => l.a === n.id || l.b === n.id) : [];
+  const body = s.step === "busy" ? `<div class="empty tallbox"><span class="spinner big"></span><strong>Reading price-list.docx</strong><span>The file stays on this device.</span></div>`
+    : !done ? `<div class="empty tallbox droparea"><span class="big">${ic("doc")}</span><strong>Choose a document to read</strong><span>PDF, Word, Excel or PowerPoint. You'll see who made it, with what and when.</span><button class="btn primary lg" data-act="pickDoc">${ic("folder")} Choose a file</button><span class="muted small">Or drop one here. This mockup uses a sample file.</span></div>`
+    : `<div class="fp-title">${avatar(n, 60)}<div class="grow"><h1>${esc(n.name)}</h1><span class="muted">${s.fresh ? "Saved to Everything and the Map" : "Already saved, nothing new in it"}</span></div></div>
+      <h2>What's in it</h2><div class="card flush facts">${factsOf(n).map(([f, v]) => `<div class="fact"><span class="k">${esc(f)}</span><div class="v"><span>${esc(v[0].v)}</span></div></div>`).join("")}</div>
+      ${rel.length ? `<h2>Who it points to</h2><div class="card flush">${rel.map((l) => { const x = node(l.a === n.id ? l.b : l.a); return `<button class="list-row" data-act="fromRead" data-id="${x.id}">${avatar(x, 40)}<span class="txt"><strong>${esc(title(x))}</strong><span class="sub">${esc(l.label)} · ${howText[l.how].toLowerCase()}. ${esc(l.why || "")}</span></span>${ic("chevronRight")}</button>`; }).join("")}</div>` : ""}
+      <div class="row-btns"><button class="btn primary" data-act="closeSheet">Done</button><button class="btn" data-act="readMap">${ic("network")} Show on map</button><button class="btn" data-act="readDoc">Read another</button></div>`;
+  return `<section class="fullpage" role="dialog" aria-modal="true" aria-label="Read a document"><header class="fp-bar"><button class="btn plain" data-act="closeSheet">${ic("chevronLeft")} Collect</button><strong>Read a document</strong><button class="icon-btn" aria-label="Close" data-act="closeSheet">${ic("close")}</button></header><div class="fp-body"><div class="page">${body}</div></div></section>`;
+}
 const COLLECT_ACT = {
+  readMap() { S.sheet = null; ACT.onMap({ id: "doc2" }); },
   runAll() { startRun(Object.keys(PLAYBOOKS)); }, runOne(d) { startRun([d.v]); },
   closeRun() { S.run = null; render(); },
   stopRun() { clearTimeout(runTimer); S.run.steps = S.run.steps.filter((s) => ["done", "skip"].includes(s.state)); S.run.done = true; render(); },
@@ -143,9 +156,17 @@ const COLLECT_ACT = {
     select(id);
     toast(`${KINDS[f.kind][0]} saved`, true);
   },
-  readDoc() {
-    const f = record([[{ id: "doc2", kind: "doc", name: "price-list.docx", isNew: true, from: [["docs", now(), [["Author", "lortiz"], ["Made with", "Inkwell Office 16"], ["Changed", "3 Dec 2026"]]]] }, "lena", "Written by", "guess", "The author name “lortiz” looks like Lena Ortiz's email name."]]);
-    S.log.unshift(["Just now", "Details inside price-list.docx", "Author lortiz", true]);
-    if (f.length) { COLLECT_ACT.open({ id: "doc2" }); toast("Read price-list.docx (a sample file)", true); } else { COLLECT_ACT.open({ id: "doc2" }); toast("price-list.docx is already saved"); }
+  readDoc() { S.sel = null; S.sheet = { k: "read", step: "pick" }; render(); },
+  pickDoc() {
+    const sheet = (S.sheet = { k: "read", step: "busy" });
+    render();
+    setTimeout(() => {
+      if (S.sheet !== sheet) return; // closed meanwhile
+      sheet.fresh = record([[{ id: "doc2", kind: "doc", name: "price-list.docx", isNew: true, from: [["docs", now(), [["Author", "lortiz"], ["Last changed by", "mellison"], ["Made with", "Inkwell Office 16"], ["Created", "18 Nov 2026"], ["Changed", "3 Dec 2026"]]]] }, "lena", "Written by", "guess", "The author name “lortiz” looks like Lena Ortiz's email name."]]).length > 0;
+      if (sheet.fresh) S.log.unshift(["Just now", "Details inside price-list.docx", "Author lortiz", true]);
+      sheet.step = "done";
+      render();
+    }, 900);
   },
+  fromRead(d) { S.sheet = null; select(d.id); },
 };
