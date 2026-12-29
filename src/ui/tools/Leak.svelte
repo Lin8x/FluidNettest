@@ -1,6 +1,8 @@
 <script lang="ts">
   import { app, type Check } from "../state.svelte";
   import { session } from "../kept.svelte";
+  import { remember } from "../history.svelte";
+  import Past from "../components/Past.svelte";
   import Checks from "../components/Checks.svelte";
   import Where from "./Where.svelte";
   interface Seen { ip: string; owner: string; country: string }
@@ -9,9 +11,10 @@
     busy: false,
     r: null as Leak | null,
   }));
+  const hist = remember("leak", kept, { inputs: [], empty: { r: null }, show: (r: Leak) => ({ r }), go: go });
   async function go() {
     kept.busy = true;
-    kept.r = await app.run<Leak>("leak_test", {}, [], (x) => x.checks[0]?.title ?? "Done");
+    kept.r = await app.run<Leak>("leak_test", {}, [], (x) => x.checks[0]?.title ?? "Done", { log: hist.log() });
     kept.busy = false;
   }
   const who = (s: Seen) => `${s.owner || "unknown network"}${s.country ? ` (${s.country})` : ""}`;
@@ -22,6 +25,7 @@
   <button class="btn primary" onclick={go} disabled={kept.busy}>{#if kept.busy}<span class="spinner"></span>{/if} Run leak test</button>
   <Where tool="leak_test" />
 </div>
+<Past tool="leak" />
 {#if kept.r}
   <div class="card">
     <dl class="kv">

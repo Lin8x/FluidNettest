@@ -6,13 +6,21 @@ All notable changes to FluidNettest are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- History: every port scan, Find devices, server audit, Intel playbook and tool run in a project is listed with its results, also after you close the app. Open it from Overview, Scan, Tools or the search, find a run by target, tool or result, and open it to see what it found or run it again. Each tool lists its own earlier runs under the results
+- History keeps the last 200 runs of each project, on this device only. Checked passwords, factory passwords that worked, SSH commands, captured packets, and the body and sign-in details of HTTP requests are never saved in it
+- A dot on a tab shows that something in it is running, and a message with Show appears when a scan or tool ends while you're somewhere else
+
 ### Changed
+- Recent activity on Overview shows only the open project, and tapping a line opens its results. Activity from older versions moves to the project it belongs to when that's clear, without results
+- Leaving a quick test asks whether to keep it when you ran anything in it
 - Tabs remember the screen you had open in them, such as a tool or a device. Tap the tab you're on to go back to its start
 - New builds for macOS, iPhone and iPad are paused. 0.8.0 stays available for them
 
 ### Fixed
 - On Windows, the app icon fills its space instead of looking small on the desktop, in the taskbar and in the Start menu, and it's sharp in the title bar and taskbar at every display scale
 - Switching to another tab or screen no longer loses anything: scans and tools keep running, and their progress, results and what you typed are there when you come back. This covers port scans, Find devices, every tool, server audits, SSH terminals, Intel, the Wi-Fi survey and half-filled forms
+- On phones, the five tabs use the full width of the bar
 - Results always go into the project a scan was started in, even when you open another project before it ends
 
 ## [0.8.0] - 2026-12-25

@@ -13,11 +13,13 @@
     kept.busy = true;
     kept.err = "";
     kept.count = null;
-    try {
-      kept.count = await pwnedCount(kept.pw);
-    } catch (e) {
-      kept.err = e instanceof Error ? e.message : String(e);
-    }
+    // Only that a password was checked, and the answer: never the password, or anything made from it.
+    kept.count = await app.record(
+      { tool: "breach", target: "a password" },
+      () => pwnedCount(kept.pw).catch((e) => { throw new Error((kept.err = e instanceof Error ? e.message : String(e))); }),
+      (n) => (n ? `Found in ${n.toLocaleString()} breached lists` : "Not found in any known breach"),
+      { save: () => null },
+    );
     kept.busy = false;
   }
 </script>

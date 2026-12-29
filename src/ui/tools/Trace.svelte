@@ -1,6 +1,9 @@
 <script lang="ts">
   import { app } from "../state.svelte";
   import { session } from "../kept.svelte";
+  import { remember } from "../history.svelte";
+  import Past from "../components/Past.svelte";
+  import { runTool } from "../../core/api";
   import Where from "./Where.svelte";
   interface Hop { ttl: number; ip: string | null; times: (number | null)[] }
   interface Trace { host: string; ip: string; hops: Hop[]; reached: boolean }
@@ -16,6 +19,9 @@
     dest: "",
     stop: false,
   }));
+  /** What a run saves: every probe added up by hop. */
+  interface Saved { host: string; ip: string; reached: boolean; runs: number; rows: Row[] }
+  const hist = remember("trace", kept, { inputs: ["host", "mtr"], empty: { rows: [], runs: 0, reached: false, dest: "" }, show: (s: Saved) => ({ rows: s.rows, runs: s.runs, reached: s.reached, dest: s.ip }), go: () => go() });
   const handed = app.take("trace");
   if (handed) {
     // A target from another screen: the results of the one before it would be misleading.
@@ -49,20 +55,31 @@
   }
 
   async function go() {
-    kept.busy = true;
-    kept.stop = false;
-    kept.rows = [];
-    kept.runs = 0;
-    kept.reached = false;
     const project = app.projectId;
     const h = kept.host.trim();
+    const log = hist.log(h);
+    kept.busy = true;
+    kept.stop = false;
+    if (await app.allow("traceroute", [h], project)) {
+      kept.rows = [];
+      kept.runs = 0;
+      kept.reached = false;
+      await app.record<Saved>(log, () => trace(h), (s) => `${s.rows.length} hop${s.rows.length === 1 ? "" : "s"}${s.runs > 1 ? ` · ${s.runs} runs` : ""}${s.reached ? "" : " · didn't reach it"}`, { project });
+    }
+    kept.busy = false;
+  }
+  async function trace(h: string): Promise<Saved> {
     do {
-      const r = await app.run<Trace>("traceroute", { host: h, probes: kept.mtr ? 1 : 3 }, [h], (x) => `${x.hops.length} hops${x.reached ? "" : ", didn't reach it"}`, project);
-      if (!r) break;
-      add(r);
+      try {
+        add(await runTool<Trace>("traceroute", { host: h, probes: kept.mtr ? 1 : 3 }));
+      } catch (e) {
+        if (!kept.runs) throw e;
+        app.toast(e instanceof Error ? e.message : String(e), "error"); // keep what it has so far
+        break;
+      }
       if (kept.mtr && !kept.stop) await new Promise((ok) => setTimeout(ok, 1000));
     } while (kept.mtr && !kept.stop && kept.runs < 600);
-    kept.busy = false;
+    return { host: h, ip: kept.dest, reached: kept.reached, runs: kept.runs, rows: kept.rows };
   }
   const ms = (v: number | null) => (v === null ? "–" : v < 10 ? v.toFixed(1) : Math.round(v).toString());
 </script>
@@ -74,6 +91,7 @@
   <button class="btn primary" disabled={!kept.host.trim()}>{#if kept.busy && !kept.mtr}<span class="spinner"></span>{/if} {kept.busy ? (kept.mtr ? "Stop" : "Tracing…") : "Trace"}</button>
   <Where tool="traceroute" />
 </form>
+<Past tool="trace" />
 {#if kept.rows.length}
   <div class="card flush">
     <div class="sum muted small">{kept.dest} · {kept.rows.length} hops · {kept.reached ? "reached" : "didn't answer at the end"}{kept.runs > 1 ? ` · ${kept.runs} runs` : ""}</div>

@@ -3,7 +3,9 @@
 
 import { secrets } from "../backup/env";
 import * as I from "../core/intel";
+import { runTool } from "../core/api";
 import { hostOf, parseIp, uid, type ProjectFile } from "../core/project";
+import type { RunRecord } from "./runs.svelte";
 import { app } from "./state.svelte";
 
 export type StepState = "done" | "skip" | "fail" | "run" | "wait";
@@ -21,6 +23,8 @@ export interface Run {
   title: string;
   steps: Step[];
   done: boolean;
+  /** Set when it's an earlier run opened from History. */
+  from?: number;
 }
 
 export const PLAYBOOKS = [
@@ -74,6 +78,13 @@ class IntelUi {
     this.sel = id;
   }
 
+  /** Shows an earlier run's steps in Collect. What it found is in the project already. */
+  showPast(run: RunRecord, result: Pick<Run, "title" | "steps"> | null) {
+    if (this.run && !this.run.done) return app.toast("Intel is running. Wait for it to end to open an earlier run.", "error");
+    this.sub = "collect";
+    this.run = { id: run.id, project: run.project, playbook: String(run.args.playbook ?? ""), title: result?.title ?? run.target, steps: result?.steps ?? [{ id: run.id, text: run.summary, state: run.status === "fail" ? "fail" : "skip", note: "" }], done: true, from: run.started };
+  }
+
   /** Checks the gate, logs a refusal, and turns an outside-scope target into a lead. */
   private allowed(r: I.Request, collector: string, step: Step): boolean {
     const d = I.gate(this.at, r);
@@ -100,6 +111,14 @@ class IntelUi {
     const pb = PLAYBOOKS.find((x) => x.id === playbook)!;
     this.run = { id: uid(), project: app.projectId, playbook, title: pb.title, steps: [], done: false };
     const root = I.rootDomain(this.at);
+    const { run } = this;
+    const log = { tool: "intel", target: root ? `${pb.title}, ${root}` : pb.title, args: { playbook } };
+    // One run in History: what each step found is in the project, with its source.
+    await app.record(log, () => this.play(playbook, root, pb.title).then(() => ({ title: run.title, steps: run.steps })), ({ steps }) => `${steps.filter((x) => x.state === "done").length} steps ran, ${steps.filter((x) => x.state === "skip").length} skipped`, { project: run.project });
+  }
+
+  private async play(playbook: string, root: string, title: string) {
+    if (!this.run) return;
     try {
       if (!this.at.intelRoe) {
         const s = this.step("Rules of engagement");
@@ -113,7 +132,7 @@ class IntelUi {
       else if (playbook === "people") await this.people(root);
       else await this.exposure(root);
     } finally {
-      I.log(this.at, `Playbook: ${pb.title}`, root, `${this.run.steps.filter((s) => s.state === "done").length} ran, ${this.run.steps.filter((s) => s.state === "skip").length} skipped`);
+      I.log(this.at, `Playbook: ${title}`, root, `${this.run.steps.filter((s) => s.state === "done").length} ran, ${this.run.steps.filter((s) => s.state === "skip").length} skipped`);
       app.edit(this.run.project, () => {});
       this.run.done = true;
     }
@@ -124,7 +143,7 @@ class IntelUi {
     // DNS
     let s = this.step(`DNS records for ${root}`);
     if (this.allowed({ mode: "passive", category: "infrastructure", target: root }, "DNS", s)) {
-      const r = await app.run<{ type: string; records: { type: string; data: string }[] }[]>("dns", { name: root, types: ["A", "AAAA", "MX", "TXT", "NS", "CAA"] }, [root], (x) => `${x.reduce((n, a) => n + a.records.length, 0)} records`, this.projectId);
+      const r = await app.run<{ type: string; records: { type: string; data: string }[] }[]>("dns", { name: root, types: ["A", "AAAA", "MX", "TXT", "NS", "CAA"] }, [root], (x) => `${x.reduce((n, a) => n + a.records.length, 0)} records`, { project: this.projectId });
       if (r) {
         const src = await this.source("DNS", `DNS records for ${root}`, `dns://${root}`, "passive", r);
         const d = I.upsert(this.at, "domain", root, src, [], { sub: "Main domain" });
@@ -150,7 +169,7 @@ class IntelUi {
     s = this.step("Certificate transparency");
     let names: string[] = [];
     if (this.allowed({ mode: "passive", category: "infrastructure", target: root }, "Certificate transparency", s)) {
-      const r = await app.run<I.CtResult>("intel_ct", { q: root }, [], (x) => `${x.names.length} names`, this.projectId);
+      const r = await app.run<I.CtResult>("intel_ct", { q: root }, [], (x) => `${x.names.length} names`, { project: this.projectId });
       if (r) {
         const src = await this.source("Certificate transparency", `Certificate logs for ${root}`, `crt.sh %.${root}`, "passive", r);
         I.addCt(this.at, r, src);
@@ -167,7 +186,7 @@ class IntelUi {
     // RDAP
     s = this.step(`RDAP for ${root}`);
     if (this.allowed({ mode: "passive", category: "infrastructure", target: root }, "RDAP", s)) {
-      const r = await app.run<{ entities: [string, string][]; events: [string, string][]; handle: string }>("rdap", { q: root }, [], () => "Registration data", this.projectId);
+      const r = await app.run<{ entities: [string, string][]; events: [string, string][]; handle: string }>("rdap", { q: root }, [], () => "Registration data", { project: this.projectId });
       if (r) {
         const src = await this.source("RDAP", `RDAP record for ${root}`, `rdap: domain/${root}`, "passive", r);
         const d = I.upsert(this.at, "domain", root, src);
@@ -181,7 +200,7 @@ class IntelUi {
     for (const n of names.slice(0, 15)) {
       s = this.step(`Addresses of ${n}`);
       if (!this.allowed({ mode: "passive", category: "infrastructure", target: n }, "DNS", s)) continue;
-      const r = await app.run<{ records: { type: string; data: string }[] }[]>("dns", { name: n, types: ["A", "AAAA"] }, [n], () => "Addresses", this.projectId);
+      const r = await app.run<{ records: { type: string; data: string }[] }[]>("dns", { name: n, types: ["A", "AAAA"] }, [n], () => "Addresses", { project: this.projectId });
       if (!r) {
         this.fail(s);
         continue;
@@ -202,7 +221,7 @@ class IntelUi {
     if (e.facts.some((f) => f.key === "Network")) return;
     const s = this.step(`Network of ${ip}`);
     if (!this.allowed({ mode: "passive", category: "infrastructure", target: ip, via }, "RDAP", s)) return;
-    const r = await app.run<{ name: string; range: string; country: string }>("rdap", { q: ip }, [], () => "Network owner", this.projectId);
+    const r = await app.run<{ name: string; range: string; country: string }>("rdap", { q: ip }, [], () => "Network owner", { project: this.projectId });
     if (!r) return this.fail(s);
     const rs = await this.source("RDAP", `RDAP for ${ip}`, `rdap: ip/${ip}`, "passive", r);
     e.facts.push({ key: "Network", value: [r.range, r.name, r.country].filter(Boolean).join(" · "), source: rs.id });
@@ -221,7 +240,7 @@ class IntelUi {
     let docs: string[] = [];
     if (this.allowed({ mode: "active", category: "organization", target: site }, "Website crawl", s)) {
       const url = `https://${site}/`;
-      const r = await app.run<I.PageFacts[]>("intel_crawl", { url, pages: 20 }, [url], (x) => `${x.length} pages`, this.projectId);
+      const r = await app.run<I.PageFacts[]>("intel_crawl", { url, pages: 20 }, [url], (x) => `${x.length} pages`, { project: this.projectId });
       if (r) {
         const src = await this.source("Website crawl", `Pages of ${site}`, url, "active", r.map((x) => ({ ...x, pages: x.pages.length })));
         I.addCrawl(this.at, r, src);
@@ -234,7 +253,7 @@ class IntelUi {
       const name = d.split("/").pop() || d;
       s = this.step(`Metadata of ${name}`);
       if (!this.allowed({ mode: "active", category: "organization", target: d }, "Document metadata", s)) continue;
-      const r = await app.run<I.DocMeta>("intel_doc_meta", { url: d }, [d], (x) => x.author || "No author", this.projectId);
+      const r = await app.run<I.DocMeta>("intel_doc_meta", { url: d }, [d], (x) => x.author || "No author", { project: this.projectId });
       if (!r) {
         this.fail(s);
         continue;
@@ -269,7 +288,7 @@ class IntelUi {
       s.note = "Link at least one person to their work address first.";
       return;
     }
-    const r = await app.run<{ pattern: { pattern: string; matches: number; of: number; domain: string }; addresses: { name: string; email: string }[] }>("intel_email_pattern", { known, names: people.map((e) => e.label) }, [], (x) => x.pattern.pattern, this.projectId);
+    const r = await app.run<{ pattern: { pattern: string; matches: number; of: number; domain: string }; addresses: { name: string; email: string }[] }>("intel_email_pattern", { known, names: people.map((e) => e.label) }, [], (x) => x.pattern.pattern, { project: this.projectId });
     if (!r) return this.fail(s);
     const src = await this.source("Email pattern", `Address pattern ${r.pattern.pattern}@${r.pattern.domain}`, "", "passive", r);
     for (const a of r.addresses) {
@@ -290,7 +309,7 @@ class IntelUi {
       s.note = "Add a Have I Been Pwned API key (the domain must be verified to it).";
       return;
     }
-    const r = await app.run<{ email: string; breaches: string[] }[]>("intel_breach", { q: root, key }, [], (x) => `${x.length} addresses`, this.projectId);
+    const r = await app.run<{ email: string; breaches: string[] }[]>("intel_breach", { q: root, key }, [], (x) => `${x.length} addresses`, { project: this.projectId });
     if (!r) return this.fail(s);
     const src = await this.source("Breach exposure", `Breached addresses at ${root}`, `haveibeenpwned breacheddomain/${root}`, "passive", r);
     I.addBreaches(this.at, r, src);
@@ -300,7 +319,7 @@ class IntelUi {
 
   private fail(s: Step) {
     s.state = "fail";
-    s.note = app.history[0]?.summary || "Failed";
+    s.note = app.lastError || "Failed";
   }
 
   /** Reads a file someone picked (a document) for its metadata. */
@@ -311,7 +330,9 @@ class IntelUi {
     const buf = new Uint8Array(await file.arrayBuffer());
     let bin = "";
     for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
-    const r = await app.run<I.DocMeta>("intel_doc_meta", { data: btoa(bin) }, [], (x) => x.author || "No author");
+    const log = { tool: "intel", target: file.name, args: { file: file.name } };
+    const note = (x: I.DocMeta) => x.author || "No author";
+    const r = await app.record(log, () => runTool<I.DocMeta>("intel_doc_meta", { data: btoa(bin) }), note, { save: (x) => ({ title: "Document metadata", steps: [{ id: uid(), text: `Metadata of ${file.name}`, state: "done", note: note(x) }] }) });
     if (!r) return;
     const src = await this.source("Document metadata", `Metadata of ${file.name} (file you picked)`, file.name, "manual", r, p);
     const e = I.addDocMeta(p, file.name, r, src);

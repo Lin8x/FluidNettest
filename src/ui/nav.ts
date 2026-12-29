@@ -18,6 +18,7 @@ export type View =
   | "hosts"
   | "audit"
   | "engagement"
+  | "history"
   | "settings";
 
 export type Section = "projects" | "overview" | "scan" | "tools" | "intel" | "findings" | "settings";
@@ -31,6 +32,7 @@ export const SECTION_OF: Record<View, Section> = {
   hosts: "overview",
   audit: "overview",
   engagement: "overview",
+  history: "overview",
   scan: "scan",
   capture: "tools",
   wifi: "tools",
@@ -63,6 +65,7 @@ export const TITLES: Record<View, string> = {
   hosts: "Saved logins",
   audit: "Server audit",
   engagement: "Scope and report",
+  history: "History",
   settings: "Settings",
 };
 
@@ -73,6 +76,7 @@ export const PARENT: Partial<Record<View, View>> = {
   hosts: "overview",
   audit: "overview",
   engagement: "overview",
+  history: "overview",
   capture: "tools",
   wifi: "tools",
 };

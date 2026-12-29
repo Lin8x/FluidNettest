@@ -8,6 +8,7 @@
     <div class="toast {t.kind}">
       <Icon name={t.kind === "error" ? "warning" : t.kind === "success" ? "check" : "info"} size={16} />
       <span>{t.text}</span>
+      {#if t.action}<button class="act" onclick={() => { app.toasts = app.toasts.filter((x) => x.id !== t.id); t.action?.run(); }}>{t.action.label}</button>{/if}
     </div>
   {/each}
 </div>
@@ -38,6 +39,19 @@
     box-shadow: var(--shadow);
     font-weight: 500;
     animation: rise 0.2s ease-out;
+  }
+  .act {
+    pointer-events: auto;
+    flex: none;
+    min-height: 32px;
+    padding: 0 8px;
+    margin: -6px -6px -6px 0;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
   }
   .toast.error {
     color: var(--red);

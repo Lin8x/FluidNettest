@@ -1,37 +1,46 @@
 <script lang="ts">
   import { app } from "../state.svelte";
   import { session } from "../kept.svelte";
+  import { remember } from "../history.svelte";
+  import Past from "../components/Past.svelte";
   import { radio } from "../mobile";
   interface Cell { type: string; registered: boolean; dbm: number; level: number; pci?: number; tac?: number; ci?: number; earfcn?: number; rsrp?: number; rsrq?: number; snr?: number; bands?: number[]; mcc?: string; mnc?: string }
   interface Info { operator: string; country: string; sim: string; cells: Cell[] }
-  const kept = session("", "cell", () => ({
+  const kept = session(app.projectId, "cell", () => ({
     busy: false,
     r: null as Info | null,
-    timer: undefined as ReturnType<typeof setInterval> | undefined,
     live: false,
+    turn: 0,
   }));
-  async function read() {
-    try {
-      kept.r = await radio<Info>("cell_info");
-    } catch (e) {
-      app.toast(e instanceof Error ? e.message : String(e), "error");
-      stop();
-    }
-  }
+  const hist = remember("cell", kept, { inputs: [], empty: { r: null }, show: (r: Info) => ({ r }), go: () => go(), busy: () => kept.busy || kept.live });
+  const project = app.projectId;
+  const read = async () => (kept.r = await radio<Info>("cell_info"));
+  const summary = (r: Info) => `${r.operator || "Unknown network"}, ${r.cells.length} cell${r.cells.length === 1 ? "" : "s"}`;
   async function go() {
     kept.busy = true;
-    await read();
+    await app.record(hist.log(), read, summary);
     kept.busy = false;
   }
-  function toggle() {
-    if (kept.live) return stop();
+  /** Keeps updating until you stop it: one run, saved with the last reading. */
+  async function toggle() {
+    if (kept.live) return void (kept.live = false);
     kept.live = true;
-    void read();
-    kept.timer = setInterval(read, 3000);
-  }
-  function stop() {
-    kept.live = false;
-    clearInterval(kept.timer);
+    const turn = ++kept.turn;
+    const on = () => kept.live && kept.turn === turn && app.projects.some((p) => app.idOf(p) === project);
+    await app.record(
+      hist.log(),
+      async () => {
+        let r = await read();
+        while (on()) {
+          await new Promise((ok) => setTimeout(ok, 3000));
+          if (on()) r = await read();
+        }
+        return r;
+      },
+      summary,
+      { project },
+    );
+    if (kept.turn === turn) kept.live = false;
   }
   const quality = (l: number) => ["None", "Poor", "Fair", "Good", "Great"][Math.max(0, Math.min(4, l))];
   const ok = (v: number | undefined) => v !== undefined && v !== 2147483647 && v !== -2147483648;
@@ -42,6 +51,7 @@
   <button class="btn primary" onclick={go} disabled={kept.busy || kept.live}>{#if kept.busy}<span class="spinner"></span>{/if} Read cell info</button>
   <button class="btn" onclick={toggle}>{kept.live ? "Stop" : "Keep updating"}</button>
 </div>
+<Past tool="cell" />
 {#if kept.r}
   <div class="card"><dl class="kv"><dt>Network</dt><dd>{kept.r.operator || "Unknown"}{kept.r.country ? ` (${kept.r.country.toUpperCase()})` : ""}</dd>{#if kept.r.sim && kept.r.sim !== kept.r.operator}<dt>SIM</dt><dd>{kept.r.sim}</dd>{/if}</dl></div>
   <div class="card flush">

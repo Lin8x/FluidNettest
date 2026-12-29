@@ -1,6 +1,10 @@
 <script lang="ts">
   import { app, type PortResult, type ScanRun } from "../state.svelte";
   import { session } from "../kept.svelte";
+  import { openHistory, remember } from "../history.svelte";
+  import Past from "../components/Past.svelte";
+  import { find, listRuns, shown, type RunRecord } from "../runs.svelte";
+  import Earlier from "../components/Earlier.svelte";
   import { PRESETS, RISKY } from "../nav";
   import { exportText } from "../platform";
   import { openExternal } from "../../backup/env";
@@ -17,9 +21,19 @@
     /** When the scan began: once the scope question (if any) was answered. */
     began: 0,
     elapsed: 0,
-    shownIndex: 0,
+    run: null as ScanRun | null,
     lastSaved: null as { run: number; project: string; ids: SavedIds } | null,
   }));
+  // The engine leaves out empty fields (a port that said nothing has no banner).
+  const toRun = (rows: PortResult[], r: RunRecord): ScanRun => ({
+    targets: String(r.args.target).split(/[\s,]+/).filter(Boolean),
+    preset: PRESETS.find((p) => p.id === r.args.preset)?.title ?? "Custom",
+    ports: String(r.args.custom),
+    started: r.started,
+    ms: (r.ended ?? r.started) - r.started,
+    rows: rows.map((x) => ({ ...x, host: x.host ?? x.ip, service: x.service ?? "", banner: x.banner ?? "" })),
+  });
+  const hist = remember("scan", kept, { inputs: ["target", "preset", "custom", "banners"], empty: { run: null }, show: (rows: PortResult[], r) => ({ run: toRun(rows, r) }), go: () => go() });
   kept.target = app.take("scan") || app.take("ports") || kept.target;
   let resultsEl = $state<HTMLElement>();
   $effect(() => {
@@ -28,7 +42,7 @@
 
   const list = $derived(kept.target.split(/[\s,]+/).filter(Boolean));
   const chosen = $derived(PRESETS.find((p) => p.id === kept.preset));
-  const run = $derived<ScanRun | undefined>(app.scans[kept.shownIndex]);
+  const run = $derived(kept.run);
 
   // One-tap targets: the gateway, this device, its network, saved hosts and recent targets.
   const suggestions = $derived.by(() => {
@@ -38,8 +52,8 @@
     if (n?.local_ip) s.push({ label: "This device", value: n.local_ip });
     if (n?.cidr) s.push({ label: `Whole network · ${n.cidr}`, value: n.cidr });
     for (const h of app.project.hosts.slice(0, 3)) s.push({ label: h.name || h.address, value: h.address });
-    for (const r of app.scans) {
-      const v = r.targets.join(", ");
+    for (const r of listRuns(app.projectId).filter((x) => x.tool === "scan" && x.target)) {
+      const v = String(r.args.target ?? r.target);
       if (!s.some((x) => x.value === v)) s.push({ label: v, value: v });
       if (s.length >= 8) break;
     }
@@ -53,9 +67,7 @@
     kept.began = 0;
     // Fixed now: you may be on another screen, or in another project, when it ends.
     const project = app.projectId;
-    const targets = list;
-    const preset = chosen?.title ?? "Custom";
-    const started = Date.now();
+    const log = hist.log(list.slice(0, 3).join(", ") + (list.length > 3 ? "…" : ""));
     // The clock starts once the scope question (if any) is answered.
     const timer = setInterval(() => (kept.elapsed = kept.began ? Math.round((Date.now() - kept.began) / 1000) : 0), 1000);
     const ports = chosen ? chosen.ports : kept.custom.trim();
@@ -64,15 +76,14 @@
       { targets: list, ports, banners: kept.banners, timeout_ms: chosen?.timeout ?? 800, parallel: chosen?.parallel ?? 256 },
       list,
       (r) => `${r.length} open port${r.length === 1 ? "" : "s"}`,
-      project,
+      { project, log },
     );
     clearInterval(timer);
     kept.busy = false;
-    if (rows) {
-      // The engine leaves out empty fields (a port that said nothing has no banner).
-      const clean = rows.map((r) => ({ ...r, host: r.host ?? r.ip, service: r.service ?? "", banner: r.banner ?? "" }));
-      app.addScan(project, { targets, preset, ports, started, ms: Date.now() - (kept.began || started), rows: clean });
-      kept.shownIndex = 0;
+    const rec = rows && find(shown(project, "scan").current ?? "");
+    if (rows && rec) {
+      kept.run = toRun(rows, rec);
+      app.addScan(project, kept.run);
       requestAnimationFrame(() => resultsEl?.scrollIntoView({ behavior: "smooth", block: "start" }));
     }
   }
@@ -149,7 +160,7 @@
 </script>
 
 <div class="page">
-  <h1>Port scan</h1>
+  <div class="toolbar-row"><h1 class="grow">Port scan</h1><button class="btn sm" onclick={() => openHistory("scan")}><Icon name="history" size={15} /> History</button></div>
 
   <form class="setup" onsubmit={(e) => { e.preventDefault(); go(); }}>
     <label class="lbl" for="scan-target">Target</label>
@@ -188,6 +199,7 @@
     </div>
   </form>
 
+  <Past tool="scan" />
   {#if run}
     <section class="results" aria-label="Results" bind:this={resultsEl}>
       <div class="res-head">
@@ -269,16 +281,7 @@
     </section>
   {/if}
 
-  {#if app.scans.length > 1}
-    <h2>Recent scans</h2>
-    <div class="card flush">
-      {#each app.scans as s, i (s.started)}
-        <button class="recent" class:on={i === kept.shownIndex} onclick={() => (kept.shownIndex = i)}>
-          <span class="mono">{s.targets.join(", ")}</span><span class="muted">{s.preset} · {s.rows.length} open</span>
-        </button>
-      {/each}
-    </div>
-  {/if}
+  <Earlier tool="scan" title="Earlier scans" />
 </div>
 
 <style>
@@ -327,7 +330,5 @@
   .svc strong { font-size: 15px; }
   .banner { font-size: 12px; color: var(--secondary); overflow-wrap: anywhere; }
   .port-actions { display: flex; gap: 4px; margin-left: auto; }
-  .recent { display: flex; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: 8px 16px; border: 0; border-bottom: 0.5px solid var(--separator); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-  .recent.on { background: var(--accent-soft); }
   .spinner.light { border-color: rgb(255 255 255 / 35%); border-top-color: #fff; }
 </style>

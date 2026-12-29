@@ -1,6 +1,8 @@
 <script lang="ts">
   import { app } from "../state.svelte";
   import { session } from "../kept.svelte";
+  import { remember } from "../history.svelte";
+  import Past from "../components/Past.svelte";
   import Where from "./Where.svelte";
   interface Summary { query: string; kind: string; name: string; handle: string; status: string[]; events: [string, string][]; entities: [string, string][]; nameservers: string[]; country: string; range: string; raw: unknown }
   const kept = session(app.projectId, "rdap", () => ({
@@ -8,6 +10,7 @@
     busy: false,
     r: null as Summary | null,
   }));
+  const hist = remember("rdap", kept, { inputs: ["q"], empty: { r: null }, show: (r: Summary) => ({ r }), go: go });
   const handed = app.take("rdap");
   if (handed) {
     // A target from another screen: the results of the one before it would be misleading.
@@ -16,7 +19,7 @@
   }
   async function go() {
     kept.busy = true;
-    kept.r = await app.run<Summary>("rdap", { query: kept.q.trim() }, [], (x) => x.name || x.handle);
+    kept.r = await app.run<Summary>("rdap", { query: kept.q.trim() }, [], (x) => x.name || x.handle, { log: hist.log(kept.q.trim()) });
     kept.busy = false;
   }
 </script>
@@ -27,6 +30,7 @@
   <button class="btn primary" disabled={kept.busy || !kept.q.trim()}>{#if kept.busy}<span class="spinner"></span>{/if} Look up</button>
   <Where tool="rdap" />
 </form>
+<Past tool="rdap" />
 {#if kept.r}
   <div class="card">
     <dl class="kv">

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { app } from "../state.svelte";
   import { session } from "../kept.svelte";
+  import { remember } from "../history.svelte";
+  import Past from "../components/Past.svelte";
   import Where from "./Where.svelte";
   import { runTool } from "../../core/api";
   interface Ct { domain: string; names: string[] }
@@ -15,6 +17,8 @@
     rows: [] as Row[],
     nets: [] as Net[],
   }));
+  interface Found { rows: Row[]; nets: Net[] }
+  const hist = remember("recon", kept, { inputs: ["domain"], empty: { rows: [], nets: [] }, show: ({ rows, nets }: Found) => ({ rows, nets }), go: () => go() });
   const handed = app.take("recon");
   if (handed) {
     // A target from another screen: the results of the one before it would be misleading.
@@ -27,8 +31,12 @@
     kept.nets = [];
     const d = kept.domain.trim().toLowerCase().replace(/^https?:\/\//, "").split("/")[0];
     kept.step = "Reading certificate logs…";
-    const ct = await app.run<Ct>("intel_ct", { q: d }, [], (x) => `${x.names.length} names`);
-    if (!ct) return void (kept.busy = false);
+    await app.record<Found>(hist.log(d), () => look(d), (x) => `${x.rows.length} name${x.rows.length === 1 ? "" : "s"}, ${x.nets.length} network${x.nets.length === 1 ? "" : "s"}`);
+    kept.step = "";
+    kept.busy = false;
+  }
+  async function look(d: string): Promise<Found> {
+    const ct = await runTool<Ct>("intel_ct", { q: d });
     const names = [...new Set([d, ...ct.names.map((n) => n.replace(/^\*\./, ""))])].slice(0, 120);
     kept.rows = names.map((name) => ({ name, ips: [] }));
     kept.step = `Resolving ${names.length} names…`;
@@ -52,8 +60,7 @@
       const owner = r.entities.find(([role]) => /registrant/i.test(role))?.[1] || r.name || r.handle;
       kept.nets = [...kept.nets, { ip, owner, range: r.range, country: r.country }];
     }
-    kept.step = "";
-    kept.busy = false;
+    return { rows: kept.rows, nets: kept.nets };
   }
   function addScope() {
     const s = app.project.scope ?? { include: [], exclude: [] };
@@ -70,6 +77,7 @@
   <button class="btn primary" disabled={kept.busy || !kept.domain.trim()}>{#if kept.busy}<span class="spinner"></span>{/if} Look up</button>
   <Where tool="intel_ct" />
 </form>
+<Past tool="recon" />
 {#if kept.step}<p class="muted small">{kept.step}</p>{/if}
 {#if kept.rows.length}
   <div class="sec-head"><h2>{kept.rows.length} names</h2>{#if !kept.busy}<button class="btn sm" onclick={addScope}>Add to scope</button>{/if}</div>

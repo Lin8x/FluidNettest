@@ -26,6 +26,9 @@ Before opening a pull request, run `npm run fnt -- check` and add a line to
   tools (with the scope check); views are in `views/`, tool screens in `tools/`.
   Screens are taken down when you switch away, so inputs, progress and results go in a
   `session()` from `kept.svelte.ts` instead of `$state` (on iPhone: `@Kept` instead of `@State`).
+- Every scan and tool run is listed in History with its results: connect the screen with
+  `remember()` from `history.svelte.ts` and pass its `log()` to `app.run` or `app.record`. Leave
+  passwords and keys out of what it saves.
 - **Core (`src/core`)**: the engagement file format, CVSS, reports, and where a tool runs
   (native, Agent or browser).
 - **Sync and backups (`src/sync`, `src/backup`)**: end-to-end encrypted sync and backups.

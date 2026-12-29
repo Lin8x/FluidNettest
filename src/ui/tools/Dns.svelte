@@ -1,6 +1,8 @@
 <script lang="ts">
   import { app } from "../state.svelte";
   import { session } from "../kept.svelte";
+  import { remember } from "../history.svelte";
+  import Past from "../components/Past.svelte";
   import Where from "./Where.svelte";
   interface Answer { name: string; type: string; ms: number; error?: string; records: { name: string; type: string; ttl: number; data: string }[] }
   const TYPES = ["A", "AAAA", "CNAME", "MX", "NS", "TXT", "SOA", "CAA", "SRV", "PTR", "DS", "DNSKEY", "HTTPS"];
@@ -12,6 +14,7 @@
     busy: false,
     rows: null as Answer[] | null,
   }));
+  const hist = remember("dns", kept, { inputs: ["name", "types", "server", "custom"], empty: { rows: null }, show: (rows: Answer[]) => ({ rows }), go: go });
   const handed = app.take("dns");
   if (handed) {
     // A target from another screen: the results of the one before it would be misleading.
@@ -21,7 +24,7 @@
   async function go() {
     kept.busy = true;
     const s = kept.server === "ip" ? { ip: kept.custom.trim() } : kept.server;
-    kept.rows = await app.run<Answer[]>("dns", { name: kept.name.trim(), types: kept.types, server: s }, [], (r) => `${r.reduce((n, a) => n + a.records.length, 0)} records`);
+    kept.rows = await app.run<Answer[]>("dns", { name: kept.name.trim(), types: kept.types, server: s }, [], (r) => ((n) => `${n} record${n === 1 ? "" : "s"}`)(r.reduce((n, a) => n + a.records.length, 0)), { log: hist.log(kept.name.trim()) });
     kept.busy = false;
   }
   function toggle(t: string) { kept.types = kept.types.includes(t) ? kept.types.filter((x) => x !== t) : [...kept.types, t]; }
@@ -45,6 +48,7 @@
 <div class="tabs" role="group" aria-label="Record types">
   {#each TYPES as t}<button type="button" class:on={kept.types.includes(t)} aria-pressed={kept.types.includes(t)} onclick={() => toggle(t)}>{t}</button>{/each}
 </div>
+<Past tool="dns" />
 {#if kept.rows}
   {#each kept.rows as a}
     <div class="card">

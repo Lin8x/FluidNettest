@@ -1,5 +1,6 @@
 // Actions shared by the Network, Devices and Scan screens.
 import { app, type Device } from "./state.svelte";
+import type { Log } from "./runs.svelte";
 import { prefs } from "./prefs.svelte";
 import { isMobileApp, isIOS } from "./mobile";
 
@@ -24,13 +25,15 @@ export async function findDevices(range = ""): Promise<void> {
         return;
       }
     }
+    const log: Log = { tool: "devices", target: targets, args: { range: targets } };
     const scope = targets.split(/[\s,]+/).filter(Boolean);
-    const r = await app.run<{ targets: string; scanned: number; devices: Device[] }>("discover", { targets }, scope, (x) => `${x.devices.length} devices in ${x.targets}`, project);
+    const r = await app.run<{ targets: string; scanned: number; devices: Device[] }>("discover", { targets }, scope, (x) => `${x.devices.length} device${x.devices.length === 1 ? "" : "s"}`, { project, log });
     if (r) {
       app.setDevices(project, { range: r.targets, scanned: r.scanned, time: Date.now(), list: sortDevices(r.devices) });
       // The project keeps every device it has seen, with your names and notes.
       const m = app.addSeen(project, r.devices);
-      app.toast(`${r.devices.length} device${r.devices.length === 1 ? "" : "s"} found${m?.added.length && m.added.length !== r.devices.length ? `, ${m.added.length} new` : ""}`, "success");
+      // Somewhere else, a message with Show says so (history.svelte.ts).
+      if (project === app.projectId && (app.view === "overview" || app.view === "devices")) app.toast(`${r.devices.length} device${r.devices.length === 1 ? "" : "s"} found${m?.added.length && m.added.length !== r.devices.length ? `, ${m.added.length} new` : ""}`, "success");
     }
   } finally {
     finding.busy = false;

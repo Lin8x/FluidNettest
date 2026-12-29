@@ -3,7 +3,7 @@
   "title": "Whole app: projects first, current screens plus the planned roadmap",
   "artifact": "https://claude.ai/artifact/6mjoPLTpGwkeGvSrxfWGuA",
   "status": "approved",
-  "approved": "2026-12-25",
+  "approved": "2026-12-29",
   "app_version": "0.7.2",
   "commit": "796973a",
   "sources": [
@@ -71,6 +71,7 @@
     "Brought in line at 0ade9d8 (0.7.0): colored tiles for tools, settings and projects, round device icons and the App icon row in General. The 3D device pictures, empty states and the icon picker are designed in mockups/app-icon",
     "Draft 8 (25 Dec 2026): Dan asked to save all hosts in the app after a scan. Find devices already keeps everything it finds; port scan results only had Save host, one at a time, and were gone after a restart. The results get one card above the risks: Save all N hosts, then Undo and See devices. Hosts already in the project keep their name and notes",
     "Approved by Dan on 25 Dec 2026 with one change: each saved host also gets a login entry to fill in later (Draft 8). Built at 796973a for desktop, Android, web and iPhone (on iPhone in Discover and Port scan, which save to the engagement's hosts)",
-    "Draft 9 (29 Dec 2026): Dan asked that scans don't disappear when you switch tabs and that there is a history for ports and every other tool. Running scans and tools carry on, with a dot on their tab and a message with Show when they end. History keeps the last 200 runs of each project with their results, on this device only; checked passwords are never saved. Waiting for Dan's approval; Draft 8 stays the approved design until then"
+    "Draft 9 (29 Dec 2026): Dan asked that scans don't disappear when you switch tabs and that there is a history for ports and every other tool. Running scans and tools carry on, with a dot on their tab and a message with Show when they end. History keeps the last 200 runs of each project with their results, on this device only; checked passwords are never saved. Dan approved it on 29 Dec 2026 and asked that it doesn't conflict with the network map (mockups/network-map)",
+    "Built after Draft 9 (29 Dec 2026): an opened run also has Close, which puts back the results and inputs that were on the screen, so opening one never loses anything. The network map reads the same saved runs (src/ui/runs.svelte.ts)"
   ]
 }

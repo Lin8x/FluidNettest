@@ -1,6 +1,8 @@
 <script lang="ts">
   import { app, type Check } from "../state.svelte";
   import { session } from "../kept.svelte";
+  import { remember } from "../history.svelte";
+  import Past from "../components/Past.svelte";
   import Checks from "../components/Checks.svelte";
   import Where from "./Where.svelte";
   interface Cert { subject: string; issuer: string; names: string[]; not_before: string; not_after: string; days_left: number; key: string; signature: string; sha256: string; self_signed: boolean }
@@ -11,6 +13,7 @@
     busy: false,
     r: null as Report | null,
   }));
+  const hist = remember("tls", kept, { inputs: ["host", "port"], empty: { r: null }, show: (r: Report) => ({ r }), go: go });
   const handed = app.take("tls").split(":");
   if (handed[0]) {
     // A target from another screen: the results of the one before it would be misleading.
@@ -20,7 +23,7 @@
   }
   async function go() {
     kept.busy = true;
-    kept.r = await app.run<Report>("tls", { host: kept.host.trim(), port: kept.port }, [kept.host.trim()], (x) => `${x.protocol}, ${x.trusted ? "trusted" : "not trusted"}`);
+    kept.r = await app.run<Report>("tls", { host: kept.host.trim(), port: kept.port }, [kept.host.trim()], (x) => `${x.protocol}, ${x.trusted ? "trusted" : "not trusted"}`, { log: hist.log(`${kept.host.trim()}:${kept.port}`) });
     kept.busy = false;
   }
 </script>
@@ -32,6 +35,7 @@
   <button class="btn primary" disabled={kept.busy || !kept.host.trim()}>{#if kept.busy}<span class="spinner"></span>{/if} Check TLS</button>
   <Where tool="tls" />
 </form>
+<Past tool="tls" />
 {#if kept.r}
   <div class="card">
     <dl class="kv">

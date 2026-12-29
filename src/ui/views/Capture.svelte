@@ -3,7 +3,7 @@
   // Kept while the app is open, so switching tabs doesn't lose the capture.
   const cap = $state<{ name: string; packets: Packet[]; filter: string; sel: number | null; view: "packets" | "talks" | "protos" }>({ name: "", packets: [], filter: "", sel: null, view: "packets" });
   // A live capture, kept running while you look at other tabs.
-  const live = $state<{ id: string | null; running: boolean; next: number; start: number; iface: string; error: string; dropped: number }>({ id: null, running: false, next: 0, start: 0, iface: "", error: "", dropped: 0 });
+  const live = $state<{ id: string | null; running: boolean; next: number; start: number; iface: string; error: string; dropped: number; run: string }>({ run: "", id: null, running: false, next: 0, start: 0, iface: "", error: "", dropped: 0 });
   let timer: ReturnType<typeof setInterval> | null = null;
 </script>
 
@@ -13,6 +13,7 @@
   // worth a look into findings.
   import { app } from "../state.svelte";
   import { compileFilter, conversations, decode, decodeAll, followStream, hexDump, protocolStats, writePcap, PcapError } from "../../core/pcap";
+  import { endRun, startRun } from "../runs.svelte";
   import { runTool, where } from "../../core/api";
   import { exportBytes, isTauri } from "../platform";
   import { isIOS, isMobileApp } from "../mobile";
@@ -74,6 +75,9 @@
     if (timer) clearInterval(timer);
     timer = null;
     live.running = false;
+    // Packets can hold anything that crossed the network, so History only says how many there were.
+    if (live.run) live.error && !cap.packets.length ? endRun(live.run, "fail", live.error) : endRun(live.run, "ok", `${cap.packets.length} packets captured`);
+    live.run = "";
     if (live.id) void runTool("capture_close", { id: live.id }).catch(() => {});
     live.id = null;
   }
@@ -85,7 +89,7 @@
       cap.packets = [];
       cap.sel = null;
       cap.name = `Live capture on ${r.iface}${engine === "agent" ? " (Agent)" : ""}`;
-      Object.assign(live, { id: r.id, running: true, next: 0, start: 0, iface: r.iface, dropped: 0 });
+      Object.assign(live, { id: r.id, running: true, next: 0, start: 0, iface: r.iface, dropped: 0, run: startRun(app.projectId, { tool: "capture", target: r.iface }) });
       timer = setInterval(pollOnce, 1000);
     } catch (e) {
       live.error = String(e instanceof Error ? e.message : e);
@@ -105,7 +109,6 @@
       if (live.next === before) break;
     }
     finish();
-    app.history = [{ id: crypto.randomUUID?.() ?? String(Date.now()), tool: "Capture", target: live.iface, time: Date.now(), ok: true, summary: `${cap.packets.length} packets captured` }, ...app.history];
   }
 
   async function allow() {
@@ -152,7 +155,7 @@
       cap.packets = list;
       cap.name = f.name;
       cap.sel = null;
-      app.history = [{ id: crypto.randomUUID?.() ?? String(Date.now()), tool: "Capture", target: f.name, time: Date.now(), ok: true, summary: `${list.length} packets opened` }, ...app.history];
+      endRun(startRun(app.projectId, { tool: "capture", target: f.name }), "ok", `${list.length} packets opened`);
       if (!list.length) app.toast("The file has no packets in it.");
     } catch (err) {
       app.toast(err instanceof PcapError ? err.message : `That file couldn't be read: ${err}`, "error");

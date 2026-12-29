@@ -941,7 +941,7 @@ function pastBanner(v) {
   const h = S.past;
   if (!h || h.v !== v) return "";
   const what = h.s === "stop" ? "The app was closed before this run finished, so it has no results." : h.s === "fail" ? h.sub + "." : "These are the saved results.";
-  return `<div class="card note info">${ic("history")}<div class="grow"><strong>From ${h.d === "Today" ? "today" : h.d === "Yesterday" ? "yesterday" : h.d}, ${h.at}</strong><div class="muted small">${esc(what)}</div></div><button class="btn sm" data-act="runAgain" data-t="${v}">Run again</button></div>`;
+  return `<div class="card note info">${ic("history")}<div class="grow"><strong>From ${h.d === "Today" ? "today" : h.d === "Yesterday" ? "yesterday" : h.d}, ${h.at}</strong><div class="muted small">${esc(what)}</div></div><button class="btn sm plain" data-act="closePast" data-t="${v}">Close</button><button class="btn sm" data-act="runAgain" data-t="${v}">Run again</button></div>`;
 }
 function scrHistory() {
   const q = S.histQ.toLowerCase(), k = S.histKind;
@@ -2679,6 +2679,7 @@ const ACT = {
     S.tool[h.v] = { input: h.target, status: h.s === "ok" ? "done" : "idle", opt: null };
     if (S.route.v === "tool" && S.route.a === h.v) render(); else go("tool", h.v);
   },
+  closePast: (d) => { S.past = null; if (d.t === "scan") S.scan.status = "idle"; else S.tool[d.t].status = "idle"; render(); },
   runAgain: (d) => { S.past = null; if (d.t === "scan") startScan(); else ACT.runTool({ id: d.t }); },
   stopScan: () => { clearInterval(S.scan.iv); S.scan.status = "idle"; record("scan", "Port scan", S.scan.target, "Stopped by you", "stop"); toast("Scan stopped"); },
   scopeYes: () => { if (S.project === "scratch") { S.scratchOk = true; S.sheet = null; return startScan(); } if (S.scan.target.startsWith("192.168.60.")) { S.labScope = true; S.sheet = null; toast(`Added ${LAB_NET} to Homelab's scope`, "success"); return startScan(); } S.scopeAsked = true; PROJECTS[0].scope = [NET.cidr]; S.sheet = null; toast(`Added ${NET.cidr} to Homelab's scope`, "success"); startScan(); },

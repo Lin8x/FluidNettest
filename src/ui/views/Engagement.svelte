@@ -1,12 +1,16 @@
 <script lang="ts">
   import { app } from "../state.svelte";
   import { session } from "../kept.svelte";
+  import { dayOf, openHistory } from "../history.svelte";
+  import { listRuns } from "../runs.svelte";
+  import RunRow from "../components/RunRow.svelte";
   import { rules, uid } from "../../core/project";
   import { counts, csv, html, markdown } from "../../core/report";
   import { exportText, openProjectFile, saveProjectFile } from "../platform";
   import Icon from "../components/Icon.svelte";
 
   const p = $derived(app.project);
+  const runs = $derived(listRuns(app.projectId));
   const kept = session(app.projectId, "engagement", () => ({
     include: "",
     exclude: "",
@@ -85,8 +89,8 @@
     </div>
   {/each}
 
-  <h2>Recent activity</h2>
-  {#if app.history.length}
-    <table class="list"><tbody>{#each app.history.slice(0, 30) as h (h.id)}<tr><td class="muted" style="white-space:nowrap">{new Date(h.time).toLocaleString()}</td><td>{h.tool}</td><td class="mono">{h.target}</td><td>{#if !h.ok}<span class="badge sev-medium">failed</span> {/if}{h.summary}</td></tr>{/each}</tbody></table>
+  <div class="sec-head"><h2>Recent activity</h2>{#if runs.length}<button class="btn sm plain" onclick={() => openHistory("all")}>See all</button>{/if}</div>
+  {#if runs.length}
+    <div class="card" style="padding:0;overflow:hidden">{#each runs.slice(0, 10) as run (run.id)}<RunRow {run} day={dayOf(run.started)} />{/each}</div>
   {:else}<div class="muted">Nothing run yet.</div>{/if}
 </div>

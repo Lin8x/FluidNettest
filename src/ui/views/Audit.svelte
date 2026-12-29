@@ -1,6 +1,9 @@
 <script lang="ts">
   import { app, type Check } from "../state.svelte";
   import { session } from "../kept.svelte";
+  import { remember } from "../history.svelte";
+  import Past from "../components/Past.svelte";
+  import Earlier from "../components/Earlier.svelte";
   import { connOf, rememberFingerprint } from "../hosts";
   import { isTauri } from "../platform";
   import Checks from "../components/Checks.svelte";
@@ -21,6 +24,12 @@
     server: null as ServerReport | null,
     docker: null as DockerReport | null,
   }));
+  const hist = remember("audit", kept, {
+    inputs: ["kind", "hostId"],
+    empty: { server: null, docker: null },
+    show: (r: ServerReport | DockerReport) => ("containers" in r ? { docker: r } : { server: r }),
+    go: () => go(),
+  });
   for (const k of ["server", "docker"] as const) {
     const handed = app.take(`audit_${k}`);
     if (!handed) continue;
@@ -35,15 +44,16 @@
     const h = app.project.hosts.find((x) => x.id === kept.hostId);
     const kind = kept.kind;
     const project = app.projectId;
+    const log = hist.log(h ? h.name || h.address : "This computer");
     try {
     const target = kept.hostId === "local" ? { via: "local" } : h ? { via: "ssh", ...(await connOf(h)) } : null;
     if (!target) return;
     const targets = h ? [h.address] : [];
     if (kind === "server") {
-      kept.server = await app.run<ServerReport>("audit_server", target, targets, (r) => `Grade ${r.grade}, ${r.checks.filter((c) => !["pass", "info"].includes(c.severity)).length} issues`, project);
+      kept.server = await app.run<ServerReport>("audit_server", target, targets, (r) => `Grade ${r.grade}, ${r.checks.filter((c) => !["pass", "info"].includes(c.severity)).length} issues`, { project, log });
       if (kept.server && h) rememberFingerprint(h, kept.server.fingerprint);
     } else {
-      kept.docker = await app.run<DockerReport>("audit_docker", target, targets, (r) => `${r.containers.length} containers, grade ${r.grade}`, project);
+      kept.docker = await app.run<DockerReport>("audit_docker", target, targets, (r) => `${r.containers.length} containers, grade ${r.grade}`, { project, log });
     }
     } catch (e) {
       app.toast(e instanceof Error ? e.message : String(e), "error");
@@ -71,6 +81,7 @@
   </form>
   {#if !app.project.hosts.length && !canLocal}<div class="empty">Add a host in Hosts first.</div>{/if}
 
+  <Past tool="audit" />
   {#if kept.server}
     <div class="card toolbar-row">
       <span class="grade {kept.server.grade}">{kept.server.grade}</span>
@@ -100,4 +111,5 @@
       </div>
     {/each}
   {/if}
+  <Earlier tool="audit" />
 </div>

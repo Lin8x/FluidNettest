@@ -1,6 +1,8 @@
 <script lang="ts">
   import { app, type Check } from "../state.svelte";
   import { session } from "../kept.svelte";
+  import { remember, safeUrl } from "../history.svelte";
+  import Past from "../components/Past.svelte";
   import Checks from "../components/Checks.svelte";
   import Where from "./Where.svelte";
   interface Review { url: string; final_url: string; status: number; hops: { url: string; status: number }[]; headers: [string, string][]; tech: string[]; score: number; grade: string; checks: Check[] }
@@ -9,6 +11,7 @@
     busy: false,
     r: null as Review | null,
   }));
+  const hist = remember("web", kept, { inputs: ["url"], empty: { r: null }, show: (r: Review) => ({ r }), go: go });
   const handed = app.take("web");
   if (handed) {
     // A target from another screen: the results of the one before it would be misleading.
@@ -17,7 +20,7 @@
   }
   async function go() {
     kept.busy = true;
-    kept.r = await app.run<Review>("http_review", { url: kept.url.trim() }, [kept.url.trim()], (x) => `Grade ${x.grade} (${x.score})`);
+    kept.r = await app.run<Review>("http_review", { url: kept.url.trim() }, [kept.url.trim()], (x) => `Grade ${x.grade} (${x.score})`, { log: hist.log(safeUrl(kept.url), safeUrl(kept.url) === kept.url.trim() ? {} : { url: safeUrl(kept.url), unsaved: "The sign-in details in the address aren't saved. Fill them in to run it again." }) });
     kept.busy = false;
   }
 </script>
@@ -28,6 +31,7 @@
   <button class="btn primary" disabled={kept.busy || !kept.url.trim()}>{#if kept.busy}<span class="spinner"></span>{/if} Review site</button>
   <Where tool="http_review" />
 </form>
+<Past tool="web" />
 {#if kept.r}
   <div class="card toolbar-row">
     <span class="grade {kept.r.grade}">{kept.r.grade}</span>

@@ -1,23 +1,21 @@
 <script lang="ts">
   import { app } from "../state.svelte";
   import { session } from "../kept.svelte";
+  import { remember } from "../history.svelte";
+  import Past from "../components/Past.svelte";
   import { radio } from "../mobile";
   import { runTool } from "../../core/api";
   interface Rec { tnf: number; type: string; kind: string; text: string; lang?: string }
   interface Tag { id: string; techs: string[]; type?: string; size?: number; writable?: boolean; records?: Rec[]; error?: string }
-  const kept = session("", "nfc", () => ({
+  const kept = session(app.projectId, "nfc", () => ({
     waiting: false,
     tags: [] as Tag[],
   }));
+  const hist = remember("nfc", kept, { inputs: [], empty: { tags: [] }, show: (t: Tag) => ({ tags: [t] }), go: () => go(), busy: () => kept.waiting });
   async function go() {
     kept.waiting = true;
-    try {
-      const t = await radio<Tag>("nfc_read");
-      kept.tags = [t, ...kept.tags];
-    } catch (e) {
-      const m = e instanceof Error ? e.message : String(e);
-      if (m !== "Cancelled") app.toast(m, "error");
-    }
+    const t = await app.record(hist.log(), () => radio<Tag>("nfc_read"), (x) => [x.id, x.records?.[0]?.text.slice(0, 80)].filter(Boolean).join(" · "));
+    if (t) kept.tags = [t, ...kept.tags];
     kept.waiting = false;
   }
   function cancel() {
@@ -31,6 +29,7 @@
   {#if kept.waiting}<button class="btn" onclick={cancel}>Cancel</button>{:else}<button class="btn primary" onclick={go}>Read a tag</button>{/if}
 </div>
 {#if kept.waiting}<div class="card note info"><span class="spinner"></span><div>Hold a tag to the back of the phone…</div></div>{/if}
+<Past tool="nfc" />
 {#each kept.tags as t, i (i)}
   <div class="card">
     <dl class="kv">

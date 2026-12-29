@@ -5,6 +5,9 @@
   import { onMount } from "svelte";
   import { app } from "../state.svelte";
   import { session } from "../kept.svelte";
+  import { dayOf, openHistory } from "../history.svelte";
+  import { listRuns } from "../runs.svelte";
+  import RunRow from "../components/RunRow.svelte";
   import { where } from "../../core/api";
   import { sync } from "../../sync/client.svelte";
   import { counts } from "../../core/report";
@@ -20,6 +23,7 @@
   import { discoverState, findDevices, openDevice, scanTarget } from "../netactions.svelte";
 
   const p = $derived(app.project);
+  const runs = $derived(listRuns(app.projectId));
   const engine = $derived(where("network_info"));
   const unavailable = $derived(engine === "none" || engine === "browser");
   const devices = $derived(p.devices ?? []);
@@ -244,15 +248,10 @@
     </button>
   {/if}
 
-  {#if app.history.length}
-    <h2>Recent activity</h2>
+  {#if runs.length}
+    <div class="sec-head"><h2>Recent activity</h2><button class="btn sm plain" onclick={() => openHistory("all")}>See all</button></div>
     <div class="card flush">
-      {#each app.history.slice(0, 5) as h (h.id)}
-        <div class="hist">
-          <span class="muted small">{new Date(h.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
-          <span class="grow"><strong>{h.tool}</strong> <span class="mono small">{h.target}</span><span class="sub muted small">{#if !h.ok}Failed: {/if}{h.summary}</span></span>
-        </div>
-      {/each}
+      {#each runs.slice(0, 4) as run (run.id)}<RunRow {run} day={dayOf(run.started)} />{/each}
     </div>
   {/if}
 </div>
@@ -293,8 +292,6 @@
   .empty-card img { flex: none; margin: -6px; }
   .empty-card { display: flex; gap: 10px; align-items: center; line-height: 1.45; }
   .sevs { display: flex; gap: 4px; flex-wrap: wrap; }
-  .hist { display: flex; gap: 12px; padding: 10px 16px; border-bottom: 0.5px solid var(--separator); align-items: baseline; }
-  .hist .sub { display: block; }
   :global([data-width="compact"]) .scope-link { display: none; }
   .spinner.light { border-color: rgb(255 255 255 / 35%); border-top-color: #fff; }
 </style>

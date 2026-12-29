@@ -68,6 +68,11 @@ The Argon2id settings are this device's (see Backups) and are stored next to eac
 - **Browser:** sealed with a non-extractable WebCrypto key kept in IndexedDB.
 - **iPhone:** stored with iOS data protection (unreadable while the device is locked).
 
+**History** (what each scan and tool run found) is kept in IndexedDB (`fluidnettest-runs`), sealed
+with XChaCha20-Poly1305. Its random 256-bit key is part of the workspace, so it's protected the same
+way as the workspace above, including by the app lock. History is never synced, exported or backed
+up, and it leaves out passwords and sign-in details (`src/ui/runs.svelte.ts`).
+
 Credentials are never synced and never included in reports.
 
 ## Not done yet

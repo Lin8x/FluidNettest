@@ -2,6 +2,7 @@
   import { app, type View } from "../state.svelte";
   import { mod } from "../platform";
   import Icon from "./Icon.svelte";
+  import { openHistory } from "../history.svelte";
   import { TOOLS } from "../nav";
   import { isTemp } from "../state.svelte";
   import { matches } from "../../core/projects";
@@ -21,6 +22,7 @@
     { id: "v-find", title: "Findings", group: "Go to", icon: "warning", run: view("findings") },
     { id: "v-hosts", title: "Saved logins and SSH", group: "Go to", icon: "terminal", run: view("hosts") },
     { id: "v-audit", title: "Audit a server or Docker host", group: "Go to", icon: "server", run: view("audit") },
+    { id: "v-hist", title: "History: earlier scans and tool runs", group: "Go to", icon: "history", run: () => openHistory("all") },
     { id: "v-eng", title: "Scope and report", group: "Go to", icon: "doc", run: view("engagement") },
     { id: "v-set", title: "Settings", group: "Go to", icon: "gear", shortcut: ",", run: view("settings") },
     ...TOOLS.filter((t) => !t.open).map((t) => ({ id: "t-" + t.id, title: t.title, group: "Tool", icon: t.icon, run: view("tools", t.id) })),

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { app } from "../state.svelte";
   import { session } from "../kept.svelte";
+  import { remember } from "../history.svelte";
+  import Past from "../components/Past.svelte";
   import { radio } from "../mobile";
   import { company, tracker, roughDistance, type BtDevice } from "../../core/radio";
   import Where from "./Where.svelte";
@@ -10,13 +12,15 @@
     seconds: 10,
     onlyTrackers: false,
   }));
+  const hist = remember("bt", kept, { inputs: ["seconds"], empty: { list: null }, show: (list: BtDevice[]) => ({ list }), go: go });
   async function go() {
     kept.busy = true;
-    try {
-      kept.list = (await radio<BtDevice[]>("bt_scan", { seconds: kept.seconds })).sort((a, b) => (b.rssi ?? -200) - (a.rssi ?? -200));
-    } catch (e) {
-      app.toast(e instanceof Error ? e.message : String(e), "error");
-    }
+    const list = await app.record(
+      hist.log(),
+      async () => (await radio<BtDevice[]>("bt_scan", { seconds: kept.seconds })).sort((a, b) => (b.rssi ?? -200) - (a.rssi ?? -200)),
+      (l) => `${l.length} device${l.length === 1 ? "" : "s"}${l.some(tracker) ? `, ${l.filter(tracker).length} tracker${l.filter(tracker).length === 1 ? "" : "s"}` : ""}`,
+    );
+    kept.list = list ?? kept.list;
     kept.busy = false;
   }
   const shown = $derived((kept.list ?? []).filter((d) => !kept.onlyTrackers || tracker(d)));
@@ -29,6 +33,7 @@
   <button class="btn primary" onclick={go} disabled={kept.busy}>{#if kept.busy}<span class="spinner"></span>{/if} {kept.busy ? "Scanning…" : "Start scanning"}</button>
   <Where tool="bt_scan" />
 </div>
+<Past tool="bt" />
 {#if kept.list}
   <div class="sec-head"><h2>{kept.list.length} devices{trackers ? ` · ${trackers} tracker${trackers > 1 ? "s" : ""}` : ""}</h2><label class="inline muted small"><input type="checkbox" bind:checked={kept.onlyTrackers} /> Trackers only</label></div>
   <div class="card flush">

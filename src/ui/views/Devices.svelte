@@ -1,19 +1,33 @@
 <script lang="ts">
-  import { app, type Device } from "../state.svelte";
+  import { app, type Device, type Discovery } from "../state.svelte";
   import { session } from "../kept.svelte";
+  import { remember } from "../history.svelte";
+  import { shown as shownRun } from "../runs.svelte";
+  import Past from "../components/Past.svelte";
+  import Earlier from "../components/Earlier.svelte";
   import { uid } from "../../core/project";
   import { exportText } from "../platform";
   import { RISKY } from "../nav";
   import Where from "../tools/Where.svelte";
   import Icon from "../components/Icon.svelte";
   import DeviceAvatar from "../components/DeviceAvatar.svelte";
-  import { discoverState, findDevices, scanTarget } from "../netactions.svelte";
+  import { discoverState, findDevices, scanTarget, sortDevices } from "../netactions.svelte";
 
   const kept = session(app.projectId, "devices", () => ({
     range: app.devices?.range ?? app.net?.cidr ?? "",
     filter: "",
+    old: null as Discovery | null,
   }));
-  const all = $derived(app.devices?.list ?? []);
+  remember("devices", kept, {
+    inputs: ["range"],
+    empty: { old: null },
+    show: (r: { targets: string; scanned: number; devices: Device[] }, run) => ({ old: { range: r.targets, scanned: r.scanned, time: run.started, list: sortDevices(r.devices) } }),
+    go: () => findDevices(kept.range),
+    busy: () => discoverState.busy,
+  });
+  const view = shownRun(app.projectId, "devices");
+  const found = $derived(view.past ? kept.old : app.devices);
+  const all = $derived(found?.list ?? []);
   const shown = $derived(all.filter((d) => !kept.filter || JSON.stringify(d).toLowerCase().includes(kept.filter.toLowerCase())));
 
   function save(d: Device) {
@@ -36,9 +50,10 @@
     <button class="btn primary" disabled={discoverState.busy}>{#if discoverState.busy}<span class="spinner light"></span> Scanning…{:else}Find devices{/if}</button>
     <Where tool="discover" />
   </form>
-  {#if app.devices}
+  <Past tool="devices" />
+  {#if found}
     <div class="toolbar-row">
-      <strong>{all.length} devices</strong><span class="muted">of {app.devices.scanned} addresses in {app.devices.range}</span>
+      <strong>{all.length} devices</strong><span class="muted">of {found.scanned} addresses in {found.range}</span>
       <span class="grow"></span>
       <input class="field" placeholder="Filter" bind:value={kept.filter} aria-label="Filter devices" />
       <button class="btn" onclick={csv}>Export CSV</button>
@@ -65,9 +80,10 @@
       {:else}<div class="empty">No devices match.</div>{/each}
     </section>
     <p class="muted small">MAC addresses come from the system's neighbour table, which Android 10+ and iOS keep private. Run discovery from the desktop app or the Agent to see them.</p>
-  {:else if !discoverState.busy}
+  {:else if !discoverState.busy && !view.past}
     <div class="empty"><img class="art" src="./art/sonar.svg" alt="" width="120" height="120" />Leave the range empty to scan the network this device is on.</div>
   {/if}
+  <Earlier tool="devices" />
 </div>
 
 <style>

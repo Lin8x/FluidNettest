@@ -1,6 +1,8 @@
 <script lang="ts">
   import { app } from "../state.svelte";
   import { session } from "../kept.svelte";
+  import { remember } from "../history.svelte";
+  import Past from "../components/Past.svelte";
   import Where from "./Where.svelte";
   import Icon from "../components/Icon.svelte";
   import { runTool } from "../../core/api";
@@ -21,10 +23,19 @@
     nvd: null as Nvd[] | null,
     nvdBusy: false,
   }));
+  interface Matched { matches: Match[]; rules: number }
+  const hist = remember("cve", kept, {
+    inputs: ["manual", "product", "version"],
+    empty: { matches: null, nvd: null },
+    // A check of versions, or a list from the NVD.
+    show: (r: Matched | Nvd[]) => (Array.isArray(r) ? { nvd: r } : { matches: r.matches, rules: r.rules }),
+    go: (run) => (run.args.nvd ? lookup() : go()),
+    busy: () => kept.busy || kept.nvdBusy,
+  });
   async function go() {
     kept.busy = true;
     const list = [...services, ...kept.manual.split("\n").filter((l) => l.trim()).map((l) => ({ host: "typed", port: 0, banner: l }))];
-    const r = await app.run<{ matches: Match[]; rules: number }>("vuln_match", { services: list }, [], (x) => `${x.matches.length} matches`);
+    const r = await app.run<Matched>("vuln_match", { services: list }, [], (x) => `${x.matches.length} match${x.matches.length === 1 ? "" : "es"}`, { log: hist.log(`${list.length} version${list.length === 1 ? "" : "s"}`) });
     if (r) {
       kept.matches = r.matches;
       kept.rules = r.rules;
@@ -33,11 +44,8 @@
   }
   async function lookup() {
     kept.nvdBusy = true;
-    try {
-      kept.nvd = await runTool<Nvd[]>("vuln_nvd", { product: kept.product, version: kept.version.trim() });
-    } catch (e) {
-      app.toast(e instanceof Error ? e.message : String(e), "error");
-    }
+    const r = await app.record(hist.log(`${kept.product} ${kept.version.trim()}`, { nvd: true }), () => runTool<Nvd[]>("vuln_nvd", { product: kept.product, version: kept.version.trim() }), (x) => `${x.length} in the NVD`);
+    kept.nvd = r ?? kept.nvd;
     kept.nvdBusy = false;
   }
   async function addFindings() {
@@ -53,6 +61,7 @@
   <textarea class="field" rows="3" placeholder="SSH-2.0-OpenSSH_8.2p1 Ubuntu&#10;Server: Apache/2.4.49 (Unix)" bind:value={kept.manual}></textarea>
   <div class="toolbar-row" style="margin-top:8px"><button class="btn primary" onclick={go} disabled={kept.busy || (!services.length && !kept.manual.trim())}>{#if kept.busy}<span class="spinner"></span>{/if} Check versions</button><Where tool="vuln_match" /></div>
 </div>
+<Past tool="cve" />
 {#if kept.matches}
   <div class="sec-head"><h2>{kept.matches.length ? `${kept.matches.length} known vulnerabilities` : "No known vulnerabilities matched"}</h2>{#if kept.matches.length}<button class="btn sm" onclick={addFindings}><Icon name="plus" size={15} /> Add to findings</button>{/if}</div>
   {#if kept.matches.length}

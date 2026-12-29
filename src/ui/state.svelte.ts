@@ -12,6 +12,7 @@ import { seal, open as openSealed, available as vaultAvailable } from "../backup
 import { backups } from "./storage";
 import { logger } from "./log";
 import { forgetSessions } from "./kept.svelte";
+import { addOldRuns, dropRun, endRun, forgetRuns, holdRuns, keepRuns, listRuns, newRunsKey, openRuns, resetShown, startRun, type Log, type RunRecord } from "./runs.svelte";
 
 import type { View } from "./nav";
 export type { View } from "./nav";
@@ -82,6 +83,7 @@ export interface Toast {
   id: number;
   text: string;
   kind: "info" | "success" | "error";
+  action?: { label: string; run: () => void };
 }
 
 export interface Check {
@@ -92,7 +94,8 @@ export interface Check {
   fix?: string;
 }
 
-export interface RunRecord {
+/** A line of the activity log from before History (0.8 and older): no project, no results. */
+interface OldRun {
   id: string;
   tool: string;
   target: string;
@@ -100,13 +103,17 @@ export interface RunRecord {
   ok: boolean;
   summary: string;
 }
+const OLD_TOOLS: Record<string, string> = { ssh_exec: "ssh", ports: "scan", discover: "devices", http_review: "web", traceroute: "trace", default_creds: "defcreds", vuln_match: "cve", leak_test: "leak", audit_server: "audit", audit_docker: "audit", oui: "wol", Capture: "capture" };
 
 interface Workspace {
   format: "fluidnettest-workspace";
   version: 1;
   current: string;
   projects: ProjectFile[];
-  history: RunRecord[];
+  /** Only from older versions, until it has moved to History. */
+  history: OldRun[];
+  /** Opens this device's saved runs (runs.svelte.ts). */
+  runsKey?: string;
 }
 
 const LS_KEY = "fluidnettest.workspace";
@@ -150,7 +157,10 @@ class AppState {
   private scansBy = $state<Record<string, ScanRun[]>>({});
   projects = $state<ProjectFile[]>([]);
   currentId = $state("");
-  history = $state<RunRecord[]>([]);
+  private oldRuns: OldRun[] = [];
+  private runsKey = "";
+  /** Why the last run without a history entry of its own failed. */
+  lastError = "";
   toasts = $state<Toast[]>([]);
   palette = $state(false);
   sheet = $state<string | null>(null);
@@ -208,6 +218,7 @@ class AppState {
     this.scansBy[project] = [run, ...(this.scansBy[project] ?? [])].slice(0, 20);
   }
   private forgetRuns(project: string) {
+    forgetRuns(project);
     delete this.devicesBy[project];
     delete this.scansBy[project];
     forgetSessions(project);
@@ -246,6 +257,7 @@ class AppState {
     if (!(await this.leaveTemp())) return;
     const p = newProject("Quick test", "blank");
     p.view = { id: uid(), temp: true };
+    holdRuns(this.idOf(p));
     this.projects.push(p);
     this.currentId = this.idOf(p);
     this.view = "overview";
@@ -258,7 +270,7 @@ class AppState {
   async leaveTemp(): Promise<boolean> {
     const p = this.projects.find((x) => this.idOf(x) === this.currentId);
     if (!p || !isTemp(p)) return true;
-    const empty = !p.devices?.length && !p.findings.length && !p.hosts.length && !p.notes.length && !p.scope?.include.length;
+    const empty = !p.devices?.length && !p.findings.length && !p.hosts.length && !p.notes.length && !p.scope?.include.length && !listRuns(this.idOf(p)).length;
     if (!empty) {
       const keep = await this.confirm("Keep this quick test?", "It isn't saved yet. Keep it as a project to come back to it, or discard what you found.", "Keep as project", "Discard");
       if (keep) {
@@ -266,6 +278,7 @@ class AppState {
         if (name === null) return false;
         p.name = name.trim() || "Quick test";
         p.view = { id: this.idOf(p) };
+        keepRuns(this.idOf(p));
         this.touch();
         this.toast(`Saved ${p.name}`, "success");
         return true;
@@ -285,6 +298,7 @@ class AppState {
     if (name === null) return;
     p.name = name.trim() || "Quick test";
     p.view = { id: this.idOf(p) };
+    keepRuns(this.idOf(p));
     this.touch();
     this.toast(`Saved ${p.name}`, "success");
   }
@@ -338,13 +352,14 @@ class AppState {
     const h = this.handoff;
     if (h?.tool !== tool) return "";
     this.handoff = null;
+    resetShown(this.projectId, OLD_TOOLS[tool] ?? tool);
     return h.target;
   }
 
-  toast(text: string, kind: Toast["kind"] = "info") {
+  toast(text: string, kind: Toast["kind"] = "info", action?: Toast["action"]) {
     const id = ++toastId;
-    this.toasts = [...this.toasts, { id, text, kind }];
-    setTimeout(() => (this.toasts = this.toasts.filter((t) => t.id !== id)), kind === "error" ? 7000 : 3500);
+    this.toasts = [...this.toasts, { id, text, kind, action }];
+    setTimeout(() => (this.toasts = this.toasts.filter((t) => t.id !== id)), kind === "error" || action ? 7000 : 3500);
   }
 
   confirm(title: string, text: string, ok = "Continue", cancel?: string, danger = false): Promise<boolean> {
@@ -373,6 +388,8 @@ class AppState {
 
   async load() {
     if (lockUi.locked) return; // the lock screen calls load() again once unlocked
+    let known: string[] | null = null;
+    let failed = false;
     try {
       let text: string | null = null;
       if (isTauri) {
@@ -387,15 +404,44 @@ class AppState {
         const w = JSON.parse(text) as Workspace;
         const projects = this.ensureIds((w.projects ?? []).map(validateProject));
         this.projects = projects;
-        this.history = w.history ?? [];
+        this.oldRuns = w.history ?? [];
+        this.runsKey = w.runsKey ?? "";
+        known = projects.map((p) => this.idOf(p));
         this.currentId = w.current;
       }
     } catch (e) {
+      failed = true;
       logger.error("workspace load failed", { message: String(e) });
       this.toast(`Your workspace couldn't be opened: ${e instanceof Error ? e.message : e}`, "error");
     }
     if (!this.projects.some((p) => this.idOf(p) === this.currentId)) this.currentId = this.projects[0] ? this.idOf(this.projects[0]) : "";
     this.loaded = true;
+    // Without its workspace the saved history can't be opened, and saving now would replace both.
+    if (failed) return;
+    if (!this.runsKey) {
+      this.runsKey = newRunsKey();
+      void this.save();
+    }
+    void openRuns(this.runsKey, known).then(() => this.moveOldRuns());
+  }
+
+  /** Moves the old activity log to History: to the only project, or the one with it in scope. */
+  private async moveOldRuns() {
+    if (!this.oldRuns.length) return;
+    const saved = this.projects.filter((p) => !isTemp(p));
+    const homeOf = (r: OldRun) => (saved.length === 1 ? saved[0] : saved.find((p) => p.scope?.include.length && r.target && inScope(p.scope, r.target.split(/[,…]/)[0].trim())));
+    const list = this.oldRuns.flatMap((r): RunRecord[] => {
+      const p = homeOf(r);
+      const tool = OLD_TOOLS[r.tool] ?? (r.tool.startsWith("intel_") ? "intel" : r.tool);
+      return p && tool !== "local_networks" ? [{ id: r.id, project: this.idOf(p), tool, target: r.target, args: {}, started: r.time, ended: r.time, status: r.ok ? "ok" : "fail", summary: r.summary }] : [];
+    });
+    try {
+      await addOldRuns(list);
+      this.oldRuns = [];
+      await this.save();
+    } catch (e) {
+      logger.error("old activity not moved", { message: String(e) }); // tried again next time
+    }
   }
 
   /** Saves soon (edits come in bursts). */
@@ -408,7 +454,7 @@ class AppState {
 
   async save() {
     if (!this.loaded || lockUi.locked) return; // stays dirty and saves after unlocking
-    const w: Workspace = { format: "fluidnettest-workspace", version: 1, current: this.currentId, projects: ($state.snapshot(this.projects) as ProjectFile[]).filter((p) => !isTemp(p)), history: this.history.slice(0, 300) };
+    const w: Workspace = { format: "fluidnettest-workspace", version: 1, current: this.currentId, projects: ($state.snapshot(this.projects) as ProjectFile[]).filter((p) => !isTemp(p)), history: this.oldRuns, runsKey: this.runsKey };
     let text = JSON.stringify(w);
     try {
       text = appLock.seal(text);
@@ -501,7 +547,7 @@ class AppState {
   async deleteEngagement(id: string) {
     const p = this.projects.find((x) => this.idOf(x) === id);
     if (!p) return;
-    if (!(await this.confirm(`Delete ${p.name}?`, `Its devices, logins, findings and notes are removed from this device. A backup is kept in Settings > Backups.`, "Delete", undefined, true))) return;
+    if (!(await this.confirm(`Delete ${p.name}?`, `Its devices, logins, findings, notes and history are removed from this device. A backup of all but the history is kept in Settings > Backups.`, "Delete", undefined, true))) return;
     await backups.save(id, p.name, JSON.stringify($state.snapshot(p)), "Before deleting");
     this.forgetRuns(id);
     this.projects = this.projects.filter((x) => x !== p);
@@ -515,13 +561,12 @@ class AppState {
   // ------------------------------------------------------------ running tools
 
   /**
-   * Runs a tool. Active tools (that send traffic to other machines) are checked against the open
-   * engagement's scope, and anything outside it needs an explicit confirmation. A run that goes on
-   * after its screen is gone passes the `project` it was started in.
+   * Whether an active tool (one that sends traffic to other machines) may run: targets outside the
+   * project's scope need an explicit yes.
    */
-  async run<T>(tool: string, args: Record<string, unknown>, targets: string[], summary: (r: T) => string = () => "Done", project = this.projectId): Promise<T | null> {
+  async allow(tool: string, targets: string[], project = this.projectId): Promise<boolean> {
     const home = project === this.projectId ? this.project : this.projects.find((p) => this.idOf(p) === project);
-    if (!home) return null; // deleted while it ran
+    if (!home) return false; // deleted while it ran
     if (ACTIVE_TOOLS.has(tool) && targets.length) {
       const scope = home.scope;
       const outside = targets.filter((t) => !inScope(scope, t));
@@ -540,7 +585,7 @@ class AppState {
               `${list} ${outside.length === 1 ? "isn't" : "aren't"} in the scope of "${home.name}". Only test networks and systems you own or have written permission to test.`,
               "I'm authorized, run it",
             );
-        if (!ok) return null;
+        if (!ok) return false;
         if (empty && outside.length <= 20) {
           // A target on this device's own network adds the whole network.
           const own = this.net?.cidr;
@@ -550,19 +595,42 @@ class AppState {
         }
       }
     }
-    const rec: RunRecord = { id: uid(), tool, target: targets.slice(0, 3).join(", ") + (targets.length > 3 ? "…" : ""), time: Date.now(), ok: false, summary: "" };
+    return true;
+  }
+
+  /**
+   * Runs a tool, after the scope check. With `log` it's listed in the project's History with its
+   * results; without, it's a step of something bigger. A run that goes on after its screen is gone
+   * passes the `project` it was started in.
+   */
+  async run<T>(tool: string, args: Record<string, unknown>, targets: string[], summary: (r: T) => string = () => "Done", opts: { project?: string; log?: Log; save?: (r: T) => unknown } = {}): Promise<T | null> {
+    const project = opts.project ?? this.projectId;
+    if (!(await this.allow(tool, targets, project))) return null;
+    if (opts.log) return this.record<T>(opts.log, () => runTool<T>(tool, args), summary, { project, save: opts.save });
     try {
-      const r = await runTool<T>(tool, args);
-      rec.ok = true;
-      rec.summary = summary(r);
+      return await runTool<T>(tool, args);
+    } catch (e) {
+      this.lastError = e instanceof Error ? e.message : String(e);
+      this.toast(this.lastError, "error");
+      return null;
+    }
+  }
+
+  /**
+   * Does some work as one run in the project's History. `save` picks what is kept of the result.
+   * Null when it failed (history.svelte.ts says why) or you cancelled it.
+   */
+  async record<T>(log: Log, work: () => Promise<T>, summary: (r: T) => string = () => "Done", opts: { project?: string; save?: (r: T) => unknown } = {}): Promise<T | null> {
+    const id = startRun(opts.project ?? this.projectId, log);
+    try {
+      const r = await work();
+      endRun(id, "ok", summary(r), opts.save ? opts.save(r) : r);
       return r;
     } catch (e) {
-      rec.summary = e instanceof Error ? e.message : String(e);
-      this.toast(rec.summary, "error");
+      const m = e instanceof Error ? e.message : String(e);
+      if (m === "Cancelled") dropRun(id);
+      else endRun(id, "fail", m);
       return null;
-    } finally {
-      this.history = [rec, ...this.history].slice(0, 300);
-      this.touch();
     }
   }
 

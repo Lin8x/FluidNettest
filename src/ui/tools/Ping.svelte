@@ -1,6 +1,8 @@
 <script lang="ts">
   import { app } from "../state.svelte";
   import { session } from "../kept.svelte";
+  import { remember } from "../history.svelte";
+  import Past from "../components/Past.svelte";
   import Where from "./Where.svelte";
   interface Ping { host: string; ip: string; port: number; times: (number | null)[]; sent: number; received: number; min: number | null; avg: number | null; max: number | null }
   const kept = session(app.projectId, "ping", () => ({
@@ -10,6 +12,7 @@
     busy: false,
     r: null as Ping | null,
   }));
+  const hist = remember("ping", kept, { inputs: ["host", "port", "count"], empty: { r: null }, show: (r: Ping) => ({ r }), go: go });
   const handed = app.take("ping");
   if (handed) {
     // A target from another screen: the results of the one before it would be misleading.
@@ -18,7 +21,7 @@
   }
   async function go() {
     kept.busy = true;
-    kept.r = await app.run<Ping>("ping", { host: kept.host.trim(), port: kept.port, count: kept.count }, [kept.host.trim()], (x) => `${x.received}/${x.sent} replies, avg ${x.avg ?? "-"} ms`);
+    kept.r = await app.run<Ping>("ping", { host: kept.host.trim(), port: kept.port, count: kept.count }, [kept.host.trim()], (x) => `${x.received}/${x.sent} replies, avg ${x.avg ?? "-"} ms`, { log: hist.log(`${kept.host.trim()}:${kept.port}`) });
     kept.busy = false;
   }
 </script>
@@ -31,6 +34,7 @@
   <button class="btn primary" disabled={kept.busy || !kept.host.trim()}>{#if kept.busy}<span class="spinner"></span>{/if} Ping</button>
   <Where tool="ping" />
 </form>
+<Past tool="ping" />
 {#if kept.r}
   <div class="card">
     <dl class="kv">

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { app } from "../state.svelte";
   import { session } from "../kept.svelte";
+  import { remember } from "../history.svelte";
+  import Past from "../components/Past.svelte";
   import { hasAgent, speedTest, type SpeedResult } from "../../core/speed";
   import Icon from "../components/Icon.svelte";
   const kept = session(app.projectId, "speed", () => ({
@@ -8,19 +10,14 @@
     phase: "" as "" | "ping" | "down" | "up",
     live: 0,
     r: null as SpeedResult | null,
-    past: [] as SpeedResult[],
   }));
+  const hist = remember("speed", kept, { inputs: [], empty: { r: null }, show: (r: SpeedResult) => ({ r }), go: () => go() });
   const cellular = typeof navigator !== "undefined" && (navigator as Navigator & { connection?: { type?: string } }).connection?.type === "cellular";
   async function go() {
     if (cellular && !(await app.confirm("Use mobile data?", "A speed test moves about 50 to 200 MB.", "Run it"))) return;
     kept.busy = true;
     kept.r = null;
-    try {
-      kept.r = await speedTest({ onPhase: (p, m) => { kept.phase = p; kept.live = m ?? 0; } });
-      kept.past = [kept.r, ...kept.past].slice(0, 10);
-    } catch (e) {
-      app.toast(e instanceof Error ? e.message : String(e), "error");
-    }
+    kept.r = await app.record(hist.log(), () => speedTest({ onPhase: (p, m) => { kept.phase = p; kept.live = m ?? 0; } }), (x) => `↓ ${f(x.down)} · ↑ ${f(x.up)} Mbit/s · ${Math.round(x.ping)} ms`);
     kept.busy = false;
     kept.phase = "";
   }
@@ -35,17 +32,14 @@
   {#if kept.busy}
     <div class="card gauge"><span class="muted">{kept.phase === "ping" ? "Latency" : kept.phase === "down" ? "Download" : "Upload"}</span><strong>{kept.phase === "ping" ? "…" : f(kept.live)}</strong><span class="muted">{kept.phase === "ping" ? "" : "Mbit/s"}</span></div>
   {/if}
-  {#if kept.r}
+  <Past tool="speed" />
+{#if kept.r}
     <div class="tiles">
       <div class="card tile"><span class="muted small">Download</span><strong>{f(kept.r.down)}</strong><span class="muted small">Mbit/s</span></div>
       <div class="card tile"><span class="muted small">Upload</span><strong>{f(kept.r.up)}</strong><span class="muted small">Mbit/s</span></div>
       <div class="card tile"><span class="muted small">Latency</span><strong>{Math.round(kept.r.ping)}</strong><span class="muted small">ms · jitter {Math.round(kept.r.jitter)}</span></div>
       <div class="card tile"><span class="muted small">Loss</span><strong>{Math.round(kept.r.loss * 100)}</strong><span class="muted small">%</span></div>
     </div>
-  {/if}
-  {#if kept.past.length > 1}
-    <h2>Earlier</h2>
-    <div class="card flush">{#each kept.past.slice(1) as p (p.time)}<div class="list-row"><span class="grow">{new Date(p.time).toLocaleTimeString()}</span><span class="mono small">↓ {f(p.down)} · ↑ {f(p.up)} Mbit/s · {Math.round(p.ping)} ms</span></div>{/each}</div>
   {/if}
 {/if}
 
@@ -55,6 +49,5 @@
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
   .tile { display: flex; flex-direction: column; gap: 2px; }
   .tile strong { font-size: 30px; font-variant-numeric: tabular-nums; }
-  .flush { padding: 0; }
   .link { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; cursor: pointer; }
 </style>

@@ -266,7 +266,7 @@
       </div>
       {#if intel.run?.project === app.projectId}
         <div class="card flush">
-          <div class="runhead"><div><strong>{intel.run.title}</strong><div class="muted small">{intel.run.done ? `Done · ${intel.run.steps.filter((s) => s.state === "done").length} ran, ${intel.run.steps.filter((s) => s.state === "skip").length} skipped by scope or rules, ${intel.run.steps.filter((s) => s.state === "fail").length} failed` : "Running…"}</div></div>{#if intel.run.done}<button class="btn sm" onclick={() => (intel.sub = "graph")}>See in graph</button>{:else}<span class="spinner"></span>{/if}</div>
+          <div class="runhead"><div><strong>{intel.run.title}</strong><div class="muted small">{intel.run.done ? `${intel.run.from ? `From ${new Date(intel.run.from).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}` : "Done"} · ${intel.run.steps.filter((s) => s.state === "done").length} ran, ${intel.run.steps.filter((s) => s.state === "skip").length} skipped by scope or rules, ${intel.run.steps.filter((s) => s.state === "fail").length} failed` : "Running…"}</div></div>{#if intel.run.done}<button class="btn sm" onclick={() => (intel.sub = "graph")}>See in graph</button>{:else}<span class="spinner"></span>{/if}</div>
           {#each intel.run.steps as s (s.id)}
             <div class="step {s.state}"><Icon name={s.state === "done" ? "check" : s.state === "skip" ? "ban" : s.state === "fail" ? "warning" : "clock"} size={16} /><span><strong>{s.text}</strong><br /><span class="muted small">{s.note}</span></span></div>
           {/each}

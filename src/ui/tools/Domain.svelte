@@ -1,6 +1,8 @@
 <script lang="ts">
   import { app, type Check } from "../state.svelte";
   import { session } from "../kept.svelte";
+  import { remember } from "../history.svelte";
+  import Past from "../components/Past.svelte";
   import Checks from "../components/Checks.svelte";
   import Where from "./Where.svelte";
   interface Report { domain: string; mx: string[]; ns: string[]; spf: string | null; dmarc: string | null; dkim: string[]; mta_sts: string | null; tls_rpt: string | null; caa: string[]; dnssec: boolean; checks: Check[] }
@@ -9,9 +11,10 @@
     busy: false,
     r: null as Report | null,
   }));
+  const hist = remember("domain", kept, { inputs: ["domain"], empty: { r: null }, show: (r: Report) => ({ r }), go: go });
   async function go() {
     kept.busy = true;
-    kept.r = await app.run<Report>("domain", { domain: kept.domain.trim() }, [], (x) => `${x.checks.filter((c) => !["pass", "info"].includes(c.severity)).length} issues`);
+    kept.r = await app.run<Report>("domain", { domain: kept.domain.trim() }, [], (x) => `${x.checks.filter((c) => !["pass", "info"].includes(c.severity)).length} issues`, { log: hist.log(kept.domain.trim()) });
     kept.busy = false;
   }
 </script>
@@ -22,6 +25,7 @@
   <button class="btn primary" disabled={kept.busy || !kept.domain.trim()}>{#if kept.busy}<span class="spinner"></span>{/if} Check domain</button>
   <Where tool="domain" />
 </form>
+<Past tool="domain" />
 {#if kept.r}
   <div class="card">
     <dl class="kv">

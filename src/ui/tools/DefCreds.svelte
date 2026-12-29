@@ -1,9 +1,12 @@
 <script lang="ts">
   import { app } from "../state.svelte";
   import { session } from "../kept.svelte";
+  import { remember } from "../history.svelte";
+  import Past from "../components/Past.svelte";
   import Where from "./Where.svelte";
   import Icon from "../components/Icon.svelte";
-  interface Hit { target: string; service: string; user: string; password: string }
+  /** `password` is left out of saved runs. */
+  interface Hit { target: string; service: string; user: string; password?: string }
   interface Report { hits: Hit[]; safe: string[]; skipped: string[] }
   const devices = $derived((app.project.devices ?? []).filter((d) => d.ports?.some((p) => [22, 80, 443, 8080, 8443].includes(p))));
   const kept = session(app.projectId, "defcreds", () => ({
@@ -12,6 +15,7 @@
     r: null as Report | null,
     reveal: false,
   }));
+  const hist = remember("defcreds", kept, { inputs: ["targets"], empty: { r: null, reveal: false }, show: (r: Report) => ({ r }), go: go });
   const handed = app.take("defcreds");
   if (handed) {
     // A target from another screen: the results of the one before it would be misleading.
@@ -24,7 +28,11 @@
   async function go() {
     const list = kept.targets.split(/[\s,]+/).filter(Boolean);
     kept.busy = true;
-    kept.r = await app.run<Report>("default_creds", { targets: list }, list, (x) => (x.hits.length ? `${x.hits.length} factory logins work` : "No factory logins work"));
+    const log = hist.log(list.slice(0, 3).join(", ") + (list.length > 3 ? "…" : ""));
+    kept.r = await app.run<Report>("default_creds", { targets: list }, list, (x) => (x.hits.length ? `${x.hits.length} factory login${x.hits.length === 1 ? " works" : "s work"}` : "No factory logins work"), {
+      log,
+      save: (x) => ({ ...x, hits: x.hits.map(({ password: _, ...h }) => h) }),
+    });
     kept.busy = false;
   }
   async function addFindings() {
@@ -47,11 +55,12 @@
   <button class="btn primary" disabled={kept.busy || !kept.targets.trim()}>{#if kept.busy}<span class="spinner"></span>{/if} Check</button>
   <Where tool="default_creds" />
 </form>
+<Past tool="defcreds" />
 {#if kept.r}
   {#if kept.r.hits.length}
     <div class="sec-head"><h2>{kept.r.hits.length} still on a factory login</h2><span class="inline"><button class="btn sm" onclick={() => (kept.reveal = !kept.reveal)}><Icon name="eye" size={15} /> {kept.reveal ? "Hide" : "Show"} passwords</button><button class="btn sm" onclick={addFindings}><Icon name="plus" size={15} /> Add to findings</button></span></div>
     <div class="card flush">
-      {#each kept.r.hits as h (h.target + h.service)}<div class="list-row"><span class="badge sev-high">high</span><span class="grow"><strong class="mono">{h.target}</strong> <span class="muted small">{h.service}</span></span><span class="mono small">{h.user} / {kept.reveal ? h.password || "(empty)" : "••••"}</span></div>{/each}
+      {#each kept.r.hits as h (h.target + h.service)}<div class="list-row"><span class="badge sev-high">high</span><span class="grow"><strong class="mono">{h.target}</strong> <span class="muted small">{h.service}</span></span><span class="mono small">{h.user} / {h.password === undefined ? "not saved" : kept.reveal ? h.password || "(empty)" : "••••"}</span></div>{/each}
     </div>
   {:else}
     <div class="card note info"><div><strong>No factory logins worked.</strong></div></div>

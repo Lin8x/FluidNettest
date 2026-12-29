@@ -30,7 +30,9 @@
   import Findings from "./views/Findings.svelte";
   import Intel from "./views/Intel.svelte";
   import Engagement from "./views/Engagement.svelte";
+  import History from "./views/History.svelte";
   import Settings from "./views/Settings.svelte";
+  import { busyIn } from "./history.svelte";
   import { t } from "../i18n";
   import { PARENT, SECTION_OF, TABS, TITLES, inProject, toolById } from "./nav";
   import { isTemp } from "./state.svelte";
@@ -265,6 +267,7 @@
               <Icon name={tab.icon} size={17} />
               <span>{tab.label}</span>
               {#if tab.section === "findings" && openCount}<span class="count">{openCount}</span>{/if}
+              {#if busyIn(app.projectId, tab.section)}<span class="run-dot" role="img" aria-label="Running"></span>{/if}
             </button>
           {/each}
         </div>
@@ -312,6 +315,7 @@
       {:else if app.view === "findings"}<Findings />
       {:else if app.view === "intel"}<Intel />
       {:else if app.view === "engagement"}<Engagement />
+      {:else if app.view === "history"}<History />
       {:else}<Settings />{/if}
       {#snippet failed(error, reset)}
         <div class="page"><div class="card note warn">
@@ -328,7 +332,7 @@
     <nav class="tabbar" aria-label="Project tabs">
       {#each TABS as tab (tab.section)}
         <button class="tab" class:on={section === tab.section} aria-current={section === tab.section ? "page" : undefined} onclick={() => go(tab.view)}>
-          <span class="tab-icon"><Icon name={tab.icon} size={24} stroke={section === tab.section ? 2.1 : 1.7} />{#if tab.section === "findings" && openCount}<span class="dot-count">{openCount}</span>{/if}</span>
+          <span class="tab-icon"><Icon name={tab.icon} size={24} stroke={section === tab.section ? 2.1 : 1.7} />{#if tab.section === "findings" && openCount}<span class="dot-count">{openCount}</span>{/if}{#if busyIn(app.projectId, tab.section)}<span class="run-dot" role="img" aria-label="Running"></span>{/if}</span>
           <span>{tab.label}</span>
         </button>
       {/each}
@@ -468,6 +472,36 @@
     border-radius: 99px;
     background: var(--accent);
     color: white;
+  }
+  /* Something in this tab is running. */
+  .run-dot {
+    width: 9px;
+    height: 9px;
+    flex: none;
+    margin-left: auto;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: run-pulse 1.4s ease-in-out infinite;
+  }
+  .tab .run-dot {
+    position: absolute;
+    top: -2px;
+    right: -8px;
+  }
+  :global([data-nav="rail"]) .nav-item .run-dot {
+    position: absolute;
+    top: 6px;
+    right: 14px;
+  }
+  @keyframes run-pulse {
+    50% {
+      opacity: 0.4;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .run-dot {
+      animation: none;
+    }
   }
   .foot {
     display: flex;
@@ -640,7 +674,7 @@
   :global([data-nav="bottom"]) .tabbar {
     display: grid;
     flex: none;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     padding: 4px 2px calc(4px + env(safe-area-inset-bottom));
     border-top: 0.5px solid var(--separator);
     background: var(--surface-solid);

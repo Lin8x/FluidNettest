@@ -55,7 +55,8 @@
     kept.busy = true;
     const project = app.projectId;
     try {
-      const r = await app.run<{ result: { stdout: string; stderr: string; code: number | null }; fingerprint: string }>("ssh_exec", { conn: await connOf(h), command: kept.command }, [h.address], (x) => `exit ${x.result.code}`, project);
+      // Commands and their output can hold passwords, so History keeps only where one ran and how it ended.
+      const r = await app.run<{ result: { stdout: string; stderr: string; code: number | null }; fingerprint: string }>("ssh_exec", { conn: await connOf(h), command: kept.command }, [h.address], (x) => `exit ${x.result.code}`, { project, log: { tool: "ssh", target: h.name || h.address }, save: () => null });
       if (r) {
         rememberFingerprint(h, r.fingerprint);
         kept.output = r.result.stdout + (r.result.stderr ? `\n${r.result.stderr}` : "") + `\n[exit ${r.result.code ?? "?"}]`;

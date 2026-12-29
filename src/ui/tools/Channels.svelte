@@ -1,6 +1,8 @@
 <script lang="ts">
   import { app } from "../state.svelte";
   import { session } from "../kept.svelte";
+  import { remember } from "../history.svelte";
+  import Past from "../components/Past.svelte";
   import { radio } from "../mobile";
   import { bestChannel, channelLoad, type ChanNet } from "../../core/radio";
   import Where from "./Where.svelte";
@@ -9,14 +11,12 @@
     nets: null as ChanNet[] | null,
     band: "2.4",
   }));
+  const fill = (nets: ChanNet[]) => ({ nets, band: nets.some((n) => n.band === kept.band) ? kept.band : (nets.find((n) => n.connected)?.band ?? nets[0]?.band ?? kept.band) });
+  const hist = remember("chan", kept, { inputs: [], empty: { nets: null }, show: (nets: ChanNet[]) => fill(nets), go: go });
   async function go() {
     kept.busy = true;
-    try {
-      kept.nets = await radio<ChanNet[]>("wifi_scan");
-      if (!kept.nets.some((n) => n.band === kept.band)) kept.band = kept.nets.find((n) => n.connected)?.band ?? kept.nets[0]?.band ?? kept.band;
-    } catch (e) {
-      app.toast(e instanceof Error ? e.message : String(e), "error");
-    }
+    const nets = await app.record(hist.log(), () => radio<ChanNet[]>("wifi_scan"), (l) => `${l.length} network${l.length === 1 ? "" : "s"}`);
+    if (nets) Object.assign(kept, fill(nets));
     kept.busy = false;
   }
   const loads = $derived(kept.nets ? channelLoad(kept.nets, kept.band) : []);
@@ -37,6 +37,7 @@
   <button class="btn primary" onclick={go} disabled={kept.busy}>{#if kept.busy}<span class="spinner"></span>{/if} Scan channels</button>
   <Where tool="wifi_scan" />
 </div>
+<Past tool="chan" />
 {#if kept.nets}
   {#each advice as a (a.m.bssid + a.m.channel)}
     <div class="card note" class:warn={a.best && a.here - a.best.load >= 20} class:info={!a.best || a.here - a.best.load < 20}>

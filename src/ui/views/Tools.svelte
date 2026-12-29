@@ -4,6 +4,8 @@
   import { TOOLS, TOOL_GROUPS, toolById, type ToolInfo } from "../nav";
   import { currentPlatform } from "../mobile";
   import { sync } from "../../sync/client.svelte";
+  import { openHistory } from "../history.svelte";
+  import Earlier from "../components/Earlier.svelte";
   import Icon from "../components/Icon.svelte";
   import Tile from "../components/Tile.svelte";
   import { TOOL_COLOR } from "../icons";
@@ -79,9 +81,10 @@
       {:else if open.id === "chan"}<Channels />
       {:else if open.id === "ruler"}<Ruler />
       {:else}<Wol />{/if}
+      <Earlier tool={open.id} />
     {/key}
   {:else}
-    <h1>Tools</h1>
+    <div class="toolbar-row"><h1 class="grow">Tools</h1><button class="btn sm" onclick={() => openHistory("tools")}><Icon name="history" size={15} /> History</button></div>
     <label class="search">
       <Icon name="search" size={16} />
       <input placeholder="Search tools" bind:value={kept.q} aria-label="Search tools" autocomplete="off" />
