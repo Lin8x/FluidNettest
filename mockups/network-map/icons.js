@@ -1,5 +1,6 @@
 // Icon paths copied from src/ui/components/Icon.svelte.
 const ICONS = {
+  expand: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
   graph: "M6 6.5a2 2 0 1 1 0 .1zM18 5a2 2 0 1 1 0 .1zM12 13a2.5 2.5 0 1 1 0 .1zM5.5 19a2 2 0 1 1 0 .1zM18.5 18.5a2 2 0 1 1 0 .1zM7.5 7.5l3 4M16.5 6.5l-3 5M10 14.5l-3 3.2M14 14.5l3 2.8",
   org: "M4 20.5V8l8-4.5L20 8v12.5M4 20.5h16M9 20.5v-5h6v5M8 10h.2M12 10h.2M16 10h.2",
   person: "M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4.5 20.5c1-3.6 4-5.5 7.5-5.5s6.5 1.9 7.5 5.5",
