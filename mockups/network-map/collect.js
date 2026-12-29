@@ -112,6 +112,9 @@ function ownerOptions(cur) {
   return group("Company", (n) => layerOf(n) === "company") + group("People", (n) => n.kind === "person") + group("Devices", (n) => layerOf(n) === "net" && n.id !== "inet") + group("Websites and technology", (n) => layerOf(n) === "web") + `<optgroup label="Other">${o("+other", "Someone or something else…")}${o("", "Not sure yet")}</optgroup>`;
 }
 const PLATFORMS = ["Facebook", "Instagram", "LinkedIn", "X", "TikTok", "YouTube", "Reddit", "GitHub", "Review site", "Other"];
+/** Made-up files that Add photos or files picks, one per tap: [name, icon, type and size]. */
+const ATTACH = [["profile-screenshot.png", "image", "Photo · 412 KB"], ["front-desk.mp4", "play", "Video · 8.2 MB"], ["supplier-contract.pdf", "doc", "Document · 96 KB"], ["voicemail.m4a", "play", "Sound · 310 KB"]];
+const fileRow = (x, end = "") => `<div class="list-row"><span class="ticon sm">${ic(x[1])}</span><span class="txt"><strong>${x[0]}</strong><span class="sub">${x[2]}</span></span>${end}</div>`;
 function collectSheet(s, wrap) {
   if (s.k === "rules") return wrap("What you're allowed to look for", `<div class="card flush inner">${CATS.map(([id, l, d]) => `<label class="opt"><span class="txt"><strong>${l}</strong><span class="sub">${d}</span></span><input class="switch" type="checkbox" data-cat="${id}" id="cat-${id}" ${S.cats[id] ? "checked" : ""}></label>`).join("")}</div>
     ${S.cats.staffPersonal ? `<h3>Who agreed in writing?</h3><div class="card flush inner">${covered().map((n) => `<label class="opt"><span class="txt"><strong>${esc(n.name)}</strong></span><input class="switch" type="checkbox" data-consent="${n.id}" id="con-${n.id}" ${S.consent.includes(n.id) ? "checked" : ""}></label>`).join("")}</div>` : ""}
@@ -124,6 +127,9 @@ function collectSheet(s, wrap) {
     <label class="lbl" for="f-of">Belongs to</label><select class="field" id="f-of" data-f="of">${ownerOptions(f.of)}</select>
     ${f.of === "+other" ? `<label class="lbl" for="f-other">Who or what is it?</label><input class="field" id="f-other" data-f="other" value="${esc(f.other || "")}" placeholder="A supplier, a former employee, a project…">` : ""}
     ${isAcc && who ? `<label class="opt"><span class="txt"><strong>It's their personal account</strong><span class="sub">Not used for work</span></span><input class="switch" type="checkbox" data-f="personal" id="f-personal" ${f.personal ? "checked" : ""}></label>` : ""}
+    <span class="lbl">Files (optional)</span>${f.files.length ? `<div class="card flush inner">${f.files.map((x, i) => fileRow(x, `<button class="icon-btn" aria-label="Remove ${x[0]}" data-act="dropFile" data-v="${i}">${ic("close")}</button>`)).join("")}</div>` : ""}
+    <button class="btn" data-act="addFile" ${f.files.length === ATTACH.length ? "disabled" : ""}>${ic("plus")} Add photos or files</button><span class="muted small">Photos, screenshots, video, sound, emails, documents or any other file.</span>
+    <label class="lbl" for="f-note">Notes (optional)</label><textarea class="field" id="f-note" data-f="note" placeholder="Where you found it, and why it matters">${esc(f.note)}</textarea>
     ${s.err ? `<div class="card note err">${ic("warning")}<div class="grow">${s.err}</div></div>` : ""}
     <div class="actions"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" data-act="saveIt">Save</button></div>`);
 }
@@ -159,7 +165,7 @@ function refused(f) {
 }
 function storeFound(f) {
   const id = "s" + Date.now(), extra = f.of === "+other" ? { id: "o" + id, kind: "other", name: f.other.trim(), from: [["you", "Just now", []]] } : null, who = extra || node(f.of);
-  const n = { id, kind: f.kind, name: f.name.trim(), sub: f.kind === "account" ? f.sub : "", how: "sure", own: true, from: [["you", "Just now", f.url ? [["Address", f.url]] : []]] };
+  const n = { id, kind: f.kind, name: f.name.trim(), sub: f.kind === "account" ? f.sub : "", how: "sure", own: true, files: f.files || [], from: [["you", "Just now", [...(f.url ? [["Address", f.url]] : []), ...(f.note?.trim() ? [["Notes", f.note.trim()]] : [])]]] };
   change(() => { if (extra) D.nodes.push(extra); D.nodes.push(n); if (who) D.links.push({ id: "k" + id, a: who.id, b: id, label: f.kind === "account" ? (f.personal ? "Personal account" : who.kind === "person" ? "Work profile" : who.kind === "org" ? "Company page" : "Account of") : "Connected", how: "sure", own: true }); if (!arr()) S.view = null; });
   S.log.unshift(["Just now", `Saved by you: ${n.name}`, KINDS[f.kind][0], true]);
   return id;
@@ -195,7 +201,9 @@ const COLLECT_ACT = {
   more() { S.more = !S.more; render(); },
   open(d) { select(d.id); },
   showFind(d) { S.sub = "all"; S.sel = null; S.filter = "f:" + d.v; S.q = ""; S.by = ""; render(); },
-  saveSheet() { S.sheet = { k: "save", f: { kind: "account", sub: "Facebook", name: "", url: "", of: "co", personal: false } }; render(); },
+  saveSheet() { S.sheet = { k: "save", f: { kind: "account", sub: "Facebook", name: "", url: "", of: "co", personal: false, files: [], note: "" } }; render(); },
+  addFile() { const f = S.sheet.f; f.files.push(ATTACH.find((x) => !f.files.includes(x))); render(); },
+  dropFile(d) { S.sheet.f.files.splice(+d.v, 1); render(); },
   saveKind(d) { S.sheet.f.kind = d.v; S.sheet.err = ""; render(); },
   saveIt() {
     const s = S.sheet, f = s.f;
