@@ -21,16 +21,21 @@ Discover devices, scan ports, check TLS, DNS, web and email security, manage ser
 <br>
 
 <p align="center">
-  <img src="docs/images/overview-light.png" width="860" alt="The overview of an engagement with findings by severity, in light mode (sample data)">
+  <img src="docs/images/card-1.webp" width="32%" alt="Every check, one place. Scans, certificates, DNS and more, kept together.">
+  <img src="docs/images/card-2.webp" width="32%" alt="From a scan to a finding. Each problem, how bad it is and what to do about it.">
+  <img src="docs/images/card-3.webp" width="32%" alt="Dark mode for late nights. The same engagement, easier on the eyes.">
+  <br><sub>Sample data.</sub>
 </p>
 
-**Contents:** [Overview](#what-is-fluidnettest) · [Features](#features) · [Use it responsibly](#use-it-responsibly) · [Installation](#installation) ([Android](#android) · [Windows](#windows) · [Mac](#mac) · [Linux](#linux) · [iPhone and iPad](#iphone-and-ipad) · [Web app](#web-app-pwa) · [Docker](#docker-and-self-hosting)) · [Updating](#updating-and-uninstalling) · [Verifying downloads](#verifying-downloads) · [The Agent](#the-agent) · [Sync](#sync-between-your-devices) · [Backups](#backups) · [Building from source](#building-from-source) · [Documentation](#documentation) · [Contributing](#contributing) · [Security](#security) · [License](#license)
+**Contents:** [Overview](#what-is-fluidnettest) · [Features](#features) · [Use it responsibly](#use-it-responsibly) · [Installation](#installation) ([Android](#android) · [Windows](#windows) · [Mac](#mac) · [Linux](#linux) · [iPhone and iPad](#iphone-and-ipad) · [Web app](#web-app-pwa) · [Docker](#docker-and-self-hosting)) · [Updating](#updating-and-uninstalling) · [Verifying downloads](#verifying-downloads) · [The Agent](#the-agent) · [Sync](#sync-between-your-devices) · [Backups](#backups) · [Why I made this](#why-i-made-this) · [Building from source](#building-from-source) · [Documentation](#documentation) · [Contributing](#contributing) · [Security](#security) · [License](#license)
 
 <br>
 
 # What is FluidNettest?
 
-A pocket knife for networks: the checks an IT admin, a security analyst, a pentester and a homelabber reach for every week, in one app that runs the same on your phone, your laptop and your server.
+Something on the network is slow, or open when it shouldn't be, or you don't recognize it at all. Finding out why usually takes a handful of tools. One scans the ports, another reads the certificate, a third looks up the domain, and what you learned ends up in a text file you can't find a month later.
+
+FluidNettest does those checks in one app and keeps the answers together, so a scan can turn into a finding, and the findings into a report. It runs the same on your phone, your laptop and your server, which means you can use whichever one you have with you.
 
 - **See what's on a network.** Find devices without root: TCP probes, mDNS/Bonjour, SSDP/UPnP, the ARP table and MAC vendors.
 - **Check what they expose.** Port scans with banners, TLS and certificates, security headers, DNS, mail security, Whois/RDAP.
@@ -39,7 +44,7 @@ A pocket knife for networks: the checks an IT admin, a security analyst, a pente
 - **Take it everywhere.** Android first, plus Windows, macOS, Linux, a native iPhone and iPad app, a web app, and a Docker Agent that runs scans from inside your network.
 
 <p align="center">
-  <img src="docs/images/findings-dark.png" width="760" alt="Findings with severities and a finding's details, in dark mode (sample data)">
+  <img src="docs/images/overview-light.png" width="860" alt="The overview of an engagement with findings by severity, in light mode (sample data)">
 </p>
 
 <br>
@@ -319,6 +324,22 @@ The encryption uses well-known, reviewed building blocks, but FluidNettest itsel
 ## Backups
 
 Engagements are backed up on your device automatically, and you can add as many destinations as you like: a folder or drive, SMB/NFS, S3 and compatible storage, Google Drive, OneDrive, Dropbox, WebDAV, SFTP, FTP/FTPS, HTTP, or any rclone backend. Each has its own schedule and retention, can compress and encrypt, and every backup is test-restored before it's sent. Saved SSH passwords and keys are kept in your system keychain and are never synced. [More about backups →](docs/backups.md)
+
+## Why I made this
+
+The checks that people who look after networks do every week are spread over a lot of different tools, and few of them run on a phone. I wanted them in one app that somebody new to this could find their way around.
+
+In 2022 a man told Tim Cook that he couldn't send his mum certain videos, because he had an iPhone and she didn't, and asked if Apple would fix it. Cook's answer was ["Buy your mom an iPhone."](https://www.npr.org/2022/09/08/1121756012/iphone-android-text-message-green-blue-tim-cook) Apple had already talked about this in private. Years before, one of its executives [wrote in an email](https://www.theverge.com/2021/4/9/22375128/apple-imessage-android-eddy-cue-emails-epic-deposition) that putting iMessage on Android would make it easier for iPhone families to give their kids Android phones. The green bubble was a decision, and it sells iPhones.
+
+Samsung does its own version of this. It ran ads making fun of Apple for taking away the headphone jack, and when it took away its own, it [quietly took the ads down](https://appleinsider.com/articles/19/08/08/samsung-removes-ads-mocking-apple-after-removing-headphone-jack).
+
+After a while you see it everywhere. Your phone or your app won't do some ordinary thing, and you assume it must be hard. Usually it isn't. Somebody worked out that they'd make more money if you couldn't. That bothers me, because tech is the one place where a person with an idea can make almost anything, and most people only ever get to see the fences. You should have some of that freedom too.
+
+So I want there to be free, open source versions of the apps we use every day. They should be safe, with all the code out in the open so anyone can check it. You should be able to back them up, and they should feel good enough that you'd put them on your mum's phone. I build them with AI because that's the quickest way for me to get an app to that point, keep it free, and still add the things people ask for. If something is missing or broken, [tell me](https://github.com/Lin8x/FluidNettest/issues).
+
+If you'd like to help me keep going, you can [support me on PayPal](https://paypal.me/parprogrammer) (@parprogrammer). The apps stay free either way.
+
+<br>
 
 ## Building from source
 
