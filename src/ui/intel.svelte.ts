@@ -2,10 +2,14 @@
 // entities with provenance. Every run is logged in the project, allowed or not.
 
 import { secrets } from "../backup/env";
+import { linkWord as I_WORD } from "../core/atlas";
 import * as I from "../core/intel";
-import { runTool } from "../core/api";
-import { hostOf, parseIp, uid, type ProjectFile } from "../core/project";
+import { readFileDetails, type FileDetails } from "../core/filemeta";
+import { hostOf, parseIp, sha256, uid, type ProjectFile } from "../core/project";
 import type { RunRecord } from "./runs.svelte";
+import { atlas } from "./atlas.svelte";
+import { keepFiles } from "./files.svelte";
+import type { FileRec } from "../core/files";
 import { app } from "./state.svelte";
 
 export type StepState = "done" | "skip" | "fail" | "run" | "wait";
@@ -22,15 +26,18 @@ export interface Run {
   playbook: string;
   title: string;
   steps: Step[];
+  /** What it found that wasn't there before (Intel entities). */
+  found?: string[];
   done: boolean;
   /** Set when it's an earlier run opened from History. */
   from?: number;
 }
 
 export const PLAYBOOKS = [
-  { id: "footprint", title: "Domain footprint", text: "DNS, certificate logs, RDAP, and what each name points to", icon: "globe" },
-  { id: "people", title: "Staff and roles (work)", text: "In-scope website: team pages, addresses, linked files and their authors, email pattern", icon: "person" },
-  { id: "exposure", title: "Exposure review", text: "Known breaches for the client's verified domain (needs an API key)", icon: "shield" },
+  { id: "social", title: "Social and online accounts", text: "Company pages, staff work profiles and look-alikes", icon: "account" },
+  { id: "people", title: "Staff and roles", text: "Team pages, work email and documents", icon: "person" },
+  { id: "footprint", title: "Domain footprint", text: "DNS, certificates and who runs what", icon: "globe" },
+  { id: "exposure", title: "Known breaches", text: "Work addresses that were in a public breach", icon: "shield" },
 ] as const;
 
 export const COLLECTORS: { name: string; text: string; mode: I.Mode; tech: string; tool?: string }[] = [
@@ -50,9 +57,28 @@ export const breachKey = {
   set: (v: string) => secrets.set(...HIBP, v),
 };
 
+export interface Capture {
+  /** An entity that's already there, or a type and a name for a new one. */
+  about?: string;
+  type?: I.EntityType;
+  label?: string;
+  sub?: string;
+  facts?: [string, string][];
+  url: string;
+  text: string;
+  key?: string;
+  grade: string;
+  verified: boolean;
+  files?: File[];
+  /** The item it belongs to, and what the line says. */
+  owner?: string;
+  link?: string;
+  personal?: boolean;
+}
+type PlaybookId = (typeof PLAYBOOKS)[number]["id"];
+const STOPPED = Symbol("stopped");
+
 class IntelUi {
-  sel = $state<string | null>(null);
-  sub = $state<"graph" | "entities" | "collect" | "timeline" | "analysis">("graph");
   run = $state<Run | null>(null);
   sheet = $state<null | "roe" | "capture" | "source" | "scope" | "finding" | "key">(null);
   sheetArg = $state<string | null>(null);
@@ -74,14 +100,15 @@ class IntelUi {
     return I.ensureIntel(this.home);
   }
 
+  /** Selects an entity wherever Everything and the Map show it. */
   open(id: string | null) {
-    this.sel = id;
+    atlas.select(id ? (atlas.get(`e:${id}`)?.id ?? null) : null);
   }
 
   /** Shows an earlier run's steps in Collect. What it found is in the project already. */
   showPast(run: RunRecord, result: Pick<Run, "title" | "steps"> | null) {
     if (this.run && !this.run.done) return app.toast("Intel is running. Wait for it to end to open an earlier run.", "error");
-    this.sub = "collect";
+    app.intelSub = "collect";
     this.run = { id: run.id, project: run.project, playbook: String(run.args.playbook ?? ""), title: result?.title ?? run.target, steps: result?.steps ?? [{ id: run.id, text: run.summary, state: run.status === "fail" ? "fail" : "skip", note: "" }], done: true, from: run.started };
   }
 
@@ -97,6 +124,7 @@ class IntelUi {
   }
 
   private step(text: string): Step {
+    if (this.stopping) throw STOPPED;
     const s: Step = { id: uid(), text, state: "run", note: "" };
     this.run!.steps.push(s);
     return this.run!.steps[this.run!.steps.length - 1];
@@ -106,36 +134,119 @@ class IntelUi {
     return I.addSource(p, { name, url, collector, mode, grade: I.gradeFor(collector), copy: typeof answer === "string" ? answer : JSON.stringify(answer, null, 1) });
   }
 
-  async start(playbook: (typeof PLAYBOOKS)[number]["id"]) {
-    if (this.run && !this.run.done) return;
-    const pb = PLAYBOOKS.find((x) => x.id === playbook)!;
-    this.run = { id: uid(), project: app.projectId, playbook, title: pb.title, steps: [], done: false };
-    const root = I.rootDomain(this.at);
-    const { run } = this;
-    const log = { tool: "intel", target: root ? `${pb.title}, ${root}` : pb.title, args: { playbook } };
-    // One run in History: what each step found is in the project, with its source.
-    await app.record(log, () => this.play(playbook, root, pb.title).then(() => ({ title: run.title, steps: run.steps })), ({ steps }) => `${steps.filter((x) => x.state === "done").length} steps ran, ${steps.filter((x) => x.state === "skip").length} skipped`, { project: run.project });
+  private stopping = false;
+  /** Pages read in this run, so two playbooks don't read the same site twice. */
+  private crawled = new Map<string, { pages: I.PageFacts[]; src: I.IntelSource }>();
+  stop() {
+    this.stopping = true;
   }
 
-  private async play(playbook: string, root: string, title: string) {
-    if (!this.run) return;
+  /** Runs one or more playbooks, in order, for a project. */
+  async start(ids: PlaybookId[], project = app.projectId) {
+    if (this.run && !this.run.done) return;
+    const list = PLAYBOOKS.filter((x) => ids.includes(x.id)), playbook = list.map((x) => x.id).join(",");
+    const title = list.length > 1 ? "Collecting everything" : list[0].title;
+    this.stopping = false;
+    this.crawled.clear();
+    this.run = { id: uid(), project, playbook, title, steps: [], done: false };
+    const root = I.rootDomain(this.at), had = new Set((this.at.intelEntities ?? []).map((e) => e.id));
+    const { run } = this;
+    const log = { tool: "intel", target: root ? `${title}, ${root}` : title, args: { playbook } };
+    // One run in History: what each step found is in the project, with its source.
+    await app.record(log, async () => {
+      for (const x of list) if (!this.stopping) await this.play(x.id, root, x.title);
+      run.found = (this.at.intelEntities ?? []).filter((e) => !had.has(e.id)).map((e) => e.id);
+      run.done = true;
+      app.edit(run.project, () => {});
+      return { title: run.title, steps: run.steps };
+    }, ({ steps }) => `${steps.filter((x) => x.state === "done").length} steps ran, ${steps.filter((x) => x.state === "skip").length} skipped`, { project });
+    run.done = true;
+  }
+
+  private async play(playbook: PlaybookId, root: string, title: string) {
+    const from = this.run!.steps.length;
     try {
       if (!this.at.intelRoe) {
-        const s = this.step("Rules of engagement");
+        const s = this.step("Collect rules");
         s.state = "skip";
-        s.note = "Set the rules of engagement for Intel first.";
+        s.note = "Say what you're allowed to look for first.";
       } else if (!root) {
         const s = this.step("Scope");
         s.state = "skip";
         s.note = "Add the client's domain to the scope (for example *.example.com) first.";
       } else if (playbook === "footprint") await this.footprint(root);
       else if (playbook === "people") await this.people(root);
+      else if (playbook === "social") await this.social(root);
       else await this.exposure(root);
+    } catch (e) {
+      if (e !== STOPPED) throw e;
     } finally {
-      I.log(this.at, `Playbook: ${title}`, root, `${this.run.steps.filter((s) => s.state === "done").length} ran, ${this.run.steps.filter((s) => s.state === "skip").length} skipped`);
-      app.edit(this.run.project, () => {});
-      this.run.done = true;
+      const mine = this.run!.steps.slice(from);
+      for (const s of mine) if (s.state === "run") Object.assign(s, { state: "skip", note: "Stopped" });
+      I.log(this.at, `Playbook: ${title}`, root, `${mine.filter((s) => s.state === "done").length} ran, ${mine.filter((s) => s.state === "skip").length} skipped`);
     }
+  }
+
+  /** The client's website pages: read once per run. */
+  private async website(root: string) {
+    const site = I.findEntity(this.at, "domain", `www.${root}`) ? `www.${root}` : (this.at.intelEntities ?? []).find((e) => e.type === "domain" && e.scope === "in" && /^www\./.test(e.label))?.label ?? root;
+    const s = this.step(`Pages of ${site}`), have = this.crawled.get(site);
+    if (!this.allowed({ mode: "active", category: "organization", target: site }, "Website crawl", s)) return null;
+    let got = have;
+    if (!got) {
+      const url = `https://${site}/`;
+      const r = await app.run<I.PageFacts[]>("intel_crawl", { url, pages: 20 }, [url], (x) => `${x.length} pages`, { project: this.projectId });
+      if (!r) {
+        this.fail(s);
+        return null;
+      }
+      const src = await this.source("Website crawl", `Pages of ${site}`, url, "active", r.map((x) => ({ ...x, pages: x.pages.length })));
+      I.addCrawl(this.at, r, src);
+      this.crawled.set(site, (got = { pages: r, src }));
+    }
+    s.state = "done";
+    s.note = `${got.pages.length} pages, ${new Set(got.pages.flatMap((x) => x.emails)).size} addresses, ${new Set(got.pages.flatMap((x) => x.documents)).size} files, ${new Set(got.pages.flatMap((x) => x.profiles)).size} linked accounts`;
+    return got;
+  }
+
+  /** Accounts the client's own pages link to. Nothing is opened on the networks themselves. */
+  private async social(root: string) {
+    const got = await this.website(root);
+    const linked = [...new Set(got?.pages.flatMap((x) => x.profiles) ?? [])];
+    let s = this.step("Company pages");
+    if (this.allowed({ mode: "passive", category: "organization" }, "Linked accounts", s)) {
+      const n = linked.filter((x) => !I.isProfile(x)).length;
+      s.state = "done";
+      s.note = `${n} linked from the website`;
+    }
+    // Saved accounts with the company's name that its website doesn't mention.
+    s = this.step("Look-alike pages using the company's name");
+    if (this.allowed({ mode: "passive", category: "organization" }, "Look-alikes", s)) {
+      const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, ""), names = [norm(root.split(".")[0]), norm(this.at.client ?? "")].filter((x) => x.length > 4);
+      const org = got ? I.orgEntity(this.at, got.src) : null;
+      const used = new Set((this.at.intelLinks ?? []).flatMap((l) => [l.a, l.b]));
+      const odd = got && linked.length ? (this.at.intelEntities ?? []).filter((e) => e.type === "account" && !linked.includes(e.label) && !used.has(e.id) && names.some((x) => norm(I.handleOf(e.label)).includes(x))) : [];
+      for (const e of odd) I.link(this.at, e, org!, "uses the name of", got!.src, { verified: false });
+      s.state = "done";
+      s.note = odd.length ? `${odd.length} to look at` : "None among the saved accounts";
+    }
+    const staff = (this.at.intelEntities ?? []).filter((e) => e.type === "person" && e.scope === "pin");
+    s = this.step(`Work profiles of ${staff.length} ${staff.length === 1 ? "person" : "people"}`);
+    if (this.allowed({ mode: "passive", category: "staffWork" }, "Work profiles", s)) {
+      let n = 0;
+      for (const e of staff) {
+        const words = e.label.toLowerCase().replace(/^dr\.? /, "").split(/\s+/).filter((w) => w.length > 1);
+        const url = words.length > 1 ? linked.find((x) => I.isProfile(x) && words.every((w) => I.handleOf(x).toLowerCase().includes(w))) : undefined;
+        const acc = url && I.findEntity(this.at, "account", url);
+        if (acc && got) (I.link(this.at, e, acc, "work profile", got.src, { verified: false }), n++);
+      }
+      s.state = "done";
+      s.note = n ? `${n} linked from the website` : "None linked from the website. Find accounts looks further";
+    }
+    s = this.step("Personal accounts");
+    s.state = "skip";
+    const agreed = this.at.intelRoe!.categories.includes("staffPersonal") ? this.at.intelRoe!.consent.length : -1;
+    s.note = agreed < 0 ? "Off in the rules" : agreed ? `${agreed} agreed. Save theirs by hand` : "Nobody has agreed in writing yet";
   }
 
   private async footprint(root: string) {
@@ -235,20 +346,9 @@ class IntelUi {
   }
 
   private async people(root: string) {
-    const site = I.findEntity(this.at, "domain", `www.${root}`) ? `www.${root}` : (this.at.intelEntities ?? []).find((e) => e.type === "domain" && e.scope === "in" && /^www\./.test(e.label))?.label ?? root;
-    let s = this.step(`Website crawl: ${site}`);
-    let docs: string[] = [];
-    if (this.allowed({ mode: "active", category: "organization", target: site }, "Website crawl", s)) {
-      const url = `https://${site}/`;
-      const r = await app.run<I.PageFacts[]>("intel_crawl", { url, pages: 20 }, [url], (x) => `${x.length} pages`, { project: this.projectId });
-      if (r) {
-        const src = await this.source("Website crawl", `Pages of ${site}`, url, "active", r.map((x) => ({ ...x, pages: x.pages.length })));
-        I.addCrawl(this.at, r, src);
-        docs = [...new Set(r.flatMap((x) => x.documents))];
-        s.state = "done";
-        s.note = `${r.length} pages, ${new Set(r.flatMap((x) => x.emails)).size} addresses, ${docs.length} files`;
-      } else this.fail(s);
-    }
+    const got = await this.website(root);
+    const docs = [...new Set(got?.pages.flatMap((x) => x.documents) ?? [])];
+    let s: Step;
     for (const d of docs.slice(0, 10)) {
       const name = d.split("/").pop() || d;
       s = this.step(`Metadata of ${name}`);
@@ -322,63 +422,73 @@ class IntelUi {
     s.note = app.lastError || "Failed";
   }
 
-  /** Reads a file someone picked (a document) for its metadata. */
-  async fileMeta(file: File) {
-    const p = this.p;
-    const r0 = I.gate(p, { mode: "manual", category: "organization" });
-    if (!r0.allowed) return app.toast(r0.reason, "error");
-    const buf = new Uint8Array(await file.arrayBuffer());
-    let bin = "";
-    for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+  /** Reads a file someone picked: who made it, with what, when and where. */
+  async fileMeta(file: File): Promise<{ id: string; fresh: boolean } | null> {
+    const p = this.p, no = I.gate(p, { mode: "manual", category: "organization" });
+    if (!no.allowed) throw new Error(no.reason);
+    if (file.size > 100 * 1024 * 1024) throw new Error("The file is over 100 MB.");
+    // Video and sound keep their details at the start or the end, so big ones aren't read whole.
+    const PART = 8 * 1024 * 1024, big = file.size > PART * 2;
+    const part = big ? new Blob([file.slice(0, PART), file.slice(-PART)]) : file;
     const log = { tool: "intel", target: file.name, args: { file: file.name } };
-    const note = (x: I.DocMeta) => x.author || "No author";
-    const r = await app.record(log, () => runTool<I.DocMeta>("intel_doc_meta", { data: btoa(bin) }), note, { save: (x) => ({ title: "Document metadata", steps: [{ id: uid(), text: `Metadata of ${file.name}`, state: "done", note: note(x) }] }) });
-    if (!r) return;
-    const src = await this.source("Document metadata", `Metadata of ${file.name} (file you picked)`, file.name, "manual", r, p);
-    const e = I.addDocMeta(p, file.name, r, src);
-    this.sel = e.id;
-    app.touch();
-    app.toast(`Read ${file.name}`, "success");
+    const note = (x: FileDetails) => x.facts.map(([k, v]) => `${k}: ${v}`).slice(0, 3).join(" · ") || "Nothing in it";
+    const project = app.projectId;
+    const r = await app.record(log, async () => readFileDetails(file.name, new Uint8Array(await part.arrayBuffer())), note, { project, save: (x) => ({ title: "Read a file", steps: [{ id: uid(), text: `Details inside ${file.name}`, state: "done", note: note(x) }] }) });
+    if (!r) throw new Error(app.lastError || "The file couldn't be read.");
+    const old = I.findEntity(p, "doc", file.name), before = old ? JSON.stringify(old.facts.map((f) => [f.key, f.value])) : "";
+    const src = await this.source("Document metadata", `Details inside ${file.name} (file you picked)`, file.name, "manual", r, p);
+    const e = I.addFileFacts(p, file.name, `${r.kind} file`, r.facts, src);
+    for (const who of new Set(r.people.filter((x) => x.length < 60))) I.link(p, e, I.upsert(p, "person", who, src, [["Seen as", `Author of ${file.name}`]], { sub: "Document author" }), "author", src);
+    I.log(p, "Read a file", file.name, note(r));
+    app.edit(project, () => {});
+    return { id: e.id, fresh: before !== JSON.stringify(e.facts.map((f) => [f.key, f.value])) };
   }
 
-  /** Saves something a person found themselves. */
-  async capture(o: { about: string; newType?: I.EntityType; newLabel?: string; url: string; text: string; key: string; grade: string; verified: boolean; fileName?: string; fileText?: string }) {
-    const p = this.p;
-    let e = (p.intelEntities ?? []).find((x) => x.id === o.about);
-    const type = e?.type ?? o.newType ?? "note";
-    const person = type === "person" ? (e?.label ?? o.newLabel) : undefined;
-    const cat = I.TYPE_INFO[type].category;
-    const d = I.gate(p, { mode: "manual", category: cat, person });
-    if (!d.allowed) {
-      I.log(p, "Manual capture", e?.label ?? o.newLabel ?? "", d.reason, false);
-      app.toast(d.reason, "error");
-      return false;
+  /** Why the rules don't allow saving this, or "". */
+  refused(type: I.EntityType, o: { person?: string; personal?: boolean } = {}): string {
+    const category = o.personal ? "staffPersonal" : type === "account" ? (o.person ? "staffWork" : "organization") : I.TYPE_INFO[type].category;
+    // A name and a role can always be noted; what's personal can't.
+    if (type === "person") return "";
+    const d = I.gate(this.p, { mode: "manual", category, person: o.person });
+    return d.allowed ? "" : d.reason;
+  }
+
+  /** Saves something a person found themselves, with its files, as one step that can be undone. */
+  async capture(o: Capture): Promise<string | null> {
+    const p = this.p, old = o.about ? (p.intelEntities ?? []).find((x) => x.id === o.about) : undefined;
+    const type = old?.type ?? o.type ?? "note", owner = o.owner ? atlas.get(o.owner) : undefined;
+    const ownerEntity = owner?.entity ? (p.intelEntities ?? []).find((e) => e.id === owner.entity) : undefined;
+    const no = this.refused(type, { person: old?.type === "person" ? old.label : owner?.kind === "person" ? owner.name : undefined, personal: o.personal });
+    if (no) {
+      I.log(p, "Manual capture", old?.label ?? o.label ?? "", no, false);
+      app.touch();
+      app.toast(no, "error");
+      return null;
     }
-    const copy = [o.url, o.text, o.fileName ? `File: ${o.fileName}` : "", o.fileText ?? ""].filter(Boolean).join("\n\n");
-    const src = await I.addSource(p, { name: o.url || "Noted by you", url: o.url, collector: "Manual capture", mode: "manual", grade: o.grade, copy });
-    if (!e) e = I.upsert(p, type, o.newLabel || "Untitled", src, [], { verified: o.verified });
-    if (o.text) e.facts.push({ key: o.key || "Note", value: o.text.slice(0, 500), source: src.id });
-    e.grade = I.bestGrade(e.grade, o.grade);
-    e.confidence = Math.max(e.confidence, I.confidenceOf(e.grade));
-    if (o.verified) e.verified = true;
-    I.log(p, "Manual capture", e.label, `saved, SHA-256 ${src.sha256.slice(0, 8)}…`);
-    this.sel = e.id;
+    const files = await keepFiles("", o.files ?? []);
+    const texts = (await Promise.all((o.files ?? []).filter((f) => f.type.startsWith("text/")).map((f) => f.slice(0, 15_000).text()))).filter(Boolean);
+    const copy = [o.url, o.text, ...files.map((f) => `File: ${f.name}, ${f.size} bytes, SHA-256 ${f.sha256}`), ...texts].filter(Boolean).join("\n\n");
+    const src: I.IntelSource = { id: uid(), at: Date.now(), name: o.url || files[0]?.name || "Noted by you", url: o.url, collector: "Manual capture", mode: "manual", grade: o.grade, copy: copy.slice(0, 20_000), sha256: await sha256(copy.slice(0, 20_000)) };
+    let id = "";
+    atlas.change(`${old ? "Evidence" : (o.label ?? I.TYPE_INFO[type].label)} saved`, (q) => {
+      I.ensureIntel(q);
+      q.intelSources!.push(src);
+      let e = old ? q.intelEntities!.find((x) => x.id === old.id)! : I.upsert(q, type, o.label || "Untitled", src, o.facts ?? [], { verified: o.verified, sub: o.sub });
+      e = q.intelEntities!.find((x) => x.id === e.id)!;
+      id = e.id;
+      if (o.url && !e.facts.some((f) => f.value === o.url)) e.facts.push({ key: "Address", value: o.url, source: src.id });
+      if (o.text) e.facts.push({ key: o.key || "Note", value: o.text.slice(0, 500), source: src.id });
+      if (files.length) q.files = [...(q.files ?? []), ...files.map((f): FileRec => ({ ...f, item: `e:${e.id}` }))];
+      e.grade = I.bestGrade(e.grade, o.grade);
+      e.confidence = Math.max(e.confidence, I.confidenceOf(e.grade));
+      if (o.verified) e.verified = true;
+      const label = o.link ?? "found by you";
+      if (ownerEntity) I.link(q, q.intelEntities!.find((x) => x.id === ownerEntity.id)!, e, label, src);
+      else if (owner) (q.mapLinks ??= []).push({ id: uid(), a: owner.id, b: `e:${e.id}`, label: I_WORD(label), how: "sure", created: Date.now() });
+    });
+    I.log(p, "Manual capture", o.label ?? old?.label ?? "", `saved, SHA-256 ${src.sha256.slice(0, 8)}…`);
     app.touch();
-    app.toast(`Saved · SHA-256 ${src.sha256.slice(0, 8)}…`, "success");
-    return true;
-  }
-
-  createFinding(s: I.Suggestion) {
-    const f = I.toFinding(this.p, s);
-    app.project.findings = [f, ...app.project.findings];
-    app.touch();
-    app.toast("Finding created with its evidence", "success");
-    return f;
-  }
-
-  dismiss(id: string) {
-    this.p.intelDismissed = [...(this.p.intelDismissed ?? []), id];
-    app.touch();
+    return id;
   }
 
   /** Adds an outside-scope domain or address to the project's scope, after the client agreed. */

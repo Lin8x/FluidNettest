@@ -58,6 +58,12 @@ export interface FindingRec {
   evidence: Evidence[];
   created: number;
   updated: number;
+  /** The person who fixes it (an item on the map). */
+  fixer?: string;
+  /** The item on the map it's about, when the target alone doesn't say. */
+  item?: string;
+  /** A later check didn't see it anymore: when. Someone still has to confirm it's fixed. */
+  gone?: number;
 }
 
 export interface NoteRec {
@@ -106,6 +112,12 @@ export interface DeviceRec {
 
 import type { IntelEntity, IntelLink, IntelLog, IntelRoe, IntelSource } from "./intel";
 import type { MeasureRec, WifiSite } from "./wifi";
+import type { MapArr, MapItem, MapLink, MapSet } from "./atlas";
+import type { ToolFacts } from "./facts";
+import type { UndoLog } from "./undo";
+import type { TrafficRec } from "./traffic";
+import type { JobRec } from "./jobs";
+import type { FileRec } from "./files";
 
 export type ProjectKind = "home" | "client" | "servers" | "blank";
 
@@ -142,6 +154,22 @@ export interface ProjectFile {
   wifiSites?: WifiSite[];
   /** Saved ruler measurements. */
   measurements?: MeasureRec[];
+  /** The network map (see atlas.ts): what tools said, and what you added, changed and arranged. Older files have none. */
+  toolFacts?: ToolFacts[];
+  mapItems?: MapItem[];
+  mapSet?: MapSet[];
+  mapLinks?: MapLink[];
+  mapArr?: MapArr[];
+  /** The map in the report: left out, as it is, or without addresses and names. */
+  mapReport?: "" | "full" | "hidden";
+  /** Steps that can be undone and redone. Stays on this device and in backups; not synced. */
+  mapUndo?: UndoLog;
+  /** Signs of trouble seen in captures (see traffic.ts). */
+  traffic?: TrafficRec[];
+  /** What runs by itself (see jobs.ts). */
+  jobs?: JobRec[];
+  /** Files saved with something you found (see files.ts). */
+  files?: FileRec[];
 }
 
 export const uid = () =>
@@ -177,6 +205,14 @@ export function validateProject(raw: unknown): ProjectFile {
     intelDismissed: Array.isArray(p.intelDismissed) ? p.intelDismissed : [],
     wifiSites: Array.isArray(p.wifiSites) ? p.wifiSites : [],
     measurements: Array.isArray(p.measurements) ? p.measurements : [],
+    toolFacts: Array.isArray(p.toolFacts) ? p.toolFacts : [],
+    mapItems: Array.isArray(p.mapItems) ? p.mapItems : [],
+    mapSet: Array.isArray(p.mapSet) ? p.mapSet : [],
+    mapLinks: Array.isArray(p.mapLinks) ? p.mapLinks : [],
+    mapArr: Array.isArray(p.mapArr) ? p.mapArr : [],
+    traffic: Array.isArray(p.traffic) ? p.traffic : [],
+    jobs: Array.isArray(p.jobs) ? p.jobs : [],
+    files: Array.isArray(p.files) ? p.files : [],
   } as ProjectFile;
 }
 

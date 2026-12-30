@@ -1,4 +1,5 @@
 import "./ui/styles.css";
+import "./ui/atlas.css";
 // Picks the layout from the window size before the first paint.
 import "./ui/layout.svelte";
 import { mount } from "svelte";

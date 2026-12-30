@@ -67,7 +67,8 @@
   function exportProject() {
     const p = app.snapshot();
     const slug = p.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "project";
-    void exportText(JSON.stringify(p, null, 2), `${slug}.fnt`, "application/json");
+    // Undo steps stay here: they can hold what you deleted.
+    void exportText(JSON.stringify({ ...p, mapUndo: undefined }, null, 2), `${slug}.fnt`, "application/json");
   }
 
   const INTEGRATIONS: [string, string][] = [

@@ -23,6 +23,8 @@ export interface NetworkInfo {
   local_ip: string;
   cidr: string;
   gateway: string;
+  /** Where the system shares it. */
+  gateway_mac?: string;
   dns: string[];
   private_dns: string;
   ssid: string;
@@ -150,10 +152,14 @@ class AppState {
   settingsFrom = $state<View>("projects");
   /** The open tool on the Tools screen, or null for the list. */
   tool = $state<string | null>(null);
+  /** How many full pages are open over the screen (atlas.svelte.ts has them). Part of the address, so the back button closes them. */
+  depth = $state(0);
+  /** The open part of Intel. */
+  intelSub = $state<"all" | "map" | "collect" | "timeline" | "analysis">("all");
   /** Kept for this session so switching screens doesn't lose results. */
   net = $state<NetworkInfo | null>(null);
   publicIp = $state<PublicIp | null>(null);
-  private devicesBy = $state<Record<string, Discovery>>({});
+  devicesBy = $state<Record<string, Discovery>>({});
   private scansBy = $state<Record<string, ScanRun[]>>({});
   projects = $state<ProjectFile[]>([]);
   currentId = $state("");
@@ -233,6 +239,7 @@ class AppState {
       if (this.view !== "settings") this.settingsFrom = this.view;
       this.settingsCat = opts.settings ?? null;
     }
+    this.depth = 0;
     this.view = view;
   }
 
@@ -242,6 +249,7 @@ class AppState {
   async openProject(id: string, view: View = "overview") {
     if (id !== this.currentId && !(await this.leaveTemp())) return;
     this.currentId = id;
+    this.depth = 0;
     this.view = view;
     this.touch();
   }
@@ -249,6 +257,7 @@ class AppState {
   /** Back to the Projects screen. Leaving a quick test asks whether to keep it. */
   async toProjects() {
     if (!(await this.leaveTemp())) return;
+    this.depth = 0;
     this.view = "projects";
   }
 
@@ -338,10 +347,10 @@ class AppState {
   }
 
   /** Merges devices found by a scan into the project it was started in. */
-  addSeen(project: string, seen: Seen[]) {
+  addSeen(project: string, seen: Seen[], at = Date.now()) {
     const p = this.projects.find((x) => this.idOf(x) === project);
     if (!p) return null; // deleted while the scan ran
-    const r = mergeSeen(p.devices ?? [], seen);
+    const r = mergeSeen(p.devices ?? [], seen, at);
     this.edit(project, (x) => (x.devices = sortDevices(r.devices)));
     if (r.moved.length) this.toast(`${r.moved.length} device${r.moved.length > 1 ? "s" : ""} got a new IP. Your names and notes moved with ${r.moved.length > 1 ? "them" : "it"}.`);
     return r;
@@ -356,10 +365,12 @@ class AppState {
     return h.target;
   }
 
-  toast(text: string, kind: Toast["kind"] = "info", action?: Toast["action"]) {
+  /** Shows a message. Returns its id. */
+  toast(text: string, kind: Toast["kind"] = "info", action?: Toast["action"]): number {
     const id = ++toastId;
     this.toasts = [...this.toasts, { id, text, kind, action }];
     setTimeout(() => (this.toasts = this.toasts.filter((t) => t.id !== id)), kind === "error" || action ? 7000 : 3500);
+    return id;
   }
 
   confirm(title: string, text: string, ok = "Continue", cancel?: string, danger = false): Promise<boolean> {
@@ -481,6 +492,8 @@ class AppState {
     if (keepId) next.view = { ...(next.view as object), id };
     else if (!(next.view as { id?: string } | undefined)?.id) next.view = { ...(next.view as object), id: uid() };
     const i = this.projects.findIndex((x) => this.idOf(x) === id);
+    // Undo steps belong to this device, so what another device sent never has them.
+    if (keepId && i >= 0 && this.projects[i].mapUndo) next.mapUndo = $state.snapshot(this.projects[i].mapUndo) as ProjectFile["mapUndo"];
     if (i >= 0) this.projects[i] = next;
     else this.projects.push(next);
     this.currentId = this.idOf(next);
@@ -620,16 +633,16 @@ class AppState {
    * Does some work as one run in the project's History. `save` picks what is kept of the result.
    * Null when it failed (history.svelte.ts says why) or you cancelled it.
    */
-  async record<T>(log: Log, work: () => Promise<T>, summary: (r: T) => string = () => "Done", opts: { project?: string; save?: (r: T) => unknown } = {}): Promise<T | null> {
-    const id = startRun(opts.project ?? this.projectId, log);
+  async record<T>(log: Log, work: () => Promise<T>, summary: (r: T) => string = () => "Done", opts: { project?: string; save?: (r: T) => unknown; at?: number; ended?: number } = {}): Promise<T | null> {
+    const id = startRun(opts.project ?? this.projectId, log, opts.at);
     try {
       const r = await work();
-      endRun(id, "ok", summary(r), opts.save ? opts.save(r) : r);
+      endRun(id, "ok", summary(r), opts.save ? opts.save(r) : r, opts.ended);
       return r;
     } catch (e) {
       const m = e instanceof Error ? e.message : String(e);
       if (m === "Cancelled") dropRun(id);
-      else endRun(id, "fail", m);
+      else endRun(id, "fail", m, undefined, opts.ended);
       return null;
     }
   }

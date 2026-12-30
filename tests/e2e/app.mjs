@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const dist = path.resolve(process.argv[2] ?? path.join(repo, "dist"));
+const dist = path.resolve(process.argv[2]?.startsWith("--") ? path.join(repo, "dist") : (process.argv[2] ?? path.join(repo, "dist")));
 let failed = false;
 export const check = (cond, m) => (cond ? console.log(`\x1b[32m✓\x1b[0m ${m}`) : (console.log(`\x1b[31m✗\x1b[0m ${m}`), (failed = true)));
 
@@ -57,13 +57,16 @@ export const TOOLS = [
   ["nfc", "", "Read a tag"],
 ];
 
-export async function open(delay, view = { width: 1280, height: 800 }) {
+/** Opens a quick test, or the first project of `workspace` when there is one. */
+export async function open(delay, view = { width: 1280, height: 800 }, workspace = null, saved = {}) {
   const page = await browser.newPage({ viewport: view });
-  page.setDefaultTimeout(10_000);
+  page.setDefaultTimeout(6_000);
   page.on("pageerror", (e) => check(false, `page error: ${e.message}`));
   await page.addInitScript(
-    ({ ANSWERS, delay }) => {
+    ({ ANSWERS, delay, workspace, saved }) => {
+      for (const [k, v] of Object.entries(saved)) localStorage.setItem(k, v);
       let cb = 0;
+      if (workspace && !localStorage.getItem("test.workspace")) localStorage.setItem("test.workspace", workspace);
       window.calls = [];
       const slow = new Set(["network_info", "public_ip", "local_networks"]);
       window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
@@ -86,10 +89,10 @@ export async function open(delay, view = { width: 1280, height: 800 }) {
         },
       };
     },
-    { ANSWERS, delay },
+    { ANSWERS, delay, saved, workspace: workspace && JSON.stringify(workspace) },
   );
-  await page.goto(url);
-  await page.getByRole("button", { name: "Quick test" }).first().click();
+  await page.goto(workspace ? `${url}#/overview` : url);
+  if (!workspace) await page.getByRole("button", { name: "Quick test" }).first().click();
   await page.locator("main.content .page").first().waitFor();
   return page;
 }

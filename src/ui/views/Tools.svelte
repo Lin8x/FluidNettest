@@ -6,6 +6,10 @@
   import { sync } from "../../sync/client.svelte";
   import { openHistory } from "../history.svelte";
   import Earlier from "../components/Earlier.svelte";
+  import SchedCard from "../components/atlas/SchedCard.svelte";
+  import SchedLine from "../components/atlas/SchedLine.svelte";
+  import { jobForTool, runningJobs } from "../../core/jobs";
+  import { atlas } from "../atlas.svelte";
   import Icon from "../components/Icon.svelte";
   import Tile from "../components/Tile.svelte";
   import { TOOL_COLOR } from "../icons";
@@ -47,6 +51,7 @@
     if (currentPlatform === "browser" && t.runs.includes("desktop")) return sync.saved ? "" : "Needs the app or an Agent";
     return t.runs.length === 1 && t.runs[0] === "android" ? "Android app only" : "Not on this device";
   }
+  const on = $derived(runningJobs(app.project).length);
   function pick(t: ToolInfo) {
     if (t.open) app.go(t.open);
     else app.go("tools", { tool: t.id });
@@ -81,6 +86,7 @@
       {:else if open.id === "chan"}<Channels />
       {:else if open.id === "ruler"}<Ruler />
       {:else}<Wol />{/if}
+      {#if jobForTool(open.id)}<SchedCard id={jobForTool(open.id)} />{/if}
       <Earlier tool={open.id} />
     {/key}
   {:else}
@@ -101,16 +107,23 @@
         {#each workspaces as t (t.id)}
           <button class="card ws" onclick={() => pick(t)}>
             <Tile name={t.icon} color={TOOL_COLOR[t.group]} size={44} />
-            <span class="ttext"><strong>{t.title}</strong><span class="muted">{t.text}</span></span>
+            <span class="ttext"><strong>{t.title}</strong><span class="muted">{t.text}</span>{#if jobForTool(t.id)}<SchedLine id={jobForTool(t.id)} />{/if}</span>
             <Icon name="chevronRight" size={16} />
           </button>
         {/each}
       </div>
     {/if}
+    {#if !kept.q && kept.cat === "all" && !app.temp}
+      <button class="card tool scan-link" onclick={() => atlas.open({ k: "schedules" })}>
+        <Tile name="clock" color={TOOL_COLOR.Reachability} />
+        <span class="ttext"><strong>Schedules</strong><span class="muted">{on ? on === 1 ? "1 tool runs by itself" : `${on} tools run by themselves` : "Let tools run by themselves, and hear what changed"}</span></span>
+        <Icon name="chevronRight" size={16} />
+      </button>
+    {/if}
     {#if !kept.q && kept.cat === "all"}
       <button class="card tool scan-link" onclick={() => app.go("scan")}>
         <Tile name="radar" color={TOOL_COLOR.Reachability} />
-        <span class="ttext"><strong>Port scan</strong><span class="muted">Open ports and services, with presets (the Scan tab)</span></span>
+        <span class="ttext"><strong>Port scan</strong><span class="muted">Open ports and services, with presets (the Scan tab)</span><SchedLine id="scan" /></span>
         <Icon name="chevronRight" size={16} />
       </button>
     {/if}
@@ -122,7 +135,7 @@
             {@const n = needs(t)}
             <button class="tool" onclick={() => pick(t)}>
               <Tile name={t.icon} color={TOOL_COLOR[t.group]} />
-              <span class="ttext"><strong>{t.title}</strong><span class="muted">{t.text}</span>{#if n}<span class="need">{n}</span>{/if}</span>
+              <span class="ttext"><strong>{t.title}</strong><span class="muted">{t.text}</span>{#if n}<span class="need">{n}</span>{:else if jobForTool(t.id)}<SchedLine id={jobForTool(t.id)} />{/if}</span>
               <Icon name="chevronRight" size={16} />
             </button>
           {/each}

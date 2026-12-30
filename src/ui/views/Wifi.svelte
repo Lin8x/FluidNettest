@@ -1,6 +1,7 @@
 <script lang="ts">
   // Wi-Fi survey and planning: Nearby networks, survey heatmaps, predictive planning and reports.
   // Approved in mockups/wifi and mockups/app-overview (Draft 7).
+  import SchedCard from "../components/atlas/SchedCard.svelte";
   import { app } from "../state.svelte";
   import { session } from "../kept.svelte";
   import { screen } from "../layout.svelte";
@@ -696,6 +697,7 @@
       </div>
     {/if}
   {/if}
+  <SchedCard id="wifi" />
 </div>
 
 <style>

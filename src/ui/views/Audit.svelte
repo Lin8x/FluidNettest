@@ -4,6 +4,7 @@
   import { remember } from "../history.svelte";
   import Past from "../components/Past.svelte";
   import Earlier from "../components/Earlier.svelte";
+  import SchedCard from "../components/atlas/SchedCard.svelte";
   import { connOf, rememberFingerprint } from "../hosts";
   import { isTauri } from "../platform";
   import Checks from "../components/Checks.svelte";
@@ -111,5 +112,6 @@
       </div>
     {/each}
   {/if}
+  <SchedCard id="signin" />
   <Earlier tool="audit" />
 </div>

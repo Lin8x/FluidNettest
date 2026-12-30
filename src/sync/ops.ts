@@ -10,7 +10,7 @@
 
 import type { ProjectFile } from "../core/project";
 
-export type Entity = "lab" | "host" | "device" | "finding" | "note" | "ientity" | "ilink" | "isource" | "ilog" | "wsite" | "measure";
+export type Entity = "lab" | "host" | "device" | "finding" | "note" | "ientity" | "ilink" | "isource" | "ilog" | "wsite" | "measure" | "tfact" | "mitem" | "mset" | "mlink" | "marr" | "traffic" | "job" | "file";
 
 export interface Op {
   /** Unique ID; applying the same op twice changes nothing. */
@@ -41,8 +41,8 @@ export interface Conflict {
   time: number;
 }
 
-const LAB_FIELDS = ["name", "description", "client", "kind", "pinned", "archived", "scope", "authorization", "view", "intelRoe", "intelDismissed"] as const;
-const COLLECTIONS: [Entity, "hosts" | "devices" | "findings" | "notes" | "intelEntities" | "intelLinks" | "intelSources" | "intelLog" | "wifiSites" | "measurements"][] = [
+const LAB_FIELDS = ["name", "description", "client", "kind", "pinned", "archived", "scope", "authorization", "view", "intelRoe", "intelDismissed", "mapReport"] as const;
+const COLLECTIONS: [Entity, "hosts" | "devices" | "findings" | "notes" | "intelEntities" | "intelLinks" | "intelSources" | "intelLog" | "wifiSites" | "measurements" | "toolFacts" | "mapItems" | "mapSet" | "mapLinks" | "mapArr" | "traffic" | "jobs" | "files"][] = [
   ["host", "hosts"],
   ["device", "devices"],
   ["finding", "findings"],
@@ -53,8 +53,17 @@ const COLLECTIONS: [Entity, "hosts" | "devices" | "findings" | "notes" | "intelE
   ["ilog", "intelLog"],
   ["wsite", "wifiSites"],
   ["measure", "measurements"],
+  ["tfact", "toolFacts"],
+  ["mitem", "mapItems"],
+  ["mset", "mapSet"],
+  ["mlink", "mapLinks"],
+  ["marr", "mapArr"],
+  ["traffic", "traffic"],
+  ["job", "jobs"],
+  ["file", "files"],
 ];
 export const DELETED = "_deleted";
+const KNOWN = new Set<string>(["lab", ...COLLECTIONS.map(([e]) => e)]);
 
 /** Engagement state as fields: "entity:key:field" -> JSON string. A null field is the same as no field. */
 export type Fields = Map<string, string>;
@@ -123,6 +132,8 @@ export function diff(lab: string, before: Fields, after: Fields, next: () => str
   for (const k of before.keys()) {
     if (after.has(k)) continue;
     const [e, key, field] = splitKey(k);
+    // Written by a newer version of the app: not ours to remove.
+    if (!KNOWN.has(e) || (e === "lab" && !(LAB_FIELDS as readonly string[]).includes(field))) continue;
     if (e === "lab") {
       add(e, key, field, null);
       continue;

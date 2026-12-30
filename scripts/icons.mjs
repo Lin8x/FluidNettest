@@ -159,7 +159,7 @@ export function exportAll(source, alternates = config.alternates) {
 
 /** The sources and compose code as one plain script, so the mockup works from a file or a link. */
 export function mockupArt() {
-  const glyphs = Object.fromEntries([...read(path.join(ROOT, "src/ui/components/Icon.svelte")).matchAll(/^ {4}(\w+): "([^"]+)",$/gm)].map((m) => [m[1], m[2]]));
+  const glyphs = Object.fromEntries([...read(path.join(ROOT, "src/ui/icon-paths.ts")).matchAll(/^ {2}(\w+): "([^"]+)",$/gm)].map((m) => [m[1], m[2]]));
   const load = (dir) => Object.fromEntries(svgs(dir).map((n) => [n, read(path.join(SRC, dir, `${n}.svg`))]));
   const code = read(path.join(SRC, "compose.mjs")).replace(/^export .*$/m, "");
   return `// Made by ./scripts/icons.sh mockup from design/icons/. Don't edit it here.\n${code}\nconst ART = ${JSON.stringify({ app: load("app"), objects: load("objects"), glyphs, config }, null, 1).replaceAll("</", "<\\/")};\n`;

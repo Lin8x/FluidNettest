@@ -8,6 +8,7 @@
 // they follow the app lock and are never synced, exported or backed up. The last 200 per project
 // are kept: a run's id can stop resolving, so facts that must last belong in the project file.
 
+import { jobForTool } from "../core/jobs";
 import { xchacha20poly1305 } from "@noble/ciphers/chacha.js";
 import { b64, unb64 } from "../backup/archive";
 import { uid } from "../core/project";
@@ -164,6 +165,17 @@ export async function openRuns(k: string, projects: string[] | null) {
   runsState.loading = false;
 }
 
+/** Seals and opens other things that stay on this device, with the same key. Null before it's there. */
+export function sealBytes(id: string, bytes: Uint8Array): Uint8Array | null {
+  if (!key) return null;
+  const n = crypto.getRandomValues(new Uint8Array(24)), c = xchacha20poly1305(key, n, enc.encode(`file|1|${id}`)).encrypt(bytes);
+  const out = new Uint8Array(24 + c.length);
+  out.set(n);
+  out.set(c, 24);
+  return out;
+}
+export const openBytes = (id: string, b: Uint8Array): Uint8Array | null => (key ? xchacha20poly1305(key, b.subarray(0, 24), enc.encode(`file|1|${id}`)).decrypt(b.subarray(24)) : null);
+
 // ------------------------------------------------------------------ reading
 
 export const listRuns = (project: string): RunRecord[] => all[project] ?? [];
@@ -204,13 +216,18 @@ export interface Log {
   args?: Record<string, unknown>;
 }
 
-export function startRun(project: string, log: Log): string {
-  const run: RunRecord = { id: uid(), project, tool: log.tool, target: log.target ?? "", args: $state.snapshot(log.args ?? {}) as Record<string, unknown>, started: Date.now(), ended: null, status: "running", summary: "" };
-  const list = [run, ...listRuns(project)];
+/** Jobs running by themselves now, as "project|job": they say what changed in one message of their own. */
+export const unattended = new Set<string>();
+export const isUnattended = (project: string, tool: string) => ["recheck", jobForTool(tool) ?? "", ...(tool === "intel" ? ["social", "people", "footprint", "exposure"] : [])].some((j) => unattended.has(`${project}|${j}`));
+
+/** `at` is for work done earlier somewhere else (your Agent). */
+export function startRun(project: string, log: Log, at?: number): string {
+  const run: RunRecord = { id: uid(), project, tool: log.tool, target: log.target ?? "", args: $state.snapshot(log.args ?? {}) as Record<string, unknown>, started: at ?? Date.now(), ended: null, status: "running", summary: "" };
+  const list = at ? [run, ...listRuns(project)].sort((a, b) => b.started - a.started) : [run, ...listRuns(project)];
   const old = list.slice(KEEP).filter((r) => r.status !== "running");
   all[project] = list.filter((r) => !old.includes(r));
   erase(old.map((r) => r.id));
-  resetShown(project, log.tool, run.id);
+  if (!at && !isUnattended(project, log.tool)) resetShown(project, log.tool, run.id);
   write(run);
   return run.id;
 }
@@ -219,10 +236,10 @@ const ended: ((run: RunRecord) => void)[] = [];
 export const onRunEnd = (f: (run: RunRecord) => void) => void ended.push(f);
 
 /** Ends a run. Does nothing when its project, or its place in the history, is gone. */
-export function endRun(id: string, status: Exclude<RunStatus, "running">, summary: string, result?: unknown) {
+export function endRun(id: string, status: Exclude<RunStatus, "running">, summary: string, result?: unknown, at = Date.now()) {
   const run = find(id);
   if (!run) return;
-  Object.assign(run, { status, summary, ended: Date.now() });
+  Object.assign(run, { status, summary, ended: at });
   if (result !== undefined && result !== null) held.set(id, $state.snapshot(result));
   write(run);
   for (const f of ended) f(run);

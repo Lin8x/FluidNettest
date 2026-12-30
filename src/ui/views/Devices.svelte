@@ -5,6 +5,7 @@
   import { shown as shownRun } from "../runs.svelte";
   import Past from "../components/Past.svelte";
   import Earlier from "../components/Earlier.svelte";
+  import SchedCard from "../components/atlas/SchedCard.svelte";
   import { uid } from "../../core/project";
   import { exportText } from "../platform";
   import { RISKY } from "../nav";
@@ -83,6 +84,7 @@
   {:else if !discoverState.busy && !view.past}
     <div class="empty"><img class="art" src="./art/sonar.svg" alt="" width="120" height="120" />Leave the range empty to scan the network this device is on.</div>
   {/if}
+  <SchedCard id="devices" />
   <Earlier tool="devices" />
 </div>
 

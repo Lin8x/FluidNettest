@@ -11,7 +11,10 @@
   import { where } from "../../core/api";
   import { sync } from "../../sync/client.svelte";
   import { counts } from "../../core/report";
-  import { suggestions } from "../../core/intel";
+  import { listed } from "../../core/atlas";
+  import { atlas } from "../atlas.svelte";
+  import { learnOld } from "../knowledge.svelte";
+  import MapCard from "../components/atlas/MapCard.svelte";
   import { addDevice, displayName, loginOf } from "../../core/devices";
   import type { DeviceRec } from "../../core/project";
   import { RISKY } from "../nav";
@@ -112,6 +115,7 @@
 
   // Saved logins from before devices existed get a device each, so they're in the one list.
   onMount(() => {
+    void learnOld(app.projectId);
     const missing = p.hosts.filter((h) => !(p.devices ?? []).some((d) => loginOf(d, [h])));
     if (!missing.length) return;
     let list = p.devices ?? [];
@@ -173,6 +177,8 @@
     </div>
   {/if}
 
+  {#if listed(atlas.data).length}<MapCard />{/if}
+
   {#if alerts.length}
     <h2>Alerts</h2>
     <div class="card flush">
@@ -226,15 +232,6 @@
       <Tile name="warning" color="red" />
       <span class="grow"><strong>{openCount} open finding{openCount > 1 ? "s" : ""}</strong></span>
       <span class="sevs">{#each ["critical", "high", "medium", "low"] as k}{#if c[k as keyof typeof c]}<span class="badge sev-{k}">{c[k as keyof typeof c]} {k}</span>{/if}{/each}</span>
-      <Icon name="chevronRight" size={16} />
-    </button>
-  {/if}
-
-  {#if app.project.intelEntities?.length || app.project.intelRoe}
-    {@const n = suggestions(app.project).length}
-    <button class="card scope" onclick={() => app.go("intel")}>
-      <Tile name="graph" color="indigo" />
-      <span class="grow"><strong>Intel</strong> <span class="muted small">{app.project.intelEntities?.length ?? 0} entities from {app.project.intelSources?.length ?? 0} sources{n ? ` · ${n} possible finding${n > 1 ? "s" : ""}` : ""}</span></span>
       <Icon name="chevronRight" size={16} />
     </button>
   {/if}

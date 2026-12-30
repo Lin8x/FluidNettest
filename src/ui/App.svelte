@@ -12,10 +12,13 @@
   import { logger } from "./log";
   import { startBackground } from "./mobile";
   import Icon from "./components/Icon.svelte";
+  import Pages from "./components/atlas/Pages.svelte";
   import Palette from "./components/Palette.svelte";
   import Toasts from "./components/Toasts.svelte";
   import WelcomeUpdate from "./components/WelcomeUpdate.svelte";
   import LockScreen from "./components/LockScreen.svelte";
+  import { atlas } from "./atlas.svelte";
+  import { jobs } from "./jobs.svelte";
   import { lockUi } from "./lock.svelte";
   import Projects from "./views/Projects.svelte";
   import Overview from "./views/Overview.svelte";
@@ -77,10 +80,13 @@
   let pushed = 0;
   const fromHash = () => {
     pushed = Math.max(0, pushed - 1);
-    const v = location.hash.replace(/^#\/?/, "").split("/");
+    const [path, over] = location.hash.replace(/^#\/?/, "").split("/~");
+    const v = path.split("/");
     let view = (OLD[v[0]] ?? v[0]) as View;
     if (v[0] === "toolkit" && v[1] === "ports") view = "scan";
     if (!VIEWS.includes(view)) return;
+    // Going back closes the page on top. A page can't be opened from its address alone.
+    app.depth = Math.min(app.depth, Number(over) || 0);
     if (view === "settings" && app.view !== "settings") app.settingsFrom = app.view === "projects" && app.currentId ? "overview" : app.view;
     app.view = view;
     app.tool = view === "tools" && v[1] && toolById(v[1]) ? v[1] : null;
@@ -92,7 +98,7 @@
   let first = true;
   $effect(() => {
     const sub = app.view === "tools" ? app.tool : app.view === "device" ? app.deviceId : app.view === "settings" ? app.settingsCat : null;
-    const h = `#/${app.view}${sub ? `/${encodeURIComponent(sub)}` : ""}`;
+    const h = `#/${app.view}${sub ? `/${encodeURIComponent(sub)}` : ""}${app.depth ? `/~${app.depth}` : ""}`;
     if (location.hash === h) return;
     if (first) history.replaceState(null, "", h);
     else {
@@ -170,7 +176,7 @@
     });
 
     sync.start({
-      current: () => (app.projects.length && !app.temp ? { id: app.projectId, project: app.snapshot() } : null),
+      current: () => (app.projects.length && !app.temp ? { id: app.projectId, project: { ...app.snapshot(), mapUndo: undefined } } : null),
       replace: (_id, project) => app.restore(project, true),
       notify: (text) => app.toast(text),
     });
@@ -189,6 +195,7 @@
         async () => {
           await backupManager.tick();
           await sync.syncNow();
+          await jobs.tick();
           await updater.runDue();
         },
         { minutes: 60, wifiOnly: prefs.mobileWifiOnly, chargingOnly: prefs.mobileChargingOnly },
@@ -197,10 +204,12 @@
     window.addEventListener("error", (e) => logger.error("uncaught", { message: e.message }));
     window.addEventListener("unhandledrejection", (e) => logger.error("unhandled rejection", { message: String(e.reason) }));
 
+    const stopJobs = jobs.start();
     let unlistenOpen = () => {};
     onDesktopOpenFile((path) => readPath(path).then((t) => app.importText(t)).catch((e) => app.toast(String(e), "error"))).then((u) => (unlistenOpen = u));
     return () => {
       unlistenOpen();
+      stopJobs();
       backupManager.stop();
       clearInterval(timer);
       window.removeEventListener("beforeunload", beforeUnload);
@@ -221,6 +230,7 @@
       if (app.confirmBox) answerConfirm(false);
       else if (app.promptBox) answerPrompt(null);
       else if (app.palette) app.palette = false;
+      else if (app.depth && !document.querySelector(".sheet-scrim")) atlas.back();
     }
   }
 
@@ -370,6 +380,8 @@
     </form>
   </div>
 {/if}
+
+{#if app.loaded && app.depth && app.view !== "projects"}<Pages />{/if}
 
 <Toasts />
 

@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import SchedCard from "../components/atlas/SchedCard.svelte";
   import type { Packet } from "../../core/pcap";
   // Kept while the app is open, so switching tabs doesn't lose the capture.
   const cap = $state<{ name: string; packets: Packet[]; filter: string; sel: number | null; view: "packets" | "talks" | "protos" }>({ name: "", packets: [], filter: "", sel: null, view: "packets" });
@@ -16,6 +17,9 @@
   import { endRun, startRun } from "../runs.svelte";
   import { runTool, where } from "../../core/api";
   import { exportBytes, isTauri } from "../platform";
+  import { atlas } from "../atlas.svelte";
+  import { learnTraffic } from "../knowledge.svelte";
+  import { find } from "../runs.svelte";
   import { isIOS, isMobileApp } from "../mobile";
   import Icon from "../components/Icon.svelte";
 
@@ -49,6 +53,9 @@
     return b;
   };
 
+  /** What stands out is kept with the project, and shown in Unusual traffic. */
+  const said = (n: number) => n && app.toast(`${n} sign${n === 1 ? "" : "s"} of unusual traffic`, "info", { label: "Look", run: () => atlas.open({ k: "traffic" }) });
+
   let polling = false;
   async function pollOnce() {
     if (!live.id || polling) return;
@@ -76,6 +83,8 @@
     timer = null;
     live.running = false;
     // Packets can hold anything that crossed the network, so History only says how many there were.
+    const project = live.run && find(live.run)?.project;
+    if (project) said(learnTraffic(project, cap.packets, engine === "native").length);
     if (live.run) live.error && !cap.packets.length ? endRun(live.run, "fail", live.error) : endRun(live.run, "ok", `${cap.packets.length} packets captured`);
     live.run = "";
     if (live.id) void runTool("capture_close", { id: live.id }).catch(() => {});
@@ -157,6 +166,7 @@
       cap.sel = null;
       endRun(startRun(app.projectId, { tool: "capture", target: f.name }), "ok", `${list.length} packets opened`);
       if (!list.length) app.toast("The file has no packets in it.");
+      else said(learnTraffic(app.projectId, list, false).length);
     } catch (err) {
       app.toast(err instanceof PcapError ? err.message : `That file couldn't be read: ${err}`, "error");
     } finally {
@@ -304,6 +314,7 @@
       </div>
     {/if}
   {/if}
+  <SchedCard id="traffic" />
 </div>
 
 {#if follow !== null}

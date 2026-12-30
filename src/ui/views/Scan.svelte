@@ -5,6 +5,7 @@
   import Past from "../components/Past.svelte";
   import { find, listRuns, shown, type RunRecord } from "../runs.svelte";
   import Earlier from "../components/Earlier.svelte";
+  import SchedCard from "../components/atlas/SchedCard.svelte";
   import { PRESETS, RISKY } from "../nav";
   import { exportText } from "../platform";
   import { openExternal } from "../../backup/env";
@@ -281,6 +282,7 @@
     </section>
   {/if}
 
+  <SchedCard id="scan" />
   <Earlier tool="scan" title="Earlier scans" />
 </div>
 

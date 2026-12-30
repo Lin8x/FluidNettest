@@ -7,6 +7,9 @@
   import { rules, uid } from "../../core/project";
   import { counts, csv, html, markdown } from "../../core/report";
   import { exportText, openProjectFile, saveProjectFile } from "../platform";
+  import { openFile } from "../files.svelte";
+  import { reportMap } from "../mapexport";
+  import SchedCard from "../components/atlas/SchedCard.svelte";
   import Icon from "../components/Icon.svelte";
 
   const p = $derived(app.project);
@@ -39,6 +42,14 @@
     p.notes = [{ id: uid(), title: "Note", text: "", time: Date.now() }, ...p.notes];
     app.touch();
   }
+  /** The project without its undo steps: they can hold what you deleted. */
+  const shared = () => ({ ...app.snapshot(), mapUndo: undefined });
+  async function saveHtml() {
+    const x = app.snapshot();
+    await exportText(html(x, await reportMap(x)), `${slug}.html`, "text/html");
+  }
+  // Reports a schedule made (jobs.svelte.ts).
+  const reports = $derived((p.files ?? []).filter((f) => f.item === "report").sort((a, b) => b.at - a.at));
   const slug = $derived(p.name.replace(/[^\w-]+/g, "-").replace(/^-|-$/g, "") || "report");
   const c = $derived(counts(p.findings));
 </script>
@@ -47,7 +58,7 @@
   <div class="toolbar-row">
     <h1 class="grow">Scope and report</h1>
     <button class="btn" onclick={async () => { const f = await openProjectFile(); if (f) app.importText(f.text); }}><Icon name="folder" size={15} /> Open file</button>
-    <button class="btn" onclick={() => saveProjectFile(JSON.stringify(app.snapshot(), null, 1), slug, null, true)}><Icon name="save" size={15} /> Save as file</button>
+    <button class="btn" onclick={() => saveProjectFile(JSON.stringify(shared(), null, 1), slug, null, true)}><Icon name="save" size={15} /> Save as file</button>
     <button class="btn plain" title="Delete this engagement" onclick={() => app.deleteEngagement(app.projectId)}><Icon name="trash" size={15} /></button>
   </div>
   <div class="card group">
@@ -76,10 +87,13 @@
     <span>{c.critical} critical · {c.high} high · {c.medium} medium · {c.low} low · {c.info} info</span>
     <span class="grow"></span>
     <button class="btn" onclick={() => exportText(markdown(app.snapshot()), `${slug}.md`, "text/markdown")}>Markdown</button>
-    <button class="btn" onclick={() => exportText(html(app.snapshot()), `${slug}.html`, "text/html")}>HTML (print to PDF)</button>
+    <button class="btn" onclick={() => saveHtml()}>HTML (print to PDF)</button>
     <button class="btn" onclick={() => exportText(csv(app.snapshot()), `${slug}-findings.csv`, "text/csv")}>CSV</button>
-    <button class="btn" onclick={() => exportText(JSON.stringify(app.snapshot(), null, 2), `${slug}.fnt`, "application/json")}>Project file</button>
+    <button class="btn" onclick={() => exportText(JSON.stringify(shared(), null, 2), `${slug}.fnt`, "application/json")}>Project file</button>
   </div>
+  <label class="card toolbar-row"><span class="grow"><strong>Put the network map in the HTML report</strong><br /><span class="muted small">Export in Intel can also leave out addresses and names.</span></span><input class="switch" type="checkbox" checked={!!p.mapReport} onchange={(e) => app.edit(app.projectId, (x) => (x.mapReport = e.currentTarget.checked ? "full" : ""))} /></label>
+  {#if reports.length}<div class="card flush">{#each reports as r (r.id)}<div class="list-row"><span class="txt"><strong>{r.name}</strong><span class="sub">Made by itself on {new Date(r.at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</span></span><button class="btn sm" onclick={() => openFile(r)}>Save</button><button class="btn sm plain" aria-label="Delete {r.name}" onclick={() => app.edit(app.projectId, (x) => (x.files = (x.files ?? []).filter((f) => f.id !== r.id)))}><Icon name="trash" size={15} /></button></div>{/each}</div>{/if}
+  <SchedCard id="report" />
 
   <div class="toolbar-row"><h2>Notes</h2><span class="grow"></span><button class="btn" onclick={addNote}><Icon name="plus" size={15} /> Add note</button></div>
   {#each p.notes as n (n.id)}

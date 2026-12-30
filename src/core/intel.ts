@@ -405,11 +405,19 @@ export function suggestions(p: ProjectFile): Suggestion[] {
     if (e?.type === "domain")
       out.push({ id: `intel.stale-contact:${c.entities[0]}`, title: "A former staff member is still a contact for the domain", severity: "medium", entity: c.entities[0], detail: c.detail + " Whoever controls that contact can often move or reset the domain.", fix: "Change the contact to a role address the organization controls, and review who has access at the registrar.", cwe: "CWE-284" });
   }
+  for (const l of p.intelLinks ?? []) {
+    const fake = l.label === "uses the name of" ? (p.intelEntities ?? []).find((x) => x.id === l.a) : undefined;
+    if (fake) out.push({ id: `intel.look:${fake.id}`, title: `A ${platformOf(fake.label)} page may be posing as the company`, severity: "medium", entity: fake.id, detail: `${fake.label} uses the company's name, but its website doesn't link to it. People could be tricked by it.`, fix: "Check who runs it. If it isn't yours, report it to the site, and link your real pages on your website." });
+  }
   for (const e of p.intelEntities ?? []) {
     if (e.type === "exposure")
       out.push({ id: `intel.breach:${e.id}`, title: `${e.facts.find((f) => f.key === "Address")?.value ?? e.label} is in a public breach`, severity: "medium", entity: e.id, detail: `${e.label}. If the password was reused, accounts on the organization's systems could be at risk.`, fix: "Make sure the password was changed everywhere it was used, and that multi-factor sign-in is on.", cwe: "CWE-521" });
-    if (e.type === "doc" && e.facts.some((f) => /author|modified by/i.test(f.key) && f.value))
-      out.push({ id: `intel.doc-meta:${e.id}`, title: "Published documents reveal internal usernames", severity: "info", entity: e.id, detail: `${e.label} names ${e.facts.filter((f) => /author|modified by/i.test(f.key)).map((f) => f.value).join(", ")} in its metadata, which hints at the username format.`, fix: "Remove metadata from documents before publishing them.", cwe: "CWE-200" });
+    if (e.type === "doc" && e.facts.some((f) => /author|modified by|changed by/i.test(f.key) && f.value))
+      out.push({ id: `intel.doc-meta:${e.id}`, title: "Published documents reveal internal usernames", severity: "info", entity: e.id, detail: `${e.label} names ${e.facts.filter((f) => /author|modified by|changed by/i.test(f.key)).map((f) => f.value).join(", ")} in its metadata, which hints at the username format.`, fix: "Remove metadata from documents before publishing them.", cwe: "CWE-200" });
+    if (e.type === "doc" && e.facts.some((f) => f.key === "Place"))
+      out.push({ id: `intel.doc-place:${e.id}`, title: `${e.label} shows where it was taken`, severity: "low", entity: e.id, detail: "The place is saved inside the file, so anyone who has it can see it.", fix: "Remove the location before sharing it.", cwe: "CWE-200" });
+    if (e.type === "doc" && e.facts.some((f) => f.key === "Sender check" && f.value.startsWith("Failed")))
+      out.push({ id: `intel.fake-mail:${e.id}`, title: `${e.label} may be from a fake sender`, severity: "medium", entity: e.id, detail: `The sender checks failed for ${e.facts.find((f) => f.key === "From")?.value ?? "this email"}.`, fix: "Don't open its links or files. Ask the sender another way whether they sent it." });
     if (e.type === "tech" && e.facts.some((f) => f.key === "Seen as" && /generator/i.test(f.value)))
       out.push({ id: `intel.generator:${e.id}`, title: `The website shows its software version (${e.label})`, severity: "low", entity: e.id, detail: `A generator tag shows ${e.label}. Check whether this version still gets security fixes.`, fix: "Keep the software up to date, and remove the generator tag.", cwe: "CWE-200" });
     if (e.type === "domain" && e.scope === "out" && (p.intelLinks ?? []).some((l) => (l.a === e.id || l.b === e.id) && /certificate|also names/i.test(l.label)))
@@ -596,9 +604,31 @@ export function addCrawl(p: ProjectFile, pages: PageFacts[], src: IntelSource) {
       if (e.scope === "in") link(p, org, e, "address", src);
     }
     for (const d of pg.documents) link(p, site, upsert(p, "doc", d.split("/").pop() || d, src, [["Address", d]], { sub: "Linked file" }), "hosts", src);
-    for (const pr of pg.profiles) upsert(p, "account", pr, src, [["Linked from", pg.url]], { verified: false, sub: "Linked profile (not opened)" });
+    for (const pr of pg.profiles) {
+      const acc = upsert(p, "account", pr, src, [["Address", pr], ["Linked from", pg.url]], { verified: false, sub: "Linked profile (not opened)" });
+      // A page about one person isn't the company's, even when its website links to it.
+      if (!isProfile(pr)) link(p, org, acc, "company page", src);
+    }
   }
 }
+
+/** Where an account is, from its address. */
+export function platformOf(url: string): string {
+  const h = hostOf(url).replace(/^(www|m|mobile)\./, "").toLowerCase();
+  const known: [RegExp, string][] = [[/facebook\.|fb\.com/, "Facebook"], [/instagram\./, "Instagram"], [/linkedin\./, "LinkedIn"], [/^(x|twitter)\.com$/, "X"], [/tiktok\./, "TikTok"], [/youtube\.|youtu\.be/, "YouTube"], [/reddit\./, "Reddit"], [/github\./, "GitHub"], [/gitlab\./, "GitLab"], [/pinterest\./, "Pinterest"], [/mastodon/, "Mastodon"], [/bsky\./, "Bluesky"], [/threads\./, "Threads"], [/xing\./, "Xing"]];
+  return known.find(([re]) => re.test(h))?.[1] ?? h;
+}
+/** The account's own name in its address. */
+export function handleOf(url: string): string {
+  const parts = url.trim().replace(/^[a-z]+:\/\//i, "").replace(/[?#].*$/, "").replace(/\/+$/, "").split("/");
+  const last = parts.length > 1 ? parts[parts.length - 1] : parts[0];
+  try {
+    return decodeURIComponent(last);
+  } catch {
+    return last;
+  }
+}
+export const isProfile = (url: string) => /linkedin\.[a-z.]+\/in\/|xing\.com\/profile\//i.test(url);
 
 export interface DocMeta {
   kind: string;
@@ -610,6 +640,15 @@ export interface DocMeta {
   modified: string;
   last_modified_by: string;
   company: string;
+}
+/** Saves what was in a file, with a line to whoever or wherever it points to. */
+export function addFileFacts(p: ProjectFile, name: string, sub: string, facts: [string, string][], src: IntelSource): IntelEntity {
+  const f = upsert(p, "doc", name, src, facts, { sub });
+  for (const [k, v] of facts) {
+    if (k !== "From" && k !== "To") continue;
+    for (const m of v.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g)?.slice(0, 5) ?? []) link(p, f, upsert(p, "email", m, src, [["Seen in", name]]), k === "From" ? "sent from" : "sent to", src);
+  }
+  return f;
 }
 export function addDocMeta(p: ProjectFile, name: string, m: DocMeta, src: IntelSource): IntelEntity {
   const facts: [string, string][] = [["Author", m.author], ["Last modified by", m.last_modified_by], ["Made with", [m.creator, m.producer].filter(Boolean).join(" · ")], ["Title", m.title], ["Created", m.created], ["Company", m.company]];

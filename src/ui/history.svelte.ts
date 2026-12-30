@@ -8,7 +8,7 @@ import { intel, type Run as IntelRun } from "./intel.svelte";
 import { session } from "./kept.svelte";
 import { lockUi } from "./lock.svelte";
 import { SECTION_OF, toolById, type Section, type View } from "./nav";
-import { find, listRuns, loadResult, onRunEnd, shown, type Log, type RunRecord } from "./runs.svelte";
+import { find, isUnattended, listRuns, loadResult, onRunEnd, shown, type Log, type RunRecord } from "./runs.svelte";
 import { app } from "./state.svelte";
 
 const OTHER: Record<string, { title: string; icon: string; color: TileColor; view: View }> = {
@@ -16,6 +16,7 @@ const OTHER: Record<string, { title: string; icon: string; color: TileColor; vie
   devices: { title: "Find devices", icon: "network", color: "blue", view: "devices" },
   audit: { title: "Server audit", icon: "server", color: "indigo", view: "audit" },
   intel: { title: "Intel", icon: "graph", color: "purple", view: "intel" },
+  wifi: { title: "Wi‑Fi survey", icon: "wifi", color: "blue", view: "wifi" },
   ssh: { title: "SSH command", icon: "terminal", color: "gray", view: "hosts" },
   capture: { title: "Packet capture", icon: "packet", color: TOOL_COLOR.Traffic, view: "capture" },
 };
@@ -23,6 +24,7 @@ const OTHER: Record<string, { title: string; icon: string; color: TileColor; vie
 const NOT_KEPT: Record<string, string> = {
   capture: "Captured packets aren't kept in History. Export a capture to keep it.",
   ssh: "Commands and their output aren't kept in History, because they can hold passwords.",
+  wifi: "What this check found is in Intel, with the router. A full survey is made here.",
   breach: "Passwords you check are never saved.",
 };
 export function runInfo(tool: string): { title: string; icon: string; color: TileColor; view: View } {
@@ -163,7 +165,7 @@ function onScreen(run: RunRecord) {
 }
 
 onRunEnd((run) => {
-  if (lockUi.locked) return; // the lock screen gives nothing away
+  if (lockUi.locked || isUnattended(run.project, run.tool)) return; // the lock screen gives nothing away
   const here = onScreen(run);
   if (here && run.status === "fail") return app.toast(run.summary, "error");
   if (here) return;

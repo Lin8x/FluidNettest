@@ -6,6 +6,23 @@ All notable changes to FluidNettest are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Intel opens on Everything: one record for each device, website, person, account and file, put together from what every tool found, with its problems, its sources and who looks after it. Port scans, Find devices, TLS, DNS, web, ping, Wi‑Fi and the other tools now all save what they find there
+- Map: a network diagram made by itself from the same records, with an org chart of the people. It's locked until you choose Edit map; then drag things on a grid (or off it), draw, move and delete connections, and add what a scan can't see. Tidy up straightens your arrangement, Auto layout starts over, and undo keeps 1,000 steps, also after a restart
+- Every connection says whether it is confirmed or assumed, and To check asks about the assumed ones. What you set is never changed by a scan
+- Who has what, What's leaking and Someone leaving: who looks after and can get into what, what outsiders can learn about the company, and a checklist for when a person goes
+- Find accounts by name opens each social network's own search in your browser, and you save the right profile. Nothing is scraped or signed in to. Read a file shows what is inside documents, photos, video, sound and email
+- Unusual traffic: captures are checked for things to be aware of, such as logins in clear text, a changed router address or a device that calls out at a steady beat, with what could be harmless and what to do
+- Schedules: every tool that adds to Intel or Findings can run by itself, all at once or at its own times, and tells you what changed. Set it in Schedules or on the tool. They follow the project's scope, network and the end date of the client's permission
+- Schedules can run on your Agent while the app is closed. The results arrive when you open the app. This needs the server from this version
+- Export the map as a picture, drawing, draw.io diagram or table, with addresses and names hidden if you want, or put it in the report. Reports can be made on a schedule
+- A Network map card on Overview
+
+### Changed
+- Timeline shows every run, change and problem by day. Analysis says what stands out and what nobody has looked at yet
+- Findings shows who fixes each one, and Check again marks the ones that look fixed for you to confirm
+- Entities and Graph in Intel are now Everything and Map. What you had is still there
+
 ## [0.9.0] - 2026-12-29
 
 ### Added

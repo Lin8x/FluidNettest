@@ -7,34 +7,38 @@ import { isMobileApp, isIOS } from "./mobile";
 const finding = $state({ busy: false });
 export const discoverState = finding;
 
-/** Finds the devices on a range, or on this device's own network when none is given. */
-export async function findDevices(range = ""): Promise<void> {
-  if (finding.busy) return;
+/** Saves what Find devices answered. The project keeps every device it has seen, with your names and notes. */
+export function tookDevices(project: string, r: { targets: string; scanned: number; devices: Device[] }, at = Date.now()) {
+  if ((app.devicesBy[project]?.time ?? 0) < at) app.setDevices(project, { range: r.targets, scanned: r.scanned, time: at, list: sortDevices(r.devices) });
+  return app.addSeen(project, r.devices, at);
+}
+
+/** Finds the devices on a range, or on this device's own network when none is given. True when it worked. */
+export async function findDevices(range = "", project = app.projectId, quiet = false): Promise<boolean> {
+  if (finding.busy) return false;
   finding.busy = true;
-  const project = app.projectId;
   try {
     let targets = range.trim();
     if (!targets) {
       if (app.net?.cidr) targets = app.net.cidr;
       else {
-        const nets = await app.run<{ cidr: string }[]>("local_networks", {}, []);
+        const nets = await app.run<{ cidr: string }[]>("local_networks", {}, [], undefined, { project });
         targets = (nets ?? []).map((n) => n.cidr).join(", ");
       }
       if (!targets) {
         app.toast("This device isn't on a local network. Enter a range, like 192.168.1.0/24.", "error");
-        return;
+        return false;
       }
     }
     const log: Log = { tool: "devices", target: targets, args: { range: targets } };
     const scope = targets.split(/[\s,]+/).filter(Boolean);
     const r = await app.run<{ targets: string; scanned: number; devices: Device[] }>("discover", { targets }, scope, (x) => `${x.devices.length} device${x.devices.length === 1 ? "" : "s"}`, { project, log });
     if (r) {
-      app.setDevices(project, { range: r.targets, scanned: r.scanned, time: Date.now(), list: sortDevices(r.devices) });
-      // The project keeps every device it has seen, with your names and notes.
-      const m = app.addSeen(project, r.devices);
+      const m = tookDevices(project, r);
       // Somewhere else, a message with Show says so (history.svelte.ts).
-      if (project === app.projectId && (app.view === "overview" || app.view === "devices")) app.toast(`${r.devices.length} device${r.devices.length === 1 ? "" : "s"} found${m?.added.length && m.added.length !== r.devices.length ? `, ${m.added.length} new` : ""}`, "success");
+      if (!quiet && project === app.projectId && (app.view === "overview" || app.view === "devices")) app.toast(`${r.devices.length} device${r.devices.length === 1 ? "" : "s"} found${m?.added.length && m.added.length !== r.devices.length ? `, ${m.added.length} new` : ""}`, "success");
     }
+    return !!r;
   } finally {
     finding.busy = false;
   }
