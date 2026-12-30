@@ -13,10 +13,10 @@ stale, trust the real app instead, then update the mockup or mark it superseded.
 | --- | --- | --- | --- | --- |
 | [app-overview](app-overview/) | The whole app, projects first: current screens plus planned features; Draft 6 adds the screen-size switch, Draft 7 the Wi‑Fi survey and five tabs with Tools by category; Draft 8 saves all hosts after a scan; Draft 9 adds History and keeps scans running | approved | 2026-12-29 (Draft 9) | [Open](https://claude.ai/artifact/6mjoPLTpGwkeGvSrxfWGuA) |
 | [security-linking](security-linking/) | App lock with a PIN or password, linking devices to your server (Find nearby, QR code, type it in), two-step sign-in on the server | approved | 2026-12-06 | [Open](https://claude.ai/artifact/LKxMMkJgPKthS47eJx5E7L) |
-| [intel](intel/) | Intel: OSINT and intelligence workspace (graph, entities, collectors gated by scope and rules of engagement, timeline, analysis) | approved | 2026-12-18 | [Open](https://claude.ai/artifact/CV6RFNT1AmDkiiJjkUWbwQ) |
+| [intel](intel/) | Intel: OSINT and intelligence workspace (graph, entities, collectors gated by scope and rules of engagement, timeline, analysis) | superseded by network-map | 2026-12-18 | [Open](https://claude.ai/artifact/CV6RFNT1AmDkiiJjkUWbwQ) |
 | [wifi](wifi/) | Wi‑Fi tab: nearby networks with recognized routers, survey heatmaps, predictive planning, issues and reports; AR ruler in Tools | approved | 2026-12-22 | [Open](https://claude.ai/artifact/NF9RJUrTBbH9FjFL6iBqCo) |
 | [app-icon](app-icon/) | App icon concepts to pick from, the App icon setting, colored section tiles, device avatars and empty states; the Scope radar is the icon | approved | 2026-12-24 (Draft 3) | [Open](https://claude.ai/artifact/A38azXP4A7FCxw7MKAikWL) |
-| [network-map](network-map/) | Everything (what every tool found, one record per item) and Map (network diagram made from it, editable), both in Intel; Overview card | draft | | [Open](https://claude.ai/artifact/5y7EiG9U9qhuJ6itXzhgTB) |
+| [network-map](network-map/) | Everything (what every tool found, one record per item) and Map (network diagram made from it, editable), both in Intel; Collect, Timeline, Analysis, Findings, Unusual traffic, Schedules; Overview card | approved | 2026-12-29 (Draft 19) | [Open](https://claude.ai/artifact/5y7EiG9U9qhuJ6itXzhgTB) |
 
 ## How it works
 

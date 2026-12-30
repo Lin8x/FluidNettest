@@ -2,11 +2,26 @@
   "name": "network-map",
   "title": "Everything and Map: one page with what every tool found, and a network map made from it",
   "artifact": "https://claude.ai/artifact/5y7EiG9U9qhuJ6itXzhgTB",
-  "status": "draft",
-  "approved": null,
-  "app_version": "0.8.0",
-  "commit": null,
-  "sources": [],
+  "status": "approved",
+  "approved": "2026-12-29",
+  "app_version": "0.10.0",
+  "commit": "6770bbc",
+  "sources": [
+    "src/ui/views/Intel.svelte",
+    "src/ui/views/Findings.svelte",
+    "src/ui/components/IntelSheets.svelte",
+    "src/ui/components/atlas/*.svelte",
+    "src/ui/atlas.css",
+    "src/ui/atlas.svelte.ts",
+    "src/ui/jobs.svelte.ts",
+    "src/ui/agentjobs.svelte.ts",
+    "src/core/atlas.ts",
+    "src/core/maplayout.ts",
+    "src/core/story.ts",
+    "src/core/traffic.ts",
+    "src/core/jobs.ts",
+    "server/src/jobs.rs"
+  ],
   "screens": [
     "Intel, Everything (replaces Entities): one record per device, website, person and document, joined from every tool; Worth knowing; search, filters, found by, group by type or room; details with every fact and its source",
     "Intel, Map (replaces Graph): network diagram drawn from the same records; drag items and groups at any time, snap to grid, draw, move and delete connections, add, undo, tidy up; Show menu, find, update, export",
@@ -50,6 +65,8 @@
     "Draft 18 (29 Dec 2026): Dan: any tool that adds to Intel or Findings should be schedulable. Compared with src/ui/nav.ts and added ping, chan, bt, speed and leak. Left out as by-hand tools: ruler, nfc, subnet, http, wol, password breach, cellular. New tools that save results must also join the schedule list",
     "Draft 19 (29 Dec 2026): Dan wants one area for schedules and to see it per tool too. Schedules is the area; each tool page has its own schedule card and the Tools and Collect lists show a clock line. Both edit the same rule",
     "To build: linked profiles are saved today as leads by the website crawl (addCrawl in src/core/intel.ts). The Social and online accounts search, look-alike pages and Collect all are new",
-    "For desktop on Windows and Linux, Android and web. iPhone and macOS are paused (Dan, 29 Dec 2026)"
+    "For desktop on Windows and Linux, Android and web. iPhone and macOS are paused (Dan, 29 Dec 2026)",
+    "Approved by Dan on 29 Dec 2026 (\"looks good\", about Draft 19). Building for desktop on Windows and Linux, Android and web",
+    "Built (30 Dec 2026) for desktop on Windows and Linux, Android and web. Differences: live capture for Unusual traffic works on Linux, on Android for the phone's own apps, and on the Agent, so on Windows it needs the Agent; the Agent runs network and website checks, while Collect, Wi‑Fi, Bluetooth, sign-in checks and reports run in the app; the tool pages keep their own layout and get the schedule card under the results"
   ]
 }

@@ -2,14 +2,12 @@
   "name": "intel",
   "title": "Intel: OSINT and intelligence workspace inside a project (graph, entities, collect, timeline, analysis)",
   "artifact": "https://claude.ai/artifact/CV6RFNT1AmDkiiJjkUWbwQ",
-  "status": "approved",
+  "status": "superseded",
   "approved": "2026-12-18",
   "app_version": "0.3.0",
   "commit": "4b375b7",
   "sources": [
     "src/ui/views/Intel.svelte",
-    "src/ui/components/IntelGraph.svelte",
-    "src/ui/components/IntelInspector.svelte",
     "src/ui/intel.svelte.ts",
     "src/core/intel.ts",
     "crates/fnt-core/src/intel.rs"
@@ -24,7 +22,7 @@
     "Rules of engagement sheet (authorization, window, allowed information, people covered, retention)",
     "Add evidence, Source, Ask to add to scope, New finding and Report sheets; Overview Intel card; Findings from Intel"
   ],
-  "superseded_by": null,
+  "superseded_by": "network-map",
   "notes": [
     "Draft 1 (18 Dec 2026): from Dan's brief for an OSINT and intelligence fusion module that connects with the rest of the app",
     "Intel is gated by the project's scope plus rules of engagement for OSINT: who authorized it, a date window, allowed information categories, which people are covered, retention",
@@ -38,6 +36,7 @@
     "Differences from the mockup: the assistant calls a model you run (Ollama-compatible API, local by default, asks before sending anywhere else); physical assessment is manual capture rather than a playbook; code hosting search isn't built yet",
     "Not built yet: Intel on the native iOS app",
     "Brought in line at b876693 (21 Dec): Intel follows the shared adaptive layout (inspector beside the graph wherever two panes fit and there's height, otherwise a sheet) and no longer fails to open in a new project; no change to the design",
-    "Checked against the app at 4b375b7 (29 Dec 2026): Collect looks the same; an earlier playbook run opened from History shows its date in the header"
+    "Checked against the app at 4b375b7 (29 Dec 2026): Collect looks the same; an earlier playbook run opened from History shows its date in the header",
+    "Superseded by network-map (30 Dec 2026): Graph and Entities became Map and Everything, and Collect, Timeline and Analysis were redesigned. The limits on collecting written here still hold"
   ]
 }
