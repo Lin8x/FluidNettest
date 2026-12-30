@@ -6,6 +6,8 @@ All notable changes to FluidNettest are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-30
+
 ### Added
 - Intel opens on Everything: one record for each device, website, person, account and file, put together from what every tool found, with its problems, its sources and who looks after it. Port scans, Find devices, TLS, DNS, web, ping, Wi‑Fi and the other tools now all save what they find there
 - Map: a network diagram made by itself from the same records, with an org chart of the people. It's locked until you choose Edit map; then drag things on a grid (or off it), draw, move and delete connections, and add what a scan can't see. Tidy up straightens your arrangement, Auto layout starts over, and undo keeps 1,000 steps, also after a restart
