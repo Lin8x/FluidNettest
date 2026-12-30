@@ -12,6 +12,7 @@ mod api;
 mod config;
 mod db;
 mod discovery;
+mod jobs;
 mod ratelimit;
 mod totp;
 mod update;
@@ -190,6 +191,9 @@ fn serve() -> Result<(), String> {
             None
         };
         let app = api::App::new(cfg, db);
+        if app.cfg.agent {
+            tokio::spawn(jobs::timer(app.clone()));
+        }
         let router = api::router(app);
         let l = tokio::net::TcpListener::bind(listen)
             .await

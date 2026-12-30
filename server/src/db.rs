@@ -14,7 +14,10 @@ use std::sync::{Arc, Mutex};
 
 use crate::totp;
 
-const SCHEMA_VERSION: i64 = 2;
+const SCHEMA_VERSION: i64 = 3;
+/// The most answers of scheduled checks kept for one account until an app fetches them.
+const RESULTS_PER_JOB: i64 = 100;
+const RESULTS_BYTES: i64 = 64 << 20;
 
 #[derive(Clone)]
 pub struct Db(Arc<Mutex<Connection>>);
@@ -173,6 +176,26 @@ impl Db {
                  COMMIT;",
             )?;
         }
+        if v < 3 {
+            // Checks the Agent runs on a schedule, and their answers until an app fetches them.
+            c.execute_batch(
+                "BEGIN;
+                 CREATE TABLE job_plans (
+                   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                   project TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (user_id, project));
+                 CREATE TABLE job_runs (
+                   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                   project TEXT NOT NULL, job TEXT NOT NULL, last INTEGER NOT NULL,
+                   PRIMARY KEY (user_id, project, job));
+                 CREATE TABLE job_results (
+                   seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                   project TEXT NOT NULL, job TEXT NOT NULL, at INTEGER NOT NULL, body TEXT NOT NULL);
+                 CREATE INDEX job_results_user ON job_results(user_id, seq);
+                 PRAGMA user_version = 3;
+                 COMMIT;",
+            )?;
+        }
         Ok(Db(Arc::new(Mutex::new(c))))
     }
 
@@ -184,6 +207,137 @@ impl Db {
     pub fn ready(&self) -> bool {
         self.with(|c| Ok(c.query_row("SELECT 1", [], |r| r.get::<_, i64>(0))?))
             .is_ok()
+    }
+
+    // -------------------------------------------------------------- the Agent's schedule
+
+    pub fn set_plan(&self, user: i64, project: &str, body: &str) -> Result<()> {
+        self.with(|c| {
+            c.execute(
+                "INSERT INTO job_plans (user_id, project, body) VALUES (?1, ?2, ?3)
+                 ON CONFLICT DO UPDATE SET body = ?3",
+                params![user, project, body],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// Forgets a project: its schedule and every answer not fetched yet.
+    pub fn drop_plan(&self, user: i64, project: &str) -> Result<()> {
+        self.with(|c| {
+            let t = c.transaction()?;
+            for table in ["job_plans", "job_runs", "job_results"] {
+                t.execute(
+                    &format!("DELETE FROM {table} WHERE user_id = ?1 AND project = ?2"),
+                    params![user, project],
+                )?;
+            }
+            Ok(t.commit()?)
+        })
+    }
+
+    pub fn plans(&self) -> Result<Vec<(User, crate::jobs::Plan)>> {
+        self.with(|c| {
+            let mut q =
+                c.prepare("SELECT u.id, u.name, u.admin, p.body FROM job_plans p JOIN users u ON u.id = p.user_id")?;
+            let rows = q.query_map([], |r| {
+                let u = User {
+                    id: r.get(0)?,
+                    name: r.get(1)?,
+                    admin: r.get(2)?,
+                };
+                Ok((u, r.get::<_, String>(3)?))
+            })?;
+            let mut out = Vec::new();
+            for row in rows {
+                let (u, body) = row?;
+                if let Ok(p) = serde_json::from_str(&body) {
+                    out.push((u, p));
+                }
+            }
+            Ok(out)
+        })
+    }
+
+    pub fn job_last(&self, user: i64, project: &str, job: &str) -> Result<i64> {
+        self.with(|c| {
+            Ok(c.query_row(
+                "SELECT last FROM job_runs WHERE user_id = ?1 AND project = ?2 AND job = ?3",
+                params![user, project, job],
+                |r| r.get(0),
+            )
+            .optional()?
+            .unwrap_or(0))
+        })
+    }
+
+    /// Saves a run's answers. Nothing is kept when the project was taken off the schedule meanwhile.
+    pub fn job_done(&self, user: i64, project: &str, job: &str, at: i64, body: &str) -> Result<()> {
+        self.with(|c| {
+            let t = c.transaction()?;
+            let on: bool = t.query_row(
+                "SELECT EXISTS (SELECT 1 FROM job_plans WHERE user_id = ?1 AND project = ?2)",
+                params![user, project],
+                |r| r.get(0),
+            )?;
+            if !on {
+                return Ok(());
+            }
+            t.execute(
+                "INSERT INTO job_runs (user_id, project, job, last) VALUES (?1, ?2, ?3, ?4)
+                 ON CONFLICT DO UPDATE SET last = ?4",
+                params![user, project, job, at],
+            )?;
+            t.execute(
+                "INSERT INTO job_results (user_id, project, job, at, body) VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![user, project, job, at, body],
+            )?;
+            t.execute(
+                "DELETE FROM job_results WHERE user_id = ?1 AND project = ?2 AND job = ?3 AND seq NOT IN
+                   (SELECT seq FROM job_results WHERE user_id = ?1 AND project = ?2 AND job = ?3
+                    ORDER BY seq DESC LIMIT ?4)",
+                params![user, project, job, RESULTS_PER_JOB],
+            )?;
+            // The oldest go first when an account's answers take too much room.
+            t.execute(
+                "DELETE FROM job_results WHERE seq IN (SELECT seq FROM
+                   (SELECT seq, SUM(length(body)) OVER (ORDER BY seq DESC) AS total
+                    FROM job_results WHERE user_id = ?1) WHERE total > ?2)",
+                params![user, RESULTS_BYTES],
+            )?;
+            Ok(t.commit()?)
+        })
+    }
+
+    /// Answers waiting for an app, oldest first: (seq, project, job, at).
+    pub fn job_results(&self, user: i64) -> Result<Vec<(i64, String, String, i64)>> {
+        self.with(|c| {
+            let mut q = c.prepare("SELECT seq, project, job, at FROM job_results WHERE user_id = ?1 ORDER BY seq")?;
+            let rows = q.query_map([user], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
+            Ok(rows.collect::<std::result::Result<_, _>>()?)
+        })
+    }
+
+    pub fn job_result(&self, user: i64, seq: i64) -> Result<String> {
+        self.with(|c| {
+            c.query_row(
+                "SELECT body FROM job_results WHERE user_id = ?1 AND seq = ?2",
+                params![user, seq],
+                |r| r.get(0),
+            )
+            .optional()?
+            .ok_or(Error::NotFound)
+        })
+    }
+
+    pub fn drop_job_result(&self, user: i64, seq: i64) -> Result<()> {
+        self.with(|c| {
+            c.execute(
+                "DELETE FROM job_results WHERE user_id = ?1 AND seq = ?2",
+                params![user, seq],
+            )?;
+            Ok(())
+        })
     }
 
     pub fn user_count(&self) -> Result<i64> {

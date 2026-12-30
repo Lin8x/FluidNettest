@@ -9,7 +9,7 @@ use axum::extract::{ConnectInfo, DefaultBodyLimit, Path, Query, Request, State};
 use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{delete, get, post};
+use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -61,7 +61,7 @@ impl App {
     }
 }
 
-pub struct ApiError(StatusCode, String);
+pub struct ApiError(StatusCode, pub String);
 
 /// Sent when the password was right and the account also needs a two-step code.
 const TWOFA_NEEDED: &str = "Enter the 6-digit code from your authenticator app, or a recovery code.";
@@ -207,6 +207,10 @@ pub fn router(app: Shared) -> Router {
         .route("/sync/pull", get(pull))
         .route("/agent", get(agent_info))
         .route("/agent/tools/{name}", post(agent_tool))
+        .route("/agent/jobs", put(set_jobs))
+        .route("/agent/jobs/{project}", delete(drop_jobs))
+        .route("/agent/results", get(job_results))
+        .route("/agent/results/{seq}", get(job_result).delete(drop_job_result))
         .route("/agent/speed/down", get(speed_down))
         .route(
             "/agent/speed/up",
@@ -219,7 +223,7 @@ pub fn router(app: Shared) -> Router {
             // API (the desktop and mobile apps run on their own origins).
             CorsLayer::new()
                 .allow_origin(Any)
-                .allow_methods([Method::GET, Method::POST, Method::PATCH, Method::DELETE])
+                .allow_methods([Method::GET, Method::POST, Method::PUT, Method::PATCH, Method::DELETE])
                 .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE, header::CONTENT_ENCODING]),
         );
 
@@ -478,6 +482,99 @@ async fn agent_info(
     })))
 }
 
+/// The targets of a tool call. Refuses the ones outside FNT_AGENT_ALLOW.
+pub async fn check_targets(app: &App, name: &str, args: &Value) -> ApiResult<Vec<String>> {
+    let targets = fnt_core::tools::targets_of(name, args);
+    let active = fnt_core::tools::TOOLS.iter().any(|t| t.name == name && t.active);
+    if active && !app.cfg.agent_allow.is_empty() {
+        let scope = fnt_core::scope::Scope {
+            include: app.cfg.agent_allow.iter().map(|c| c.to_string()).collect(),
+            exclude: vec![],
+        };
+        for t in &targets {
+            // Names are resolved first so a host name can't slip past an address allow-list.
+            let host = fnt_core::scope::host_of(t);
+            let ip = fnt_core::ports::resolve(&host)
+                .await
+                .map_err(|e| err(StatusCode::BAD_REQUEST, &e))?;
+            if !scope.allows(&ip.to_string()) {
+                return Err(err(
+                    StatusCode::FORBIDDEN,
+                    &format!("{t} is outside this Agent's allowed networks (FNT_AGENT_ALLOW)"),
+                ));
+            }
+        }
+    }
+    Ok(targets)
+}
+
+/// Replaces what the Agent runs by itself for one project. See jobs.rs.
+async fn set_jobs(
+    State(app): State<Shared>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+    Json(plan): Json<crate::jobs::Plan>,
+) -> ApiResult<Json<Value>> {
+    let c = agent_caller(&app, peer.ip(), &h).await?;
+    plan.check().map_err(|e| err(StatusCode::BAD_REQUEST, &e))?;
+    let body = serde_json::to_string(&plan).map_err(|e| err(StatusCode::BAD_REQUEST, &e.to_string()))?;
+    let db = app.db.clone();
+    blocking(move || db.set_plan(c.user.id, &plan.project, &body)).await?;
+    Ok(Json(json!({ "ok": true })))
+}
+
+async fn drop_jobs(
+    State(app): State<Shared>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    Path(project): Path<String>,
+    h: HeaderMap,
+) -> ApiResult<Json<Value>> {
+    let c = agent_caller(&app, peer.ip(), &h).await?;
+    let db = app.db.clone();
+    blocking(move || db.drop_plan(c.user.id, &project)).await?;
+    Ok(Json(json!({ "ok": true })))
+}
+
+async fn job_results(
+    State(app): State<Shared>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+) -> ApiResult<Json<Value>> {
+    let c = agent_caller(&app, peer.ip(), &h).await?;
+    let db = app.db.clone();
+    let list: Vec<Value> = blocking(move || db.job_results(c.user.id))
+        .await?
+        .into_iter()
+        .map(|(seq, project, job, at)| json!({ "seq": seq, "project": project, "job": job, "at": at }))
+        .collect();
+    Ok(Json(json!({ "results": list })))
+}
+
+async fn job_result(
+    State(app): State<Shared>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    Path(seq): Path<i64>,
+    h: HeaderMap,
+) -> ApiResult<Response> {
+    let c = agent_caller(&app, peer.ip(), &h).await?;
+    let db = app.db.clone();
+    let body = blocking(move || db.job_result(c.user.id, seq)).await?;
+    Ok(([(header::CONTENT_TYPE, "application/json")], body).into_response())
+}
+
+/// The app has it now, so the server forgets it.
+async fn drop_job_result(
+    State(app): State<Shared>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    Path(seq): Path<i64>,
+    h: HeaderMap,
+) -> ApiResult<Json<Value>> {
+    let c = agent_caller(&app, peer.ip(), &h).await?;
+    let db = app.db.clone();
+    blocking(move || db.drop_job_result(c.user.id, seq)).await?;
+    Ok(Json(json!({ "ok": true })))
+}
+
 async fn agent_tool(
     State(app): State<Shared>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -497,26 +594,7 @@ async fn agent_tool(
             "audit a server over SSH; the Agent can't audit itself",
         ));
     }
-    let targets = fnt_core::tools::targets_of(&name, &args);
-    if tool.active && !app.cfg.agent_allow.is_empty() {
-        let scope = fnt_core::scope::Scope {
-            include: app.cfg.agent_allow.iter().map(|c| c.to_string()).collect(),
-            exclude: vec![],
-        };
-        for t in &targets {
-            // Names are resolved first so a host name can't slip past an address allow-list.
-            let host = fnt_core::scope::host_of(t);
-            let ip = fnt_core::ports::resolve(&host)
-                .await
-                .map_err(|e| err(StatusCode::BAD_REQUEST, &e))?;
-            if !scope.allows(&ip.to_string()) {
-                return Err(err(
-                    StatusCode::FORBIDDEN,
-                    &format!("{t} is outside this Agent's allowed networks (FNT_AGENT_ALLOW)"),
-                ));
-            }
-        }
-    }
+    let targets = check_targets(&app, tool.name, &args).await?;
     // Polling a capture happens every second; only the rest is worth a log line.
     if name != "capture_poll" {
         crate::log(

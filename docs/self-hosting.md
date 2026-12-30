@@ -158,6 +158,11 @@ can't do themselves, and it lets you test a network from inside it.
 
 - Only admins can use it unless `FNT_AGENT_USERS=all`. Every run is written to the server log with
   the user, tool and targets.
+- It can run schedules while the apps are closed (Tools > Schedules, Run on: Your Agent). The app
+  sends the exact checks and times; the Agent never adds a target, never signs in to a device on a
+  schedule, and stops at the end of the client's permission. Checks of a local network only run while
+  the server has the same router as the project, so use `network_mode: host` for those. Answers wait
+  in the database, at most 100 per tool and 64 MB per account, until an app fetches them.
 - `FNT_AGENT_ALLOW` limits the networks it can reach. Tools can't audit the server itself
   (`via: local` is refused).
 - To discover devices on your LAN (mDNS, SSDP, Wake-on-LAN), run the container with the host's

@@ -36,6 +36,10 @@ pub struct NetworkInfo {
     /// Its network, e.g. 192.168.1.0/24.
     pub cidr: String,
     pub gateway: String,
+    /// The gateway's MAC address, where the system shares it. Tells two networks with the same
+    /// addresses apart.
+    #[serde(default)]
+    pub gateway_mac: String,
     #[serde(default)]
     pub dns: Vec<String>,
     /// Private DNS / DNS over TLS host name (Android).
@@ -308,6 +312,7 @@ pub fn info() -> NetworkInfo {
     }
     if let Some((_, g)) = gw {
         n.gateway = g;
+        n.gateway_mac = crate::discover::arp_table().remove(&n.gateway).unwrap_or_default();
     }
     n
 }

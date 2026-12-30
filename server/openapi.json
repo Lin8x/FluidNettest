@@ -626,6 +626,262 @@
         }
       }
     },
+    "/api/v1/agent/jobs": {
+      "put": {
+        "summary": "Set what the Agent runs by itself for one project",
+        "description": "Replaces the project's schedule. `offsets` is the app's time zone as [from (Unix ms), minutes ahead of UTC]. `net` is the router of the project's network: jobs with `local` only run while this server uses the same one. Allowed tools: discover, ports, traceroute, ping, http_review, tls, domain, dns, vuln_match and `capture`. Targets outside FNT_AGENT_ALLOW are refused when the job runs.",
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "project",
+                  "jobs"
+                ],
+                "properties": {
+                  "project": {
+                    "type": "string"
+                  },
+                  "until": {
+                    "type": "integer",
+                    "description": "Unix ms: nothing runs after this"
+                  },
+                  "offsets": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    }
+                  },
+                  "net": {
+                    "type": "object",
+                    "properties": {
+                      "gateway": {
+                        "type": "string"
+                      },
+                      "mac": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "jobs": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "mode",
+                        "calls"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "always",
+                            "hourly",
+                            "daily",
+                            "weekly",
+                            "monthly"
+                          ]
+                        },
+                        "at": {
+                          "type": "string",
+                          "example": "02:00"
+                        },
+                        "days": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer"
+                          },
+                          "description": "0 is Sunday"
+                        },
+                        "mins": {
+                          "type": "integer",
+                          "description": "How long a capture takes"
+                        },
+                        "since": {
+                          "type": "integer"
+                        },
+                        "local": {
+                          "type": "boolean"
+                        },
+                        "calls": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "tool": {
+                                "type": "string"
+                              },
+                              "args": {
+                                "type": "object"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          },
+          "404": {
+            "description": "The Agent is off or there is no such thing"
+          },
+          "400": {
+            "description": "A tool, time or job that can't be scheduled"
+          }
+        }
+      }
+    },
+    "/api/v1/agent/jobs/{project}": {
+      "delete": {
+        "summary": "Forget a project's schedule and its waiting answers",
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          },
+          "404": {
+            "description": "The Agent is off or there is no such thing"
+          }
+        }
+      }
+    },
+    "/api/v1/agent/results": {
+      "get": {
+        "summary": "Answers of scheduled checks waiting to be fetched: {results: [{seq, project, job, at}]}",
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Oldest first"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          },
+          "404": {
+            "description": "The Agent is off or there is no such thing"
+          }
+        }
+      }
+    },
+    "/api/v1/agent/results/{seq}": {
+      "get": {
+        "summary": "One run: {ended, calls: [{tool, args, result or error}]}",
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "seq",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answers"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          },
+          "404": {
+            "description": "The Agent is off or there is no such thing"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete an answer once it's saved in the app",
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "seq",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          },
+          "404": {
+            "description": "The Agent is off or there is no such thing"
+          }
+        }
+      }
+    },
     "/api/v1/auth/2fa": {
       "get": {
         "summary": "Two-step sign-in status: {enabled, recoveryCodesLeft}",

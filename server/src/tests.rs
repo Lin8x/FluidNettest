@@ -669,3 +669,58 @@ async fn pairing_codes_and_revoking() {
     let (s, _) = call(&r, "GET", "/api/v1/me", Some(&t), None, &[]).await;
     assert_eq!(s, StatusCode::OK);
 }
+
+#[tokio::test]
+async fn agent_schedules_are_kept_per_account_and_answers_fetched_once() {
+    let mut c = cfg();
+    c.signup = Signup::Open;
+    c.agent_all_users = true;
+    let app = App::new(c, Db::memory().unwrap());
+    let peer: SocketAddr = "192.0.2.7:5000".parse().unwrap();
+    let r = api::router(app.clone()).layer(MockConnectInfo(peer));
+    let mut tokens = vec![];
+    for name in ["ann", "ben"] {
+        let body = json!({"name": name, "password": "correct horse"});
+        let (_, a) = call(&r, "POST", "/api/v1/auth/signup", None, Some(body), &[]).await;
+        tokens.push(a["token"].as_str().unwrap().to_string());
+    }
+    let (ann, ben) = (Some(tokens[0].as_str()), Some(tokens[1].as_str()));
+    let plan = |tool: &str| {
+        json!({ "project": "p1", "offsets": [[0, 60]], "jobs": [{ "id": "cve", "mode": "daily",
+            "at": "02:00", "calls": [{ "tool": tool, "args": { "services": [] } }, { "tool": "tls", "args": {} }] }] })
+    };
+    let (s, _) = call(&r, "PUT", "/api/v1/agent/jobs", None, Some(plan("vuln_match")), &[]).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    // Nothing that signs in to a device runs by itself.
+    let (s, _) = call(&r, "PUT", "/api/v1/agent/jobs", ann, Some(plan("ssh_exec")), &[]).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    let (s, _) = call(&r, "PUT", "/api/v1/agent/jobs", ann, Some(plan("vuln_match")), &[]).await;
+    assert_eq!(s, StatusCode::OK);
+
+    let (user, p) = app.db.plans().unwrap().remove(0);
+    assert_eq!((user.name.as_str(), p.jobs[0].id.as_str()), ("ann", "cve"));
+    let calls = crate::jobs::run(&app, &p.jobs[0]).await;
+    assert!(calls[0]["result"]["matches"].is_array(), "{calls:?}");
+    assert!(calls[1]["error"].is_string());
+    let body = json!({ "ended": 2, "calls": calls }).to_string();
+    app.db.job_done(user.id, "p1", "cve", 1000, &body).unwrap();
+    assert_eq!(app.db.job_last(user.id, "p1", "cve").unwrap(), 1000);
+
+    let (_, v) = call(&r, "GET", "/api/v1/agent/results", ann, None, &[]).await;
+    let path = format!("/api/v1/agent/results/{}", v["results"][0]["seq"]);
+    let (_, none) = call(&r, "GET", "/api/v1/agent/results", ben, None, &[]).await;
+    assert_eq!(none["results"], json!([]));
+    let (s, _) = call(&r, "GET", &path, ben, None, &[]).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    let (_, one) = call(&r, "GET", &path, ann, None, &[]).await;
+    assert_eq!(one["calls"][0]["tool"], "vuln_match");
+    call(&r, "DELETE", &path, ann, None, &[]).await;
+    let (s, _) = call(&r, "GET", &path, ann, None, &[]).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+
+    // A deleted project leaves nothing behind, not even a run that was still going.
+    call(&r, "DELETE", "/api/v1/agent/jobs/p1", ann, None, &[]).await;
+    assert!(app.db.plans().unwrap().is_empty());
+    app.db.job_done(user.id, "p1", "cve", 2000, "{}").unwrap();
+    assert!(app.db.job_results(user.id).unwrap().is_empty());
+}

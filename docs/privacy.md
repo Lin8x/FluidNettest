@@ -11,7 +11,8 @@ tracking, and no account is needed.
 | Downloads of updates | When you update | GitHub |
 | Your engagements, end to end encrypted | Only if you turn on sync | The server you chose, which can't read them |
 | The tool and its arguments (for example a host to scan) | Only when a tool runs on your Agent | Your own server |
-| The checks you run | When you run them | The hosts you scan; DNS-over-HTTPS lookups go to the resolver you pick; Whois goes to rdap.org and the registries |
+| The addresses a schedule checks, and the answers | Only for schedules you set to run on your Agent | Your own server, readable there. It deletes each answer once an app has it, and the schedule when you turn it off or delete the project |
+| The checks you run | When you run them, or when a schedule you turned on does | The hosts you scan; DNS-over-HTTPS lookups go to the resolver you pick; Whois goes to rdap.org and the registries |
 | Your engagements | Only to backup destinations you add | Those destinations |
 | Release metadata, from the server | Every 6 hours unless `FNT_UPDATE=off` | GitHub |
 
@@ -28,7 +29,9 @@ scrubbed of addresses, emails, tokens and home folder names. **Copy diagnostics*
 The server stores your account name, a hash of your password (Argon2id), a hash of each device's
 token with its name and last-seen time, and your engagements' change history, end to end encrypted:
 whoever runs the server sees which records change and when, not what's in them. With the Agent, the
-server's log records who ran which tool against which target. Remove your account with `fluidnettest-server user delete <name>`, which also
+server's log records who ran which tool against which target. Schedules that run on the Agent are the
+exception to the encryption: it has to know which addresses to check, and holds the answers (for a
+capture, the start of up to 20,000 packets) until an app fetches them. Remove your account with `fluidnettest-server user delete <name>`, which also
 deletes everything synced to it.
 
 ## Crash reports
