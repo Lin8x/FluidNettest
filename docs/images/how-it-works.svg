@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="450" viewBox="0 0 720 450" role="img" aria-label="A scan passes over four devices at home. Three are fine. The camera has an open door, and a card says how to fix it.">
+<defs><filter id="sh" x="-20%" y="-30%" width="140%" height="170%"><feDropShadow dx="0" dy="5" stdDeviation="7" flood-color="#000" flood-opacity=".13"/></filter>
+<style>text{font-family:-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif}.c{transform-box:fill-box;transform-origin:center}
+.a1{animation:a1 9s ease-out infinite;}@keyframes a1{0%,14%{opacity:0;transform:scale(.4)}17%,94%{opacity:1;transform:none}98%,100%{opacity:0;transform:none}}
+.a2{animation:a2 9s ease-out infinite;}@keyframes a2{0%,24%{opacity:0;transform:scale(.4)}27%,94%{opacity:1;transform:none}98%,100%{opacity:0;transform:none}}
+.a3{animation:a3 9s ease-out infinite;}@keyframes a3{0%,34%{opacity:0;transform:scale(.4)}37%,94%{opacity:1;transform:none}98%,100%{opacity:0;transform:none}}
+.a4{animation:a4 9s ease-out infinite;}@keyframes a4{0%,44%{opacity:0;transform:scale(.4)}47%,94%{opacity:1;transform:none}98%,100%{opacity:0;transform:none}}
+.a5{animation:a5 9s linear infinite;}@keyframes a5{0%{opacity:0;transform:translateX(0)}4%{opacity:1;transform:translateX(0)}46%{opacity:1;transform:translateX(620px)}50%,100%{opacity:0;transform:translateX(620px)}}
+.a6{animation:a6 9s ease-out infinite;}@keyframes a6{0%,54%{opacity:0;transform:translateY(10px)}58%,94%{opacity:1;transform:none}98%,100%{opacity:0;transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.a5{opacity:0!important}}</style></defs>
+<rect width="720" height="450" rx="32" fill="#f2f4f8"/>
+<text x="360" y="62" fill="#141820" font-size="35" font-weight="800" text-anchor="middle">Find the open door first</text>
+<text x="360" y="98" fill="#5b6070" font-size="22" text-anchor="middle">It checks each device, then tells you how to fix it.</text>
+<rect x="32" y="128" width="656" height="176" rx="20" fill="#fff" filter="url(#sh)"/>
+<rect x="80" y="168" width="68" height="46" rx="7" fill="#343a47" /><rect x="85" y="173" width="58" height="36" rx="3" fill="#9cc9ff" /><rect x="106" y="214" width="16" height="9" rx="0" fill="#343a47" /><rect x="92" y="222" width="44" height="6" rx="3" fill="#343a47" />
+<text x="114" y="262" fill="#5b6070" font-size="20" font-weight="600" text-anchor="middle">Laptop</text>
+<g class="a1 c"><circle cx="152" cy="166" r="17" fill="#1e8e3e" /><path d="M144.35 166l5.44 6.12l10.2 -11.56" fill="none" stroke="#fff" stroke-width="3.74" stroke-linecap="round" stroke-linejoin="round" /></g>
+<rect x="240" y="170" width="76" height="48" rx="6" fill="#343a47" /><rect x="245" y="175" width="66" height="38" rx="3" fill="#c3b4ff" /><path d="M262 226H294" fill="none" stroke="#343a47" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+<text x="278" y="262" fill="#5b6070" font-size="20" font-weight="600" text-anchor="middle">TV</text>
+<g class="a2 c"><circle cx="316" cy="166" r="17" fill="#1e8e3e" /><path d="M308.35 166l5.44 6.12l10.2 -11.56" fill="none" stroke="#fff" stroke-width="3.74" stroke-linecap="round" stroke-linejoin="round" /></g>
+<rect x="412" y="176" width="60" height="40" rx="12" fill="#343a47" /><circle cx="442" cy="196" r="13" fill="#ffd98a" /><circle cx="442" cy="196" r="6" fill="#343a47" />
+<text x="442" y="262" fill="#5b6070" font-size="20" font-weight="600" text-anchor="middle">Camera</text>
+<g class="a3 c"><circle cx="480" cy="166" r="17" fill="#d32f2f" /><path d="M474.05 160.05l11.899999999999999 11.899999999999999m0 -11.899999999999999l-11.899999999999999 11.899999999999999" fill="none" stroke="#fff" stroke-width="3.74" stroke-linecap="round" stroke-linejoin="round" /></g>
+<rect x="589" y="164" width="34" height="64" rx="8" fill="#343a47" /><rect x="593" y="170" width="26" height="52" rx="4" fill="#a7e3c2" />
+<text x="606" y="262" fill="#5b6070" font-size="20" font-weight="600" text-anchor="middle">Phone</text>
+<g class="a4 c"><circle cx="644" cy="166" r="17" fill="#1e8e3e" /><path d="M636.35 166l5.44 6.12l10.2 -11.56" fill="none" stroke="#fff" stroke-width="3.74" stroke-linecap="round" stroke-linejoin="round" /></g>
+<g class="a5"><rect x="48" y="136" width="6" height="160" rx="3" fill="#12b886" /><rect x="8" y="136" width="42" height="160" rx="0" fill="#12b886" opacity=".14"/></g>
+<g class="a6"><rect x="110" y="324" width="500" height="96" rx="20" fill="#fff" filter="url(#sh)"/><circle cx="150" cy="372" r="20" fill="#d32f2f" /><path d="M143.0 365.0l14.0 14.0m0 -14.0l-14.0 14.0" fill="none" stroke="#fff" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" /><text x="188" y="364" fill="#141820" font-size="21" font-weight="700" text-anchor="start">The camera left an old door open</text><text x="188" y="394" fill="#1e8e3e" font-size="20" font-weight="600" text-anchor="start">Fix: turn off Telnet in its settings.</text></g>
+</svg>

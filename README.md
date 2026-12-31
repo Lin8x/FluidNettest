@@ -33,15 +33,10 @@ Discover devices, scan ports, check TLS, DNS, web and email security, manage ser
 
 # What is FluidNettest?
 
+
 Something on the network is slow, or open when it shouldn't be, or you don't recognize it at all. Finding out why usually takes a handful of tools. One scans the ports, another reads the certificate, a third looks up the domain, and what you learned ends up in a text file you can't find a month later.
 
 FluidNettest does those checks in one app and keeps the answers together, so a scan can turn into a finding, and the findings into a report. It runs the same on your phone, your laptop and your server, which means you can use whichever one you have with you.
-
-- **See what's on a network.** Find devices without root: TCP probes, mDNS/Bonjour, SSDP/UPnP, the ARP table and MAC vendors.
-- **Check what they expose.** Port scans with banners, TLS and certificates, security headers, DNS, mail security, Whois/RDAP.
-- **Look inside your servers.** An SSH terminal, plus read-only audits of a Linux server or a Docker host that list what to fix.
-- **Keep it organized.** Each engagement has a scope, saved hosts, findings with evidence and CVSS, notes, and a report in Markdown, HTML, CSV or JSON.
-- **Take it everywhere.** Android first, plus Windows, macOS, Linux, a native iPhone and iPad app, a web app, and a Docker Agent that runs scans from inside your network.
 
 <p align="center">
   <img src="docs/images/overview-light.png" width="860" alt="The overview of an engagement with findings by severity, in light mode (sample data)">
@@ -50,6 +45,42 @@ FluidNettest does those checks in one app and keeps the answers together, so a s
 <br>
 
 # Features
+
+
+<p align="center">
+  <img src="docs/images/how-it-works.svg" width="600" alt="A scan passes over four devices at home. Three are fine. The camera has an open door, and a card says how to fix it.">
+</p>
+
+It's for checking your own networks, not for breaking into others.
+
+<table>
+<tr>
+<td width="50%" valign="top"><h3>📡 See who's on your network</h3>Every phone, TV and computer it can find.</td>
+<td width="50%" valign="top"><h3>🚪 Find open doors</h3>See what each device leaves open.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><h3>🌐 Check a website</h3>It gets a grade and a list of what to fix.</td>
+<td width="50%" valign="top"><h3>✉️ Check your email setup</h3>See if others could fake your address.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><h3>🖥️ Look over a server</h3>It reads the settings and changes nothing.</td>
+<td width="50%" valign="top"><h3>📝 Keep your notes</h3>Problems, proof and fixes in one place.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><h3>📄 Make a report</h3>Ready to print or send.</td>
+<td width="50%" valign="top"><h3>📱 Use any device</h3>Phone, computer or browser.</td>
+</tr>
+</table>
+
+<details>
+<summary><b>See every feature</b></summary>
+<br>
+
+- **See what's on a network.** Find devices without root: TCP probes, mDNS/Bonjour, SSDP/UPnP, the ARP table and MAC vendors.
+- **Check what they expose.** Port scans with banners, TLS and certificates, security headers, DNS, mail security, Whois/RDAP.
+- **Look inside your servers.** An SSH terminal, plus read-only audits of a Linux server or a Docker host that list what to fix.
+- **Keep it organized.** Each engagement has a scope, saved hosts, findings with evidence and CVSS, notes, and a report in Markdown, HTML, CSV or JSON.
+- **Take it everywhere.** Android first, plus Windows, macOS, Linux, a native iPhone and iPad app, a web app, and a Docker Agent that runs scans from inside your network.
 
 The toolkit covers the *categories* a security distribution is known for, built in and cross-platform, without bundling other tools. It's for checking and documenting, not breaking in: there are no exploits, password attacks or phishing tools.
 
@@ -84,6 +115,8 @@ The toolkit covers the *categories* a security distribution is known for, built 
 - Optional end-to-end encrypted sync of engagements between your devices through your own server
 - Backups to as many places as you like, compressed and encrypted; in-app updates on every platform with stable and beta channels
 - Works offline. No account, no telemetry, no crash reports unless you send one
+
+</details>
 
 <br>
 
